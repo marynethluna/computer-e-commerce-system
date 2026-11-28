@@ -1,0 +1,16 @@
+{
+  "name": "janshop-luntiang-mern",
+  "private": true,
+  "description": "MERN merge: Project A (luntiang-hapag-laravel) design + cart logic, Project B (janshop) product data",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client",
+    "seed": "npm run seed --prefix server",
+    "dev": "concurrently -n api,web -c green,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

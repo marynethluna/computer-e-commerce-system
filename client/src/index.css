@@ -1,0 +1,46 @@
+/* Tailwind CSS v4 – same entry style as Project A (resources/css/app.css). Tailwind is the only CSS framework. */
+@import 'tailwindcss';
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
+@import '@fontsource/nunito/900.css';
+@import '@fontsource/instrument-sans/400.css';
+@import '@fontsource/instrument-sans/600.css';
+
+/* Design tokens lifted from Project A (layouts/app.blade.php + resources/css/app.css) */
+@theme {
+  --font-sans: 'Nunito', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-display: 'Instrument Sans', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #17611f; /* primary green – buttons, footer, badges */
+  --color-brand-dark: #14521a; /* hover */
+  --color-brand-deep: #0e3f14; /* hero CTA text */
+  --color-leaf: #52b788; /* focus rings */
+  --color-mint: #e8f5e9; /* soft green surfaces */
+  --color-mint-border: #c8e6c9;
+  --color-page: #f4faf5; /* page background */
+  --color-ink: #1a2e1c; /* body text */
+  --color-muted: #5a7a5c; /* secondary text */
+  --color-faint: #9e9e9e;
+  --color-gold: #f9a825; /* best-seller badge */
+  --color-line: rgba(27, 94, 32, 0.12); /* borders */
+  --color-line-soft: rgba(27, 94, 32, 0.08);
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-page text-ink font-sans antialiased; }
+  button { cursor: pointer; }
+}
+
+/* Project A product card micro-interactions */
+@utility product-card {
+  transition: all 0.25s ease;
+  &:hover { box-shadow: 0 8px 28px rgba(27, 94, 32, 0.1); transform: translateY(-3px); }
+  &:hover .product-image { transform: scale(1.06); }
+}
+@utility product-image {
+  transition: transform 0.35s ease;
+}

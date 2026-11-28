@@ -1,0 +1,302 @@
+[
+  {
+    "id": 1,
+    "name": "AOC Gaming Monitor",
+    "description": "24-inch Full HD display with 420Hz refresh rate for competitive gaming.",
+    "price": 29999.0,
+    "image": "monitor.png",
+    "category": "Monitor",
+    "stock": 10,
+    "created_at": "2026-07-13 13:37:50"
+  },
+  {
+    "id": 2,
+    "name": "MSI Curved Monitor",
+    "description": "27-inch curved gaming monitor with immersive viewing experience.",
+    "price": 12499.0,
+    "image": "monitor2.png",
+    "category": "Monitor",
+    "stock": 15,
+    "created_at": "2026-07-13 13:37:50"
+  },
+  {
+    "id": 3,
+    "name": "AOC Gaming Monitor 144Hz",
+    "description": "24-inch Full HD monitor with 144Hz refresh rate and 1ms response time.",
+    "price": 8999.0,
+    "image": "monitor3.png",
+    "category": "Monitor",
+    "stock": 20,
+    "created_at": "2026-07-13 13:37:50"
+  },
+  {
+    "id": 4,
+    "name": "Samsung Odyssey G5",
+    "description": "27-inch QHD gaming monitor with 165Hz refresh rate.",
+    "price": 15999.0,
+    "image": "monitor4.png",
+    "category": "Monitor",
+    "stock": 12,
+    "created_at": "2026-07-13 13:37:50"
+  },
+  {
+    "id": 5,
+    "name": "LG UltraGear",
+    "description": "27-inch IPS gaming monitor with HDR10 and NVIDIA G-SYNC support.",
+    "price": 13499.0,
+    "image": "monitor5.png",
+    "category": "Monitor",
+    "stock": 18,
+    "created_at": "2026-07-13 13:37:50"
+  },
+  {
+    "id": 6,
+    "name": "ViewSonic VX Series",
+    "description": "Budget-friendly 24-inch gaming monitor with 100Hz refresh rate.",
+    "price": 7499.0,
+    "image": "monitor6.png",
+    "category": "Monitor",
+    "stock": 25,
+    "created_at": "2026-07-13 13:37:50"
+  },
+  {
+    "id": 19,
+    "name": "NVIDIA GeForce RTX 5090",
+    "description": "Flagship graphics card with advanced ray tracing and AI-powered DLSS for ultra-high-end gaming.",
+    "price": 149999.0,
+    "image": "gpu1.png",
+    "category": "GPU",
+    "stock": 5,
+    "created_at": "2026-07-13 13:50:36"
+  },
+  {
+    "id": 20,
+    "name": "NVIDIA GeForce RTX 5080",
+    "description": "High-performance graphics card designed for 4K gaming, AI acceleration, and content creation.",
+    "price": 89999.0,
+    "image": "gpu2.png",
+    "category": "GPU",
+    "stock": 8,
+    "created_at": "2026-07-13 13:50:36"
+  },
+  {
+    "id": 21,
+    "name": "MSI GeForce RTX 5070",
+    "description": "12GB GDDR7 graphics card delivering excellent performance for high-refresh-rate 1440p gaming.",
+    "price": 45999.0,
+    "image": "gpu3.png",
+    "category": "GPU",
+    "stock": 10,
+    "created_at": "2026-07-13 13:50:36"
+  },
+  {
+    "id": 22,
+    "name": "AMD Radeon RX 9070 XT",
+    "description": "Next-generation AMD graphics card with outstanding 4K gaming performance and ray tracing support.",
+    "price": 48999.0,
+    "image": "gpu4.png",
+    "category": "GPU",
+    "stock": 8,
+    "created_at": "2026-07-13 13:50:36"
+  },
+  {
+    "id": 23,
+    "name": "NVIDIA GeForce RTX 4060",
+    "description": "8GB GDDR6 graphics card built for smooth 1080p gaming with ray tracing and DLSS support.",
+    "price": 24999.0,
+    "image": "gpu5.png",
+    "category": "GPU",
+    "stock": 12,
+    "created_at": "2026-07-13 13:50:36"
+  },
+  {
+    "id": 24,
+    "name": "AMD Radeon RX 7600",
+    "description": "8GB GDDR6 graphics card built for reliable 1080p gaming with high frame rates.",
+    "price": 18999.0,
+    "image": "gpu6.png",
+    "category": "GPU",
+    "stock": 20,
+    "created_at": "2026-07-13 13:50:36"
+  },
+  {
+    "id": 25,
+    "name": "AMD Ryzen 9 9950X3D",
+    "description": "16-core gaming processor with 3D V-Cache technology for ultimate gaming performance.",
+    "price": 43999.0,
+    "image": "cpu1.png",
+    "category": "CPU",
+    "stock": 10,
+    "created_at": "2026-07-14 04:06:17"
+  },
+  {
+    "id": 26,
+    "name": "Intel Core Ultra 9 285K",
+    "description": "High-end desktop processor built for gaming and content creation.",
+    "price": 39999.0,
+    "image": "cpu2.png",
+    "category": "CPU",
+    "stock": 8,
+    "created_at": "2026-07-14 04:06:17"
+  },
+  {
+    "id": 27,
+    "name": "AMD Ryzen 7 9800X3D",
+    "description": "8-core processor delivering exceptional gaming performance.",
+    "price": 29999.0,
+    "image": "cpu3.png",
+    "category": "CPU",
+    "stock": 15,
+    "created_at": "2026-07-14 04:06:17"
+  },
+  {
+    "id": 28,
+    "name": "Intel Core i7-14700K",
+    "description": "20-core unlocked processor designed for gamers and creators.",
+    "price": 26999.0,
+    "image": "cpu4.png",
+    "category": "CPU",
+    "stock": 12,
+    "created_at": "2026-07-14 04:06:17"
+  },
+  {
+    "id": 29,
+    "name": "AMD Ryzen 5 9600X",
+    "description": "6-core processor with excellent gaming and multitasking performance.",
+    "price": 16999.0,
+    "image": "cpu5.png",
+    "category": "CPU",
+    "stock": 20,
+    "created_at": "2026-07-14 04:06:17"
+  },
+  {
+    "id": 30,
+    "name": "Intel Core i5-14600K",
+    "description": "14-core processor offering outstanding value for gaming PCs.",
+    "price": 18999.0,
+    "image": "cpu6.png",
+    "category": "CPU",
+    "stock": 18,
+    "created_at": "2026-07-14 04:06:17"
+  },
+  {
+    "id": 31,
+    "name": "Kingston Fury Beast 16GB DDR5",
+    "description": "16GB DDR5 6000MHz memory for gaming and productivity.",
+    "price": 4499.0,
+    "image": "ram1.png",
+    "category": "RAM",
+    "stock": 30,
+    "created_at": "2026-07-14 04:06:22"
+  },
+  {
+    "id": 32,
+    "name": "Corsair Vengeance RGB 32GB DDR5",
+    "description": "32GB DDR5 RGB memory with high-speed performance.",
+    "price": 8499.0,
+    "image": "ram2.png",
+    "category": "RAM",
+    "stock": 20,
+    "created_at": "2026-07-14 04:06:22"
+  },
+  {
+    "id": 33,
+    "name": "G.Skill Trident Z5 RGB 32GB",
+    "description": "Premium DDR5 memory designed for high-end gaming PCs.",
+    "price": 8999.0,
+    "image": "ram3.png",
+    "category": "RAM",
+    "stock": 15,
+    "created_at": "2026-07-14 04:06:22"
+  },
+  {
+    "id": 34,
+    "name": "TEAMGROUP T-Force Delta RGB 16GB",
+    "description": "16GB DDR5 RGB gaming memory with stylish design.",
+    "price": 4999.0,
+    "image": "ram4.png",
+    "category": "RAM",
+    "stock": 25,
+    "created_at": "2026-07-14 04:06:22"
+  },
+  {
+    "id": 35,
+    "name": "ADATA XPG Lancer Blade 32GB",
+    "description": "High-performance DDR5 memory with low-profile heatsink.",
+    "price": 7999.0,
+    "image": "ram5.png",
+    "category": "RAM",
+    "stock": 18,
+    "created_at": "2026-07-14 04:06:22"
+  },
+  {
+    "id": 36,
+    "name": "Crucial Pro DDR5 16GB",
+    "description": "Reliable DDR5 memory ideal for gaming and everyday computing.",
+    "price": 4299.0,
+    "image": "ram6.png",
+    "category": "RAM",
+    "stock": 35,
+    "created_at": "2026-07-14 04:06:22"
+  },
+  {
+    "id": 37,
+    "name": "Logitech G Pro X Superlight 2",
+    "description": "Ultra-lightweight wireless gaming mouse with HERO 2 sensor.",
+    "price": 8999.0,
+    "image": "mouse1.png",
+    "category": "Mouse",
+    "stock": 20,
+    "created_at": "2026-07-14 04:06:25"
+  },
+  {
+    "id": 38,
+    "name": "Razer DeathAdder V3 Pro",
+    "description": "Ergonomic wireless esports gaming mouse with Focus Pro sensor.",
+    "price": 8499.0,
+    "image": "mouse2.png",
+    "category": "Mouse",
+    "stock": 18,
+    "created_at": "2026-07-14 04:06:25"
+  },
+  {
+    "id": 39,
+    "name": "SteelSeries Aerox 5 Wireless",
+    "description": "Lightweight gaming mouse with customizable RGB lighting.",
+    "price": 6499.0,
+    "image": "mouse3.png",
+    "category": "Mouse",
+    "stock": 15,
+    "created_at": "2026-07-14 04:06:25"
+  },
+  {
+    "id": 40,
+    "name": "Corsair M75 Air Wireless",
+    "description": "Ultra-light wireless gaming mouse with high-precision optical sensor.",
+    "price": 5999.0,
+    "image": "mouse4.png",
+    "category": "Mouse",
+    "stock": 16,
+    "created_at": "2026-07-14 04:06:25"
+  },
+  {
+    "id": 41,
+    "name": "ASUS ROG Gladius III",
+    "description": "RGB gaming mouse with hot-swappable switches and ergonomic design.",
+    "price": 4999.0,
+    "image": "mouse5.png",
+    "category": "Mouse",
+    "stock": 22,
+    "created_at": "2026-07-14 04:06:25"
+  },
+  {
+    "id": 42,
+    "name": "HyperX Pulsefire Haste 2",
+    "description": "Fast and lightweight wired gaming mouse built for competitive gaming.",
+    "price": 3499.0,
+    "image": "mouse6.png",
+    "category": "Mouse",
+    "stock": 25,
+    "created_at": "2026-07-14 04:06:25"
+  }
+]

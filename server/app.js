@@ -1,0 +1,69 @@
+import express from 'express';
+import session from 'express-session';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import apiRoutes from './routes/api.js';
+import { notFound, errorHandler } from './middleware/errorHandler.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Builds the Express app. `sessionStore` is injected (MongoStore on Atlas in server.js).
+ * Session config mirrors Laravel's config/session.php defaults (cookie session id, 120 min lifetime,
+ * http_only, same_site=lax).
+ */
+export function createApp({ sessionStore } = {}) {
+  const app = express();
+  const lifetimeMin = Number(process.env.SESSION_LIFETIME || 120);
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.set('query parser', 'extended'); // so ?sel[]=1&sel[]=2 parses like PHP
+
+  // Optional CORS for setups where the React app is NOT served through the Vite proxy.
+  const origin = process.env.CLIENT_ORIGIN;
+  app.use((req, res, next) => {
+    if (origin && req.headers.origin === origin) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Access-Control-Allow-Credentials', 'true');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
+      res.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
+    next();
+  });
+
+  app.use(express.json({ limit: '100kb' }));
+  app.use(express.urlencoded({ extended: true }));
+
+  app.use(
+    session({
+      name: process.env.SESSION_NAME || 'luntiang_session',
+      secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
+      resave: false,
+      saveUninitialized: false, // a session is only created once something (e.g. the cart) is stored
+      rolling: true,
+      store: sessionStore,
+      cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: String(process.env.COOKIE_SECURE) === 'true',
+        maxAge: lifetimeMin * 60 * 1000,
+      },
+    })
+  );
+
+  app.use('/api', apiRoutes);
+  app.use('/api', notFound);
+
+  // Production: serve the built React app (client/dist) from the same origin
+  const dist = path.resolve(__dirname, '../client/dist');
+  if (fs.existsSync(dist)) {
+    app.use(express.static(dist, { index: false, maxAge: '1h' }));
+    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+  }
+
+  app.use(errorHandler);
+  return app;
+}

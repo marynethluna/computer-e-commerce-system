@@ -1,0 +1,107 @@
+/** Port of Project A AuthController (session-based customer auth – NOT JWT/Sanctum). */
+import bcrypt from 'bcryptjs';
+import User from '../models/User.js';
+import CustomerAddress from '../models/CustomerAddress.js';
+import { asyncHandler } from '../helpers/asyncHandler.js';
+import { regenerateKeep, destroySession } from '../helpers/session.js';
+import { mongoRepo } from '../services/mongoRepo.js';
+import { mergeGuestCart, countUnique } from '../services/cartService.js';
+
+const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
+
+/** POST /api/auth/login  { login: email|11-digit mobile, password, redirect?: 'cart' } */
+export const login = asyncHandler(async (req, res) => {
+  const loginInput = String(req.body?.login ?? '').trim();
+  const password = String(req.body?.password ?? '');
+  if (req.body?.redirect === 'cart') req.session.customer_login_redirect = '/cart'; // AuthController::showLogin
+
+  if (!loginInput || !password) return fail(res, 'Please enter your email or mobile number and password.');
+
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginInput);
+  const user = await User.findOne(isEmail ? { email: loginInput.toLowerCase() } : { phone: loginInput }).select('+password');
+
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return fail(res, 'Invalid email/mobile number or password.', 401);
+  }
+
+  const userId = String(user._id);
+  req.session.user_id = userId;
+  req.session.first_name = user.first_name;
+  req.session.last_name = user.last_name;
+  req.session.email = user.email;
+
+  const guestCart = req.session.cart || [];
+  await mergeGuestCart(req.session, userId, guestCart, mongoRepo); // CartHelper::mergeGuestCart
+
+  await regenerateKeep(req); // $request->session()->regenerate()
+
+  const redirect = req.session.customer_login_redirect || '/products'; // session()->pull(...)
+  delete req.session.customer_login_redirect;
+
+  res.json({
+    success: true,
+    redirect,
+    user: { id: userId, first_name: user.first_name, last_name: user.last_name, email: user.email },
+    cartCount: countUnique(req.session.cart),
+  });
+});
+
+/** POST /api/auth/register – same validation rules & messages as Project A */
+export const register = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const t = (k) => String(b[k] ?? '').trim();
+  const first_name = t('first_name');
+  const last_name = t('last_name');
+  const email = t('email');
+  const phone = t('phone');
+  const street = t('street');
+  const city = t('city');
+  const province = t('province');
+  const zip = t('zip');
+  const password = String(b.password ?? '');
+  const confirm = String(b.confirm_password ?? '');
+  const accept = Boolean(b.accept_terms);
+
+  if (!first_name || !last_name || !email || !phone || !street || !city || !province || !zip || !password || !confirm)
+    return fail(res, 'Please fill in all required fields.');
+  if (!accept) return fail(res, 'You must agree to the Terms of Service and Privacy Policy.');
+  if (!/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/.test(email))
+    return fail(res, 'Invalid email format. Use standard format like name@example.com');
+  const [local = '', domain = ''] = email.split('@');
+  if (!/[a-zA-Z0-9]/.test(local))
+    return fail(res, 'Email must contain letters or numbers before @. Example: john@example.com, not !!!@example.com');
+  if (/^[.\-]|[.\-]$/.test(local) || local.includes('..'))
+    return fail(res, 'Email cannot start/end with dot or hyphen, nor have consecutive dots. Example: john.doe@example.com');
+  if (/^[.\-]|[.\-]$|\.\./.test(domain) || !domain.includes('.')) return fail(res, 'Email domain must be valid, e.g., example.com');
+  if (!/^[A-Za-z\s\-.]{1,50}$/.test(first_name)) return fail(res, 'First name must contain letters only.');
+  if (!/^[A-Za-z\s\-.]{1,50}$/.test(last_name)) return fail(res, 'Last name must contain letters only.');
+  if (!/^\d{11}$/.test(phone)) return fail(res, 'Please enter a valid 11-digit phone number.');
+  if (!/^\d{4}$/.test(zip)) return fail(res, 'Please enter a valid 4-digit ZIP Code.');
+  if (password !== confirm) return fail(res, 'Passwords do not match.');
+  if (password.length < 8) return fail(res, 'Password must be at least 8 characters.');
+  if (await User.exists({ email: email.toLowerCase() })) return fail(res, 'Email already registered.');
+  if (await User.exists({ phone })) return fail(res, 'Phone number already registered.');
+
+  const user = await User.create({
+    first_name,
+    last_name,
+    email,
+    phone,
+    address: `${street}, ${city}, ${province} ${zip}`,
+    password: await bcrypt.hash(password, 12),
+  });
+  await CustomerAddress.create({ user_id: user._id, label: 'Default', address: street, city, province, zip, is_default: true });
+
+  res.status(201).json({
+    success: true,
+    message: 'Your account has been created successfully. You can now sign in.',
+    redirect: '/login',
+  });
+});
+
+/** GET|POST /api/auth/logout – forget user keys + flush session (guest cart is cleared; DB cart remains) */
+export const logout = asyncHandler(async (req, res) => {
+  await destroySession(req);
+  res.clearCookie(process.env.SESSION_NAME || 'luntiang_session');
+  res.json({ success: true, redirect: '/' });
+});

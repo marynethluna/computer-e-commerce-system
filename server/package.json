@@ -1,0 +1,24 @@
+{
+  "name": "janshop-luntiang-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express + Mongoose API (MongoDB Atlas) – Project A (luntiang-hapag) cart logic with Project B (janshop) product data",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=18.18" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed.js",
+    "seed:destroy": "node seed.js --destroy",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "connect-mongo": "^5.1.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-session": "^1.18.1",
+    "mongoose": "^8.9.5"
+  }
+}
