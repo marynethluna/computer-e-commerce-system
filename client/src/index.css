@@ -1,46 +1,323 @@
-/* Tailwind CSS v4 – same entry style as Project A (resources/css/app.css). Tailwind is the only CSS framework. */
+/*
+ * HEXORA TECH – design system entry (Tailwind CSS v4, the only CSS framework).
+ *
+ * All colours are semantic tokens backed by CSS variables, so every component gets its
+ * light AND dark styles from one place:  :root = light theme, .dark (on <html>) = dark theme.
+ * The theme class is set before first paint by the inline script in index.html (no flash).
+ */
 @import 'tailwindcss';
-@import '@fontsource/nunito/400.css';
-@import '@fontsource/nunito/600.css';
-@import '@fontsource/nunito/700.css';
-@import '@fontsource/nunito/800.css';
-@import '@fontsource/nunito/900.css';
-@import '@fontsource/instrument-sans/400.css';
-@import '@fontsource/instrument-sans/600.css';
 
-/* Design tokens lifted from Project A (layouts/app.blade.php + resources/css/app.css) */
-@theme {
-  --font-sans: 'Nunito', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-    'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-display: 'Instrument Sans', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+/* `dark:` variant follows the .dark class (user choice / system preference), not only the media query */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --color-brand: #17611f; /* primary green – buttons, footer, badges */
-  --color-brand-dark: #14521a; /* hover */
-  --color-brand-deep: #0e3f14; /* hero CTA text */
-  --color-leaf: #52b788; /* focus rings */
-  --color-mint: #e8f5e9; /* soft green surfaces */
-  --color-mint-border: #c8e6c9;
-  --color-page: #f4faf5; /* page background */
-  --color-ink: #1a2e1c; /* body text */
-  --color-muted: #5a7a5c; /* secondary text */
-  --color-faint: #9e9e9e;
-  --color-gold: #f9a825; /* best-seller badge */
-  --color-line: rgba(27, 94, 32, 0.12); /* borders */
-  --color-line-soft: rgba(27, 94, 32, 0.08);
+/* ---------- Fonts (SIL OFL 1.1, bundled locally – no CDN, no extra npm packages) ---------- */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  /* latin-ext carries the Philippine peso sign (₱, U+20B1) */
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('./assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('./assets/fonts/space-grotesk-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url('./assets/fonts/montserrat-latin-800-normal.woff2') format('woff2');
+}
+
+/* ---------- Theme values ---------- */
+:root {
+  color-scheme: light;
+
+  --hx-canvas: #ffffff; /* main background */
+  --hx-subtle: #f4f6f8; /* secondary background */
+  --hx-surface: #ffffff; /* cards & containers */
+  --hx-raised: #f4f6f8; /* inputs, hover rows, nested panels */
+  --hx-media: #f4f6f8; /* product photo well */
+
+  --hx-fg: #17212b; /* primary text */
+  --hx-muted: #65717d; /* secondary text */
+  --hx-faint: #8a96a3; /* placeholders, meta */
+
+  --hx-line: #e2e7ec; /* borders */
+  --hx-line-soft: #edf0f3; /* dividers inside cards */
+
+  --hx-primary: #0b79b8; /* brand blue #168DCE deepened for WCAG AA: 4.75:1 with white text, 4.75:1 as text on white */
+  --hx-primary-hover: #09679d;
+  --hx-primary-ink: #0b79b8;
+  --hx-on-primary: #ffffff;
+  --hx-primary-soft: #e9f5fc;
+  --hx-primary-soft-line: #bfe1f4;
+
+  --hx-success: #15803d;
+  --hx-success-soft: #ecfdf3;
+  --hx-warning: #b45309;
+  --hx-star: #d4880f; /* rating stars only */
+  --hx-danger: #dc2626;
+  --hx-danger-soft: #fef2f2;
+  --hx-danger-line: #fecaca;
+
+  --hx-inverse: #101820; /* inverse buttons/badges (dark on light) */
+  --hx-on-inverse: #ffffff;
+
+  --hx-footer: #101820;
+  --hx-overlay: rgb(16 24 32 / 0.45);
+  --hx-shadow: 0 1px 2px rgb(16 24 32 / 0.04), 0 1px 3px rgb(16 24 32 / 0.06);
+  --hx-shadow-lg: 0 12px 32px -12px rgb(16 24 32 / 0.18);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --hx-canvas: #101820;
+  --hx-subtle: #17232e;
+  --hx-surface: #1d2b38;
+  --hx-raised: #263442;
+  --hx-media: #e6eaee;
+
+  --hx-fg: #ffffff;
+  --hx-muted: #b8c5d1;
+  --hx-faint: #8798a8;
+
+  --hx-line: #2c3b4a; /* subtle blue-gray */
+  --hx-line-soft: #243240;
+
+  --hx-primary: #60c5ff;
+  --hx-primary-hover: #8ad4ff;
+  --hx-primary-ink: #60c5ff;
+  --hx-on-primary: #101820;
+  --hx-primary-soft: rgb(96 197 255 / 0.12);
+  --hx-primary-soft-line: rgb(96 197 255 / 0.32);
+
+  --hx-success: #4ade80;
+  --hx-success-soft: rgb(74 222 128 / 0.12);
+  --hx-warning: #fbbf24;
+  --hx-star: #fbbf24;
+  --hx-danger: #f87171;
+  --hx-danger-soft: rgb(248 113 113 / 0.12);
+  --hx-danger-line: rgb(248 113 113 / 0.32);
+
+  --hx-inverse: #ffffff;
+  --hx-on-inverse: #101820;
+
+  --hx-footer: #0b1218;
+  --hx-overlay: rgb(5 9 13 / 0.65);
+  --hx-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --hx-shadow-lg: 0 16px 40px -16px rgb(0 0 0 / 0.6);
+}
+
+/* ---------- Tailwind tokens (utilities such as bg-surface, text-muted, border-line, bg-primary …) ---------- */
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-logo: 'Montserrat', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: var(--hx-canvas);
+  --color-subtle: var(--hx-subtle);
+  --color-surface: var(--hx-surface);
+  --color-raised: var(--hx-raised);
+  --color-media: var(--hx-media);
+  --color-fg: var(--hx-fg);
+  --color-muted: var(--hx-muted);
+  --color-faint: var(--hx-faint);
+  --color-line: var(--hx-line);
+  --color-line-soft: var(--hx-line-soft);
+  --color-primary: var(--hx-primary);
+  --color-primary-hover: var(--hx-primary-hover);
+  --color-primary-ink: var(--hx-primary-ink);
+  --color-on-primary: var(--hx-on-primary);
+  --color-primary-soft: var(--hx-primary-soft);
+  --color-primary-soft-line: var(--hx-primary-soft-line);
+  --color-success: var(--hx-success);
+  --color-success-soft: var(--hx-success-soft);
+  --color-warning: var(--hx-warning);
+  --color-star: var(--hx-star);
+  --color-danger: var(--hx-danger);
+  --color-danger-soft: var(--hx-danger-soft);
+  --color-danger-line: var(--hx-danger-line);
+  --color-inverse: var(--hx-inverse);
+  --color-on-inverse: var(--hx-on-inverse);
+  --color-footer: var(--hx-footer);
+  --color-overlay: var(--hx-overlay);
+
+  /* Fixed brand palette (same in both themes) */
+  --color-midnight: #101820;
+  --color-slate: #263442;
+  --color-silver: #c0c5cc;
+  --color-electric: #60c5ff;
+
+  --shadow-card: var(--hx-shadow);
+  --shadow-float: var(--hx-shadow-lg);
 }
 
 @layer base {
-  html { scroll-behavior: smooth; }
-  body { @apply bg-page text-ink font-sans antialiased; }
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas font-sans text-[15px] text-fg antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-[-0.015em] text-fg;
+  }
   button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  ::selection { background: var(--hx-primary-soft-line); }
+  :focus-visible {
+    outline: 2px solid var(--hx-primary);
+    outline-offset: 2px;
+  }
+  /* Native controls follow the theme */
+  input, select, textarea { color: inherit; }
+  select option { background: var(--hx-surface); color: var(--hx-fg); }
+  input[type='checkbox'], input[type='radio'] { accent-color: var(--hx-primary); }
 }
 
-/* Project A product card micro-interactions */
+/* While switching themes, suppress colour transitions so the whole UI flips at once */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after {
+  transition: none !important;
+}
+
+/* ---------- Reusable component utilities ---------- */
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) { padding-inline: 1.5rem; }
+  @media (width >= 64rem) { padding-inline: 2rem; }
+}
+
+/* Buttons – one shape, three intents */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  padding: 0.625rem 1.125rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+  &:active:not(:disabled) { transform: translateY(0.5px); }
+  &:disabled { opacity: 0.55; }
+}
+@utility btn-primary {
+  background-color: var(--hx-primary);
+  color: var(--hx-on-primary);
+  &:hover:not(:disabled) { background-color: var(--hx-primary-hover); }
+}
+@utility btn-secondary {
+  border: 1px solid var(--hx-line);
+  background-color: var(--hx-surface);
+  color: var(--hx-fg);
+  &:hover:not(:disabled) { background-color: var(--hx-raised); }
+}
+@utility btn-inverse {
+  background-color: var(--hx-inverse);
+  color: var(--hx-on-inverse);
+  &:hover:not(:disabled) { opacity: 0.88; }
+}
+@utility btn-danger-outline {
+  border: 1px solid var(--hx-danger-line);
+  color: var(--hx-danger);
+  &:hover:not(:disabled) { background-color: var(--hx-danger-soft); }
+}
+
+/* Cards & form fields */
+@utility card {
+  border: 1px solid var(--hx-line);
+  background-color: var(--hx-surface);
+  border-radius: 0.875rem;
+}
+@utility field {
+  width: 100%;
+  border: 1px solid var(--hx-line);
+  background-color: var(--hx-surface);
+  color: var(--hx-fg);
+  border-radius: 0.625rem;
+  padding: 0.6875rem 0.875rem;
+  font-size: 0.875rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  &::placeholder { color: var(--hx-faint); }
+  &:focus { outline: none; border-color: var(--hx-primary); box-shadow: 0 0 0 3px var(--hx-primary-soft); }
+}
+
+/* Small uppercase section label */
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hx-primary-ink);
+}
+
+/* Product card micro-interactions (restrained) */
 @utility product-card {
-  transition: all 0.25s ease;
-  &:hover { box-shadow: 0 8px 28px rgba(27, 94, 32, 0.1); transform: translateY(-3px); }
-  &:hover .product-image { transform: scale(1.06); }
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  &:hover { border-color: var(--hx-primary-soft-line); box-shadow: var(--hx-shadow-lg); transform: translateY(-2px); }
+  &:hover .product-image { transform: scale(1.04); }
 }
 @utility product-image {
   transition: transform 0.35s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Horizontal chip rows on mobile: keep swipe scrolling, hide the bar */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Small product thumbnail: neutral media plate + isolated multiply blend so white-background
+   product shots sit cleanly on the plate in both themes (cart, checkout, orders). */
+@utility media-thumb {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  background-color: var(--color-media);
+  & > img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 }

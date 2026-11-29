@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ProductsAPI } from '../lib/api';
 import { CATEGORIES } from '../config/site';
 import ProductCard, { ProductCardSkeleton } from '../components/ProductCard';
-import { SearchIcon, CategoryIcon } from '../components/Icons';
-import { ErrorState } from '../components/PageHeader';
+import { SearchIcon, CategoryIcon, GridIcon } from '../components/Icons';
+import { ErrorState, EmptyState, Breadcrumb } from '../components/PageHeader';
 import { useSession } from '../context/SessionContext';
 
 const SORTS = [
@@ -12,19 +12,22 @@ const SORTS = [
   ['price_asc', 'Price: Low - High'],
   ['price_desc', 'Price: High - Low'],
   ['newest', 'Newest'],
+  ['rating', 'Top rated'],
   ['name', 'Name A-Z'],
 ];
 
-/** Port of Project A products/index.blade.php (search, sort, "View by" filter, recent searches, grid). */
+/** Product listing: category filter, search, sort, stock filter, recent searches, grid (GET /api/products). */
 export default function Products() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') || '';
   const category = params.get('category') || '';
   const filter = params.get('filter') || '';
+  const brand = params.get('brand') || '';
   const sort = params.get('sort') || 'featured';
   const [q, setQ] = useState(search);
   const [products, setProducts] = useState(null);
   const [error, setError] = useState(null);
+  const [brands, setBrands] = useState([]);
   const { recentSearches, refresh } = useSession();
 
   useEffect(() => setQ(search), [search]);
@@ -32,13 +35,18 @@ export default function Products() {
   useEffect(() => {
     setProducts(null);
     setError(null);
-    ProductsAPI.list({ search, category, filter, sort })
+    ProductsAPI.list({ search, category, brand, filter, sort })
       .then((rows) => {
         setProducts(rows);
         if (search) refresh(); // server stored the search in session.recent_searches
       })
       .catch((e) => setError(e.message));
-  }, [search, category, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [search, category, brand, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Brand options follow the selected category (GET /api/brands?category=)
+  useEffect(() => {
+    ProductsAPI.brands(category).then(setBrands).catch(() => setBrands([]));
+  }, [category]);
 
   const update = (patch) => {
     const next = new URLSearchParams(params);
@@ -46,72 +54,74 @@ export default function Products() {
     setParams(next);
   };
 
-  const viewOptions = [{ key: '', label: 'All', icon: null, desc: 'Everything' }, ...CATEGORIES.map((c) => ({ key: c.name, label: c.name, icon: c.icon, desc: c.title }))];
+  const viewOptions = [{ key: '', label: 'All', icon: null }, ...CATEGORIES.map((c) => ({ key: c.name, label: c.short, icon: c.icon }))];
+  const activeCat = CATEGORIES.find((c) => c.name.toLowerCase() === category.toLowerCase());
+  const heading = search
+    ? `Results for “${search}”`
+    : filter === 'best_seller'
+      ? 'Best sellers'
+      : brand
+        ? `${brand}${activeCat ? ` ${activeCat.title.toLowerCase()}` : ' products'}`
+        : activeCat ? activeCat.title : 'All products';
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-6">
-      <div className="mb-5">
-        <h1 className="text-2xl font-black">Gaming Gear & PC Components</h1>
-        <p className="mt-1 text-sm text-muted">Monitors, graphics cards, processors, memory and mice — genuine and warranty-backed</p>
+    <div className="container-page py-8">
+      <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: 'Products' }]} />
+      <div className="mb-8">
+        <h1 className="text-3xl font-semibold sm:text-4xl">{heading}</h1>
+        <p className="mt-2 max-w-2xl text-[15px] text-muted">{activeCat && !search ? activeCat.blurb : 'Processors, graphics cards, memory, monitors, keyboards, mice and headsets — genuine and warranty-backed.'}</p>
       </div>
 
-      {/* Search and Sort Bar */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <form onSubmit={(e) => { e.preventDefault(); update({ search: q.trim() }); }} className="min-w-[220px] max-w-md flex-1">
-          <div className="relative">
-            <SearchIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search products..."
-              className="w-full rounded-xl border border-line bg-white py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40"
-            />
-          </div>
+      {/* Category filter */}
+      <div className="scrollbar-none -mx-5 mb-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+        <div role="tablist" aria-label="Filter by category" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {viewOptions.map((o) => {
+            const active = category.toLowerCase() === o.key.toLowerCase();
+            return (
+              <button
+                key={o.key || 'all'}
+                role="tab"
+                aria-selected={active}
+                onClick={() => update({ category: o.key, brand: '' })}
+                className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${active ? 'border-fg bg-inverse text-on-inverse' : 'border-line bg-surface text-fg hover:bg-raised'}`}
+              >
+                {o.icon ? <CategoryIcon name={o.icon} className="h-4 w-4" /> : <GridIcon className="h-4 w-4" />} {o.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Search, sort, stock filter */}
+      <div className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-subtle p-3 sm:flex-row sm:items-center">
+        <form onSubmit={(e) => { e.preventDefault(); update({ search: q.trim() }); }} className="relative flex-1" role="search">
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search within products…" aria-label="Search products" className="field h-10 pl-10" />
         </form>
-        <select value={sort} onChange={(e) => update({ sort: e.target.value === 'featured' ? '' : e.target.value })} className="cursor-pointer rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-bold text-muted">
-          {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-bold text-muted">
-          <input type="checkbox" checked={filter === 'available'} onChange={(e) => update({ filter: e.target.checked ? 'available' : '' })} className="h-4 w-4 accent-brand" />
-          In stock only
-        </label>
-        {(search || category || filter) && (
-          <Link to="/products" className="whitespace-nowrap text-sm font-bold text-brand hover:underline">Clear</Link>
-        )}
-      </div>
-
-      {/* View By Filter (Project A) → categories (Project B) */}
-      <div className="mb-6 rounded-2xl border border-line bg-white p-3 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-brand">View by</p>
-            <p className="text-xs text-muted">Choose the product type you want to browse.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:min-w-[760px] lg:grid-cols-6">
-            {viewOptions.map((o) => {
-              const active = category.toLowerCase() === o.key.toLowerCase();
-              return (
-                <button
-                  key={o.key || 'all'}
-                  onClick={() => update({ category: o.key })}
-                  className={`rounded-xl border px-4 py-3 text-left transition-all ${active ? 'border-brand bg-brand text-white shadow-sm' : 'border-line bg-page text-ink hover:border-brand/30 hover:bg-mint'}`}
-                >
-                  <span className="flex items-center gap-1.5 text-sm font-black">
-                    {o.icon ? <CategoryIcon name={o.icon} className="h-4 w-4" /> : '🎮'} {o.label}
-                  </span>
-                  <span className={`mt-0.5 block truncate text-[11px] ${active ? 'text-white/75' : 'text-muted'}`}>{o.desc}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-medium text-fg">
+            <input type="checkbox" checked={filter === 'available'} onChange={(e) => update({ filter: e.target.checked ? 'available' : '' })} className="h-4 w-4" />
+            In stock only
+          </label>
+          <select aria-label="Filter by brand" value={brand} onChange={(e) => update({ brand: e.target.value })} className="field h-10 w-auto! flex-1 cursor-pointer py-0! pr-8 font-medium sm:flex-none">
+            <option value="">All brands</option>
+            {brands.map((b) => <option key={b.name} value={b.name}>{b.name} ({b.count})</option>)}
+            {brand && !brands.some((b) => b.name.toLowerCase() === brand.toLowerCase()) && <option value={brand}>{brand}</option>}
+          </select>
+          <select id="sort" aria-label="Sort by" value={sort} onChange={(e) => update({ sort: e.target.value === 'featured' ? '' : e.target.value })} className="field h-10 w-auto! flex-1 cursor-pointer py-0! pr-8 font-medium sm:flex-none">
+            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          {(search || category || brand || filter) && (
+            <Link to="/products" className="text-sm font-medium text-primary-ink hover:text-primary-hover">Clear filters</Link>
+          )}
         </div>
       </div>
 
       {recentSearches?.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-semibold text-faint">Recent:</span>
+        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-medium text-faint">Recent searches:</span>
           {recentSearches.map((rs) => (
-            <button key={rs} onClick={() => update({ search: rs })} className="rounded-full bg-mint px-2.5 py-1 font-semibold text-brand hover:bg-mint-border">{rs}</button>
+            <button key={rs} onClick={() => update({ search: rs })} className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-muted transition-colors hover:border-primary-soft-line hover:text-fg">{rs}</button>
           ))}
         </div>
       )}
@@ -119,17 +129,13 @@ export default function Products() {
       {error ? (
         <ErrorState message={error} />
       ) : !products ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{Array.from({ length: 10 }, (_, i) => <ProductCardSkeleton key={i} />)}</div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}</div>
       ) : products.length === 0 ? (
-        <div className="py-16 text-center">
-          <p className="mb-2 text-xl font-bold">No products found</p>
-          <p className="mb-4 text-muted">Try a different search term.</p>
-          <Link to="/products" className="inline-flex rounded-xl bg-brand px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">View All Products</Link>
-        </div>
+        <EmptyState icon={SearchIcon} title="No products found" text="Try a different search term, category or filter." action={{ to: '/products', label: 'View all products' }} />
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted">{products.length} product{products.length !== 1 ? 's' : ''} found</p>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <p className="mb-4 text-sm text-muted" aria-live="polite">{products.length} product{products.length !== 1 ? 's' : ''}</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {products.map((p) => <ProductCard key={p.id} product={p} />)}
           </div>
         </>

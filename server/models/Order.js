@@ -16,7 +16,8 @@ const orderSchema = new mongoose.Schema(
   {
     user_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     order_number: { type: String, required: true, unique: true },
-    status: { type: String, default: 'active' },
+    status: { type: String, default: 'active' }, // active → completed ("Order received") | cancelled
+    completed_at: { type: Date, default: null },
     items: [orderItemSchema],
     subtotal: Number,
     delivery_fee: Number,

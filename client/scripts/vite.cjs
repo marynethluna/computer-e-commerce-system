@@ -17,7 +17,13 @@ if (!(env.NODE_OPTIONS || '').includes('random-fallback.cjs')) {
 }
 
 // vite's package "exports" hide bin/, so locate it via package.json
-const vitePkg = require.resolve('vite/package.json', { paths: [path.join(__dirname, '..')] });
+let vitePkg;
+try {
+  vitePkg = require.resolve('vite/package.json', { paths: [path.join(__dirname, '..')] });
+} catch {
+  console.error('\n  Vite is not installed in client/node_modules.\n  Run "npm install" inside the client folder (or "npm run install:all" in the project root) first.\n');
+  process.exit(1);
+}
 const viteBin = path.join(path.dirname(vitePkg), 'bin', 'vite.js');
 const child = spawn(process.execPath, [viteBin, ...process.argv.slice(2)], { stdio: 'inherit', env });
 

@@ -1,58 +1,61 @@
 import { Link } from 'react-router-dom';
 import AddToCartButton from './AddToCartButton';
-import { peso, imgSrc, FALLBACK_IMG } from '../lib/format';
+import { RatingInline } from './Rating';
+import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot } from '../lib/format';
 
 /**
- * Project A product card (home/products grid) rendering Project B product data.
- * variant="detailed" adds Project B's description + "View Details" button (cpu.php/gpu.php cards).
+ * Product card used by every grid.
+ *  - photo well is always light (product shots are transparent PNGs or white-background JPGs; multiply blends the white away)
+ *  - brand · name · rating (only when it has real reviews) · price (+ compare-at price when the product has one) · stock availability · Add to Cart
+ *  - variant="detailed" (category pages) adds a short description and a "View details" link
  */
 export default function ProductCard({ product: p, variant = 'compact' }) {
   const href = `/product/${p.slug || p.id}`;
-  const out = p.stock <= 0;
-  const limited = p.stock > 0 && p.stock <= 5;
+  const stock = stockInfo(p.stock);
+  const out = stock.n <= 0;
+  const compareAt = Number(p.original_price || p.compare_at_price || 0);
+  const hasDiscount = compareAt > Number(p.price);
+  const detailed = variant === 'detailed';
 
   return (
-    <article className="product-card flex flex-col overflow-hidden rounded-xl border border-line-soft bg-white">
-      <Link to={href} className={`relative block overflow-hidden bg-white ${variant === 'detailed' ? 'aspect-[4/3]' : 'aspect-square'}`}>
+    <article className="product-card group card flex flex-col overflow-hidden">
+      <Link to={href} className="relative block aspect-square overflow-hidden bg-media" tabIndex={-1} aria-hidden="true">
         <img
           src={imgSrc(p)}
           loading="lazy"
-          alt={p.name}
+          alt=""
           onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = FALLBACK_IMG; }}
-          className="product-image h-full w-full object-contain p-4"
+          className={`product-image h-full w-full object-contain p-6 mix-blend-multiply ${out ? 'opacity-50 grayscale' : ''}`}
         />
-        {p.is_new ? (
-          <b className="absolute left-2 top-2 rounded-md bg-brand px-2 py-1 text-[10px] font-black text-white shadow-sm">New</b>
-        ) : p.is_best_seller ? (
-          <b className="absolute left-2 top-2 rounded-md bg-gold px-2 py-1 text-[10px] font-black text-white shadow-sm">🏆 Best</b>
-        ) : null}
-        <span className="absolute right-2 top-2 rounded-full bg-mint px-2 py-0.5 text-[10px] font-black text-brand">{p.category}</span>
-        {out ? (
-          <span className="absolute bottom-2 right-2 rounded bg-gray-700/85 px-2 py-1 text-[10px] font-black text-white">Out of Stock</span>
-        ) : limited ? (
-          <span className="absolute bottom-2 right-2 rounded bg-red-500/85 px-2 py-1 text-[10px] font-black text-white">Limited</span>
-        ) : null}
+        <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+          {p.is_new && <span className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary">New</span>}
+          {p.is_best_seller && <span className="rounded-md bg-midnight px-2 py-0.5 text-[11px] font-semibold text-white">Best Seller</span>}
+          {hasDiscount && <span className="rounded-md bg-danger px-2 py-0.5 text-[11px] font-semibold text-white dark:text-midnight">-{Math.round((1 - p.price / compareAt) * 100)}%</span>}
+        </div>
+        {out && <span className="absolute inset-x-3 bottom-3 rounded-md bg-midnight/85 py-1 text-center text-[11px] font-semibold text-white">Out of stock</span>}
       </Link>
-      <div className={`flex flex-1 flex-col ${variant === 'detailed' ? 'p-4' : 'p-3'}`}>
-        <Link to={href} className="block">
-          <p className={`font-bold transition-colors hover:text-brand ${variant === 'detailed' ? 'text-[15px]' : 'line-clamp-1 text-sm'}`}>{p.name}</p>
+
+      <div className={`flex flex-1 flex-col ${detailed ? 'p-5' : 'p-4'}`}>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">{brandOf(p)}</p>
+        <Link to={href} className="mt-1 block">
+          <h3 className={`line-clamp-2 font-sans font-medium leading-snug tracking-normal text-fg transition-colors group-hover:text-primary-ink ${detailed ? 'text-[15px]' : 'text-sm'}`}>{p.name}</h3>
         </Link>
-        {variant === 'detailed' ? (
-          <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">{p.description}</p>
-        ) : (
-          <p className="truncate text-xs text-muted">{p.stock > 0 ? `${p.stock} in stock` : 'Currently unavailable'}</p>
-        )}
-        <div className="mt-auto">
-          <div className="mt-2 flex items-center justify-between">
-            <p className={`font-black text-brand ${variant === 'detailed' ? 'text-lg' : ''}`}>{peso(p.price)}</p>
-            {variant === 'detailed' && <span className="text-[11px] font-semibold text-muted">{p.stock} in stock</span>}
+        <RatingInline average={p.rating_avg} count={p.rating_count} className="mt-1.5" />
+        {detailed && p.description && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{p.description}</p>}
+
+        <div className="mt-auto pt-3">
+          <div className="flex items-baseline gap-2">
+            <p className={`font-display font-semibold text-fg ${detailed ? 'text-xl' : 'text-lg'}`}>{peso(p.price)}</p>
+            {hasDiscount && <p className="text-xs text-faint line-through">{peso(compareAt)}</p>}
           </div>
-          {variant === 'detailed' && (
-            <Link to={href} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-1.5 text-xs font-bold text-ink transition-colors hover:bg-mint">
-              View Details
-            </Link>
-          )}
-          <AddToCartButton productId={p.id} disabled={out} />
+          <p className={`mt-1 flex items-center gap-1.5 text-xs font-medium ${toneText[stock.tone]}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${toneDot[stock.tone]}`} aria-hidden="true" />
+            {stock.label}
+          </p>
+          <div className={`mt-3 grid gap-2 ${detailed ? 'grid-cols-2' : ''}`}>
+            {detailed && <Link to={href} className="btn btn-secondary h-9 text-[13px]">View details</Link>}
+            <AddToCartButton productId={p.id} disabled={out} />
+          </div>
         </div>
       </div>
     </article>
@@ -61,12 +64,13 @@ export default function ProductCard({ product: p, variant = 'compact' }) {
 
 export function ProductCardSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-xl border border-line-soft bg-white">
-      <div className="aspect-square bg-page" />
-      <div className="space-y-2 p-3">
-        <div className="h-3 w-3/4 rounded bg-page" />
-        <div className="h-3 w-1/3 rounded bg-page" />
-        <div className="h-7 rounded-lg bg-page" />
+    <div className="card animate-pulse overflow-hidden" aria-hidden="true">
+      <div className="aspect-square bg-subtle" />
+      <div className="space-y-2.5 p-4">
+        <div className="h-2.5 w-1/4 rounded bg-raised" />
+        <div className="h-3.5 w-4/5 rounded bg-raised" />
+        <div className="h-5 w-1/3 rounded bg-raised" />
+        <div className="h-9 rounded-lg bg-raised" />
       </div>
     </div>
   );

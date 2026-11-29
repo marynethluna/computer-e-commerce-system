@@ -30,6 +30,7 @@ const productSchema = new mongoose.Schema(
     },
     image: { type: String, required: true, maxlength: 255 },
     category: { type: String, required: true, trim: true, maxlength: 50, index: true },
+    brand: { type: String, trim: true, maxlength: 50, default: '', index: true },
     stock: { type: Number, default: 0, min: 0 },
 
     slug: { type: String, unique: true, sparse: true },
@@ -39,6 +40,10 @@ const productSchema = new mongoose.Schema(
     is_new: { type: Boolean, default: false },
     stock_product_id: { type: Number, default: null },
     stock_multiplier: { type: Number, default: 1, min: 1 },
+
+    // Denormalised from the reviews collection (see controllers/reviewController.js#refreshProductRating)
+    rating_avg: { type: Number, default: 0, min: 0, max: 5 },
+    rating_count: { type: Number, default: 0, min: 0 },
   },
   {
     collection: 'products',

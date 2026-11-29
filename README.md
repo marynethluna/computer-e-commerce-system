@@ -1,11 +1,13 @@
-# JanShop × Luntiang H.A.P.A.G. — MERN Storefront
+# HEXORA TECH — MERN Storefront
+
+> **Power Your Setup. Elevate Your Game.** A premium computer-hardware and peripherals store (processors, graphics cards, memory, monitors, mice) with a light and dark theme.
 
 One **MongoDB Atlas + Express + React + Node** app built by merging two projects:
 
 | Source | Role in the merged app |
 | --- | --- |
 | **Project A** – `luntiang-hapag-laravel` (Laravel 12, Tailwind CSS v4, Vite) | **Design system, layout, features and cart logic** (header, footer, product cards, hero, coupons, selected-item cart, delivery fee/promo rules, session auth, checkout) |
-| **Project B** – `janshop` (raw PHP/MySQL, Bootstrap 5) | **Product data only**: 30 products (Monitor, GPU, CPU, RAM, Mouse) + product images. The hero, category grids (CPU/GPU…) and "Add to Cart" toast were rebuilt in Tailwind. |
+| **Project B** – `janshop` (raw PHP/MySQL, Bootstrap 5) | **Product data only**: 30 products (Monitor, GPU, CPU, RAM, Mouse) + product images. HEXORA TECH later added 16 real keyboards & headsets (Redragon, Logitech, HyperX, Razer…) in `server/data/catalog_additions.json`. The hero, category grids (CPU/GPU…) and "Add to Cart" toast were rebuilt in Tailwind. |
 
 > **No Bootstrap.** There's no Bootstrap CSS/JS, CDN link, class name, icon font or npm package anywhere in this repo. Every Project B component (navbar, cards, buttons, grids, footer, toast) was rebuilt with Tailwind CSS v4 utilities using Project A's design tokens.
 
@@ -24,30 +26,59 @@ mern-app/
 │   ├── .env / .env.example    ← MONGODB_URI, PORT, SESSION_SECRET, cart settings
 │   ├── server.js              ← connects to Atlas, Mongo-backed sessions, starts API
 │   ├── app.js                 ← Express app (express-session, routes, serves client/dist in prod)
-│   ├── seed.js                ← loads janshop products + demo coupons into Atlas
+│   ├── seed.js                ← loads janshop products + catalog additions + demo coupons into Atlas
 │   ├── config/                ← db.js (Atlas connection), settings.js (delivery fee rules)
-│   ├── models/                ← Product, CartItem, User, CustomerAddress, Promotion, ClaimedCoupon, Order
+│   ├── models/                ← Product, CartItem, User, CustomerAddress, Promotion, ClaimedCoupon, Order, Review
 │   ├── services/
 │   │   ├── cartService.js     ← 1:1 port of CartController.php + CartHelper.php
-│   │   └── mongoRepo.js       ← Mongoose queries used by the cart (Eloquent equivalents)
-│   ├── controllers/           ← product, cart, auth, checkout, coupon, order, home, session
+│   │   ├── mongoRepo.js       ← Mongoose queries used by the cart (Eloquent equivalents)
+│   │   └── reviewService.js   ← review eligibility / validation / rating summary (port of JanShop's rules)
+│   ├── controllers/           ← product, cart, auth, checkout, coupon, order, review, home, session
 │   ├── middleware/            ← customerAuth (Laravel 'customer.auth'), error handler
 │   ├── routes/api.js          ← all /api routes
-│   ├── data/janshop_products.json
-│   └── test/                  ← node:test unit tests for the cart logic (no DB needed)
+│   ├── data/janshop_products.json   ← the 30 original Project B products (unchanged)
+│   ├── data/catalog_additions.json  ← 8 keyboards + 8 headsets (ids 43–58) with explicit brands
+│   └── test/                  ← node:test unit tests for the cart + review logic (no DB needed)
 │
 └── client/                    ← React 19 + Vite 6 + Tailwind CSS v4 (@tailwindcss/vite)
     ├── vite.config.js         ← proxies /api → Express (same-origin session cookie)
-    ├── public/images/products ← Project B product, hero, brand & payment images
+    ├── index.html             ← meta, favicons, no-flash theme script (runs before React)
+    ├── public/brand           ← HEXORA logo + mark (light/dark), favicons, app icons
+    ├── public/images/products ← product, hero (light + dark) & payment images
     └── src/
-        ├── index.css          ← @import 'tailwindcss' + @theme tokens from Project A
-        ├── config/site.js     ← store name, contact info, category metadata
-        ├── context/           ← SessionContext (user + cart badge), ToastContext, ConfirmContext
-        ├── components/        ← Layout, Header, Footer, HeroBanner, ProductCard, AddToCartButton,
-        │                        CategoryGrid, PromoBanner, CouponSection, HowItWorks, Icons…
+        ├── index.css          ← HEXORA design system: CSS variables for both themes → Tailwind tokens
+        ├── assets/fonts       ← self-hosted Inter, Space Grotesk, Montserrat 800 (+ OFL licences)
+        ├── config/site.js     ← store name, tagline, contact info, category metadata
+        ├── lib/format.js      ← money/peso formatting, image fallback, brand + stock helpers
+        ├── context/           ← ThemeContext (light/dark), SessionContext (user + cart badge),
+        │                        ToastContext, ConfirmContext
+        ├── components/        ← Layout, Header, ThemeToggle, Logo, Footer, HomeHero, ProductCard,
+        │                        Rating (stars), ProductReviews, AddToCartButton, CategoryGrid, PromoBanner, CouponSection,
+        │                        HowItWorks, PageHeader (breadcrumb/section/empty/error), Icons…
         └── pages/             ← Home, Products, Category (CPU/GPU/…), ProductDetail, Cart,
                                  Checkout, Login, Register, Orders, About/FAQ/Contact/Privacy/Terms
 ```
+
+---
+
+## Design system & theming (HEXORA TECH)
+
+All colours live in **one place**: `client/src/index.css`. Each theme defines the same set of `--hx-*` CSS variables (`:root` = light, `.dark` = dark), and `@theme inline` maps them to Tailwind colour names, so components use semantic classes (`bg-canvas`, `bg-surface`, `text-fg`, `text-muted`, `border-line`, `bg-primary`, `text-primary-ink`…). There is exactly **one** version of every component; nothing is duplicated per theme.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Page background (`canvas`) | `#FFFFFF` | `#101820` Midnight Black |
+| Secondary background (`subtle`) | `#F4F6F8` | `#17232E` |
+| Cards (`surface` / `raised`) | `#FFFFFF` | `#1D2B38` / `#263442` Slate |
+| Text (`fg`) / secondary (`muted`) | `#17212B` / `#65717D` | `#FFFFFF` / `#B8C5D1` |
+| Accent (`primary`) | `#0B79B8` (4.75 : 1 on white, AA) | `#60C5FF` Electric Blue |
+| Borders (`line`) | `#E2E7EC` | `#2C3B4A` |
+
+* **Fonts** (self-hosted, no CDN): Montserrat ExtraBold for the logo, Space Grotesk for headings, Inter for body text, Inter Medium for buttons and product info.
+* **Shared classes**: `btn`, `btn-primary`, `btn-secondary`, `card`, `field`, `eyebrow`, `container-page`, `product-card`, `media-thumb`.
+* **Theme toggle** (sun/moon in the header): updates the whole site at once, is saved in `localStorage` (`hexora-theme`) and kept on navigation, refresh and across open tabs, and follows the OS setting until the visitor picks one. A tiny inline script in `index.html` applies the theme before the first paint, so the wrong theme never flashes.
+* **Hero**: light mode uses `hero-light.jpg` (white desk), dark mode uses `hero-gaming.jpg` (midnight desk).
+* To change a colour, edit the variable in `index.css` once; every component follows.
 
 ---
 
@@ -146,7 +177,8 @@ npm run install:all
 # 2) seed Project B products into Atlas (wipes & re-inserts the products collection)
 npm run seed
 #   → ✅ MongoDB Atlas connected → … / db "janshop"
-#   → 🌱 Seeded 30 products into Atlas: { Monitor: 6, GPU: 6, CPU: 6, RAM: 6, Mouse: 6 }
+#   → 🌱 Seeded 46 products into Atlas: { Monitor: 6, GPU: 6, CPU: 6, RAM: 6, Mouse: 6, Keyboard: 8, Headset: 8 }
+#   (re-run any time; reviews are never deleted, and ratings are recalculated from them)
 #   → 🎟  Upserted 3 claimable coupons: GEAR10, SAVE500, FREESHIP
 
 # 3) start API (http://localhost:5000) + React (http://localhost:5173) together
@@ -182,10 +214,11 @@ npm test           # 14 unit tests that pin the cart behaviour to Project A's co
 ### Products (Project B data)
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/products` | All active products. Optional query: `search`, `category`, `filter=available\|best_seller`, `sort=featured\|price_asc\|price_desc\|newest\|name`, `limit` |
+| GET | `/api/products` | All active products. Optional query: `search` (name/brand/category), `category`, `brand`, `filter=available\|best_seller`, `sort=featured\|price_asc\|price_desc\|newest\|name\|rating`, `limit` |
 | GET | `/api/products/:id` | Numeric Project B id (e.g. `19`) **or** slug (`nvidia-geforce-rtx-5090`). Includes `related` |
-| GET | `/api/products/category/:cat` | Case-insensitive: `cpu`, `GPU`, `monitor`, `ram`, `mouse` |
+| GET | `/api/products/category/:cat` | Case-insensitive: `cpu`, `GPU`, `monitor`, `ram`, `keyboard`, `mouse`, `headset` |
 | GET | `/api/categories` | Categories with product counts |
+| GET | `/api/brands?category=` | Brands with product counts `[{ name, count }]`, optionally within one category |
 
 ### Cart (Project A, session-based, public)
 | Method | Path | Laravel origin |
@@ -206,15 +239,29 @@ npm test           # 14 unit tests that pin the cart behaviour to Project A's co
 | GET | `/api/session` | `{ isLoggedIn, user, cartCount, recentSearches }` |
 | GET | `/api/checkout?sel[]=19&sel[]=25` | 🔒 Selected items summary (stores `selected_cart`) |
 | POST | `/api/checkout` | 🔒 Places the order (transaction), decrements stock, uses the coupon, keeps unselected items in the cart |
-| GET | `/api/orders`, `/api/orders/:orderNumber` | 🔒 Customer orders |
+| GET | `/api/orders`, `/api/orders/:orderNumber` | 🔒 Customer orders (each includes `reviewed_product_ids`) |
+| POST | `/api/orders/:orderNumber/receive` | 🔒 "Order received" → status `completed` (JanShop `receive_order.php`); unlocks reviews |
 | POST | `/api/coupons/claim` | 🔒 `{ promotion_id }` |
 | GET | `/api/home` | Featured products (≤12) + claimable coupons (≤3) |
+
+### Reviews & ratings (ported from JanShop)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/products/:id/reviews` | `{ average, count, breakdown{5..1}, reviews[], viewer{ isLoggedIn, eligibility } }`, newest first. `eligibility` = `login \| eligible \| not_received \| not_purchased \| reviewed` |
+| POST | `/api/products/:id/reviews` | 🔒 `{ rating: 1–5, review }`. 201 on success · 403 not eligible · 409 already reviewed · 422 invalid |
+
+**Rules (same as JanShop's `add_review.php`):** only a logged-in customer whose order containing the product is **Completed** (after they click **Order received**) can review it, once per product per order. Each review updates the product's `rating_avg` / `rating_count`, which are shown as stars on product cards and the product page (cards show nothing until a product has real reviews). The store **starts with no reviews**, and JanShop's test reviews were not imported.
+
+**Customer flow:** My orders → **Order received** → the order becomes *Completed* → each item shows **Write a review** (opens the product's review form) → after posting it shows **Reviewed**.
+
+### Brands
+Every product has an explicit `brand` field (for the 30 originals it is set in `seed.js`, for the additions it is in `catalog_additions.json`). Brands power the home "Brands we carry" strip, the brand filter on `/products?brand=…`, the "Shop by brand" chips on category pages, and search.
 
 ---
 
 ## 6. Front-end routes
 
-`/` · `/products` · `/category/:cat` (`cpu`, `gpu`, `monitor`, `ram`, `mouse`; the old `/cpu.php` URLs redirect here) · `/product/:slug` · `/cart` · `/checkout` · `/login` · `/register` · `/orders` · `/orders/:orderNumber` · `/about` · `/faq` · `/contact` · `/privacy` · `/terms`
+`/` · `/products` · `/category/:cat` (`monitor`, `gpu`, `cpu`, `ram`, `keyboard`, `mouse`, `headset`; the old `/cpu.php` URLs redirect here) · `/product/:slug` (`#reviews` jumps to reviews) · `/products?brand=Redragon&sort=rating` · `/cart` · `/checkout` · `/login` · `/register` · `/orders` · `/orders/:orderNumber` · `/about` · `/faq` · `/contact` · `/privacy` · `/terms`
 
 ---
 

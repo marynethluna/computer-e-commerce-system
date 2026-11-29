@@ -3,15 +3,17 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { peso } from '../lib/format';
+import { TagIcon } from './Icons';
+import { SectionHeader } from './PageHeader';
 
 const label = (c) =>
   c.is_free_delivery && Number(c.discount_value) === 0
-    ? 'FREE Delivery'
+    ? 'Free Delivery'
     : c.discount_type === 'percentage'
       ? `${Number(c.discount_value)}% Off`
       : `${peso(c.discount_value)} Off`;
 
-/** Project A "Claimable Coupons" – claimed coupons animate out and vanish. */
+/** Claimable coupons – claimed coupons animate out and vanish (POST /api/coupons/claim). */
 export default function CouponSection({ coupons = [], isLoggedIn }) {
   const { showToast } = useToast();
   const [list, setList] = useState(coupons);
@@ -24,7 +26,7 @@ export default function CouponSection({ coupons = [], isLoggedIn }) {
     setBusy(c.id);
     try {
       await api.post('/coupons/claim', { promotion_id: c.id });
-      showToast('Use it at checkout from your cart.', true, '🎟️ Coupon claimed!');
+      showToast('Use it at checkout from your cart.', true, 'Coupon claimed');
       setLeaving((l) => ({ ...l, [c.id]: true }));
       setTimeout(() => setList((L) => L.filter((x) => x.id !== c.id)), 420);
     } catch (e) {
@@ -35,44 +37,40 @@ export default function CouponSection({ coupons = [], isLoggedIn }) {
   };
 
   return (
-    <div className="mt-10">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-black">🎟️ Claimable Coupons</h2>
-        <p className="text-xs text-muted">Claim now — disappears after claiming</p>
-      </div>
+    <section aria-labelledby="coupons-title">
+      <SectionHeader eyebrow="Member offers" title={<span id="coupons-title">Claimable coupons</span>} description="Claim a coupon, then apply it to your selected items at checkout." />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((c) => (
           <div
             key={c.id}
-            className={`rounded-2xl border border-line-soft bg-white p-5 transition-all duration-[450ms] hover:shadow-md ${leaving[c.id] ? 'translate-y-2.5 scale-[0.92] opacity-0' : ''}`}
+            className={`card relative flex flex-col overflow-hidden p-5 transition-all duration-[450ms] ${leaving[c.id] ? 'translate-y-2.5 scale-[0.96] opacity-0' : ''}`}
           >
-            <div className="mb-3 flex items-start justify-between">
+            <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-black uppercase tracking-wider text-brand">{c.code}</p>
-                <h3 className="mt-1 text-lg font-black">{label(c)}</h3>
+                <p className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-primary-soft-line bg-primary-soft px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-primary-ink">
+                  <TagIcon className="h-3.5 w-3.5" /> {c.code}
+                </p>
+                <h3 className="mt-3 text-xl font-semibold">{label(c)}</h3>
               </div>
-              <span className="rounded-full bg-mint px-2.5 py-0.5 text-[10px] font-bold text-brand">
-                {c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No expiry'}
+              <span className="whitespace-nowrap text-xs text-muted">
+                {c.expires_at ? `Until ${new Date(c.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : 'No expiry'}
               </span>
             </div>
-            <p className="mb-1 text-sm text-muted">{c.description}</p>
-            {c.min_order > 0 && <p className="mb-3 text-xs text-faint">Min. purchase: {peso(c.min_order)}</p>}
-            {isLoggedIn ? (
-              <button
-                onClick={() => claim(c)}
-                disabled={busy === c.id}
-                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5 text-sm font-bold text-white transition-all hover:bg-brand-dark active:scale-[0.98]"
-              >
-                {busy === c.id ? '⏳ Claiming...' : '🎟️ Claim Coupon'}
-              </button>
-            ) : (
-              <Link to="/login" className="mt-2 block w-full rounded-xl bg-brand py-2.5 text-center text-sm font-bold text-white transition-colors hover:bg-brand-dark">
-                🎟️ Claim Coupon
-              </Link>
-            )}
+            <p className="mt-1.5 text-sm text-muted">{c.description}</p>
+            {c.min_order > 0 && <p className="mt-1 text-xs text-faint">Min. purchase {peso(c.min_order)}</p>}
+            <div className="mt-auto pt-5">
+              {isLoggedIn ? (
+                <button onClick={() => claim(c)} disabled={busy === c.id} className="btn btn-secondary w-full">
+                  {busy === c.id ? 'Claiming…' : 'Claim coupon'}
+                </button>
+              ) : (
+                <Link to="/login" className="btn btn-secondary w-full">Log in to claim</Link>
+              )}
+            </div>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

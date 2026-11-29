@@ -1,29 +1,34 @@
 import { Link } from 'react-router-dom';
 import AddToCartButton from './AddToCartButton';
-import { peso, imgSrc } from '../lib/format';
+import { peso, imgSrc, brandOf } from '../lib/format';
 
-/** Project B "50% OFF – Gaming Setup Sale" promo block (Torres_Lab1.php) restyled with Project A tokens. */
+/**
+ * Promotional banner (the store's "Gaming Setup Sale" spotlight product).
+ * Midnight panel in both themes – a deliberate brand block – with the product on a light photo well.
+ */
 export default function PromoBanner({ product }) {
   if (!product) return null;
+  const href = `/product/${product.slug || product.id}`;
   return (
-    <section className="mt-10 overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-[#145a1c] to-brand-deep text-white shadow-[0_18px_50px_rgba(23,97,31,0.25)]">
-      <div className="grid items-center gap-6 p-6 sm:p-10 md:grid-cols-2">
-        <div>
-          <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-black tracking-wide">LIMITED-TIME DEAL</span>
-          <p className="mt-3 text-5xl font-black text-[#ffd54f] sm:text-6xl">50% OFF</p>
-          <h2 className="mt-1 text-2xl font-black">Gaming Setup Sale</h2>
-          <p className="mt-2 max-w-md text-sm text-white/80">{product.name} – {product.description}</p>
-          <p className="mt-3 text-lg font-black">{peso(product.price)}</p>
-          <div className="mt-5 flex max-w-sm gap-3">
-            <AddToCartButton productId={product.id} size="md" className="bg-white! text-brand! hover:bg-mint!" />
-            <Link to={`/product/${product.slug || product.id}`} className="flex w-full items-center justify-center rounded-xl border border-white/30 py-2.5 text-sm font-bold hover:bg-white/10">
-              View Details
-            </Link>
+    <section aria-labelledby="promo-title" className="overflow-hidden rounded-2xl border border-line bg-midnight text-white dark:bg-slate/60">
+      <div className="grid items-center md:grid-cols-2">
+        <div className="order-2 p-7 sm:p-10 md:order-1 lg:p-14">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-electric">Limited-time offer</p>
+          <h2 id="promo-title" className="mt-3 text-3xl font-semibold text-white sm:text-4xl">Gaming Setup Sale</h2>
+          <p className="mt-1 font-display text-lg text-silver">Up to 50% off selected gear</p>
+          <div className="mt-6 border-t border-white/10 pt-6">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-silver/70">{brandOf(product)} · Featured deal</p>
+            <p className="mt-1 text-lg font-medium text-white">{product.name}</p>
+            <p className="mt-1.5 line-clamp-2 max-w-md text-sm leading-relaxed text-silver/80">{product.description}</p>
+            <p className="mt-4 font-display text-2xl font-semibold text-white">{peso(product.price)}</p>
+          </div>
+          <div className="mt-6 grid max-w-sm grid-cols-2 gap-3">
+            <AddToCartButton productId={product.id} size="md" disabled={product.stock <= 0} className="bg-electric! text-midnight! hover:bg-[#8ad4ff]!" />
+            <Link to={href} className="btn h-11 border border-white/20 text-white hover:bg-white/10">View details</Link>
           </div>
         </div>
-        <div className="relative">
-          <img src={imgSrc(product)} alt={product.name} className="mx-auto max-h-[300px] w-full rounded-xl object-contain" />
-          <span className="absolute right-2 top-2 rotate-6 rounded-xl bg-red-500 px-4 py-2 text-lg font-black shadow-lg">50% OFF</span>
+        <div className="order-1 h-full bg-media p-8 md:order-2 md:p-12">
+          <img src={imgSrc(product)} alt={product.name} className="mx-auto aspect-[4/3] w-full max-w-md object-contain mix-blend-multiply" />
         </div>
       </div>
     </section>

@@ -3,15 +3,24 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ProductsAPI, CartAPI } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
-import { peso, imgSrc, FALLBACK_IMG } from '../lib/format';
-import { Breadcrumb, Spinner } from '../components/PageHeader';
-import { CartIcon, BoltIcon } from '../components/Icons';
+import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot } from '../lib/format';
+import { Breadcrumb, Spinner, SectionHeader } from '../components/PageHeader';
+import { CartIcon, BoltIcon, ShieldIcon, CheckBadgeIcon, TruckIcon, StoreIcon, MinusIcon, PlusIcon } from '../components/Icons';
 import AddToCartButton from '../components/AddToCartButton';
 import ProductCard from '../components/ProductCard';
+import ProductReviews from '../components/ProductReviews';
+import { RatingInline } from '../components/Rating';
 import NotFound from './NotFound';
 import { categoryBySlug } from '../config/site';
 
-/** Port of Project A products/show.blade.php with Project B product data (product.php). */
+const ASSURANCES = [
+  [ShieldIcon, 'Official warranty', 'Covered by the manufacturer'],
+  [CheckBadgeIcon, '100% authentic', 'Brand-new, sealed parts'],
+  [TruckIcon, 'Same-day delivery', 'For orders before 2 PM'],
+  [StoreIcon, 'Free store pick-up', 'Ready in 1–3 hours'],
+];
+
+/** Product details (GET /api/products/:id): gallery, specs, price, stock, quantity, Add to Cart / Buy Now, reviews, related products. */
 export default function ProductDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -27,15 +36,23 @@ export default function ProductDetail() {
     ProductsAPI.byId(slug).then(setProduct).catch(() => setProduct(null));
   }, [slug]);
 
-  if (product === undefined) return <Spinner />;
+  if (product === undefined) return <Spinner label="Loading product…" />;
   if (product === null) return <NotFound />;
 
-  const available = Number(product.stock);
-  const availLabel = available > 5 ? 'In Stock' : available > 0 ? 'Low Stock' : 'Unavailable';
-  const availColor = available > 5 ? 'text-green-600' : available > 0 ? 'text-amber-600' : 'text-red-600';
+  const stock = stockInfo(product.stock);
+  const available = stock.n;
   const cat = categoryBySlug(product.category);
+  const specs = [
+    ['Brand', brandOf(product)],
+    ['Rating', product.rating_count > 0 ? `${Number(product.rating_avg).toFixed(1)} / 5 (${product.rating_count} review${product.rating_count === 1 ? '' : 's'})` : 'Not yet rated'],
+    ['Category', cat?.title || product.category],
+    ['Model', product.name],
+    ['Product ID', `#${product.id}`],
+    ['Availability', available > 0 ? `${available} units in stock` : 'Restocking soon'],
+    ['Warranty', 'Official manufacturer warranty'],
+  ];
 
-  /** Buy Now → POST /cart/add {redirect:'checkout'} → session.selected_cart = [id] → /checkout (Project A) */
+  /** Buy Now → POST /cart/add {redirect:'checkout'} → session.selected_cart = [id] → /checkout */
   const buyNow = async () => {
     if (!isLoggedIn) return navigate('/login');
     setBuying(true);
@@ -51,56 +68,69 @@ export default function ProductDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-6">
+    <div className="container-page py-8">
       <Breadcrumb items={[{ to: '/', label: 'Home' }, { to: '/products', label: 'Products' }, ...(cat ? [{ to: `/category/${cat.slug}`, label: cat.title }] : []), { label: product.name }]} />
 
-      <div className="mb-10 grid gap-8 md:grid-cols-2">
-        <div className="self-start md:sticky md:top-28">
-          <div className="aspect-square overflow-hidden rounded-2xl border border-line-soft bg-white">
-            <img src={imgSrc(product)} alt={product.name} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} className="h-full w-full object-contain p-8" />
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-14">
+        {/* Image */}
+        <div className="self-start lg:sticky lg:top-36">
+          <div className="relative aspect-square overflow-hidden rounded-2xl border border-line bg-media">
+            <img src={imgSrc(product)} alt={product.name} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} className="h-full w-full object-contain p-10 mix-blend-multiply sm:p-14" />
+            <div className="absolute left-4 top-4 flex gap-2">
+              {product.is_new && <span className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary">New</span>}
+              {product.is_best_seller && <span className="rounded-md bg-midnight px-2.5 py-1 text-xs font-semibold text-white">Best Seller</span>}
+            </div>
           </div>
         </div>
 
+        {/* Info */}
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            {product.is_best_seller && <span className="inline-flex items-center gap-1 rounded-full bg-[#fff8e1] px-2.5 py-0.5 text-[11px] font-bold text-[#e65100]">🏆 Best Seller</span>}
-            {product.is_new && <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-bold text-brand">✨ New</span>}
-            <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-bold text-brand">🎮 {product.category}</span>
-          </div>
-
-          <h1 className="mb-1 text-2xl font-black sm:text-3xl">{product.name}</h1>
-          <p className="mb-3 text-sm">
-            <span className={`font-semibold ${availColor}`}>{availLabel}</span>
-            <span className="mx-2 text-faint">|</span>
-            <span className="text-muted">{available > 0 ? `${available} units available` : 'Restocking soon'}</span>
+          <Link to={`/products?brand=${encodeURIComponent(brandOf(product))}`} className="text-xs font-semibold uppercase tracking-[0.12em] text-primary-ink hover:text-primary-hover">{brandOf(product)}</Link>
+          <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl">{product.name}</h1>
+          <a href="#reviews" className="mt-3 inline-flex text-sm hover:underline">
+            {product.rating_count > 0 ? <RatingInline average={product.rating_avg} count={product.rating_count} size="lg" /> : <span className="text-muted">No reviews yet</span>}
+          </a>
+          <p className={`mt-3 flex items-center gap-2 text-sm font-medium ${toneText[stock.tone]}`}>
+            <span className={`h-2 w-2 rounded-full ${toneDot[stock.tone]}`} aria-hidden="true" />
+            {available > 5 ? 'In stock' : stock.label}
+            <span className="font-normal text-muted">· {available > 0 ? `${available} units available` : 'Restocking soon'}</span>
           </p>
 
-          <div className="mb-4 rounded-xl bg-mint p-4">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted">Price</p>
-            <p className="text-3xl font-black text-brand">{peso(product.price)}</p>
-            <p className="mt-0.5 text-xs text-muted">VAT inclusive · Ships same day for orders before 2 PM</p>
+          <div className="mt-6 border-y border-line py-6">
+            <p className="font-display text-4xl font-semibold tracking-tight text-fg">{peso(product.price)}</p>
+            <p className="mt-1.5 text-sm text-muted">VAT inclusive · Ships same day for orders before 2 PM</p>
           </div>
 
-          {product.description && <p className="mb-5 text-sm leading-relaxed text-muted">{product.description}</p>}
+          {product.description && (
+            <div className="mt-6">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.1em] text-faint">Overview</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">{product.description}</p>
+            </div>
+          )}
 
-          <div className="mb-5 space-y-3">
+          <div className="mt-7">
             {available < 1 ? (
-              <button disabled className="h-12 w-full cursor-not-allowed rounded-xl bg-gray-200 text-sm font-black text-gray-500">Temporarily Unavailable</button>
+              <button disabled className="btn h-12 w-full bg-raised text-faint opacity-100!">Temporarily unavailable</button>
             ) : (
               <>
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 items-center overflow-hidden rounded-xl border border-line bg-white">
-                    <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="h-12 px-4 font-black transition-colors hover:bg-mint" aria-label="Decrease">−</button>
-                    <span className="flex h-12 w-16 items-center justify-center border-x border-line text-sm font-bold">{qty}</span>
-                    <button type="button" onClick={() => setQty((q) => Math.min(available, q + 1))} className="h-12 px-4 font-black transition-colors hover:bg-mint" aria-label="Increase">+</button>
+                <div className="mb-4 flex items-center gap-4">
+                  <span className="text-sm font-medium text-fg">Quantity</span>
+                  <div className="flex h-11 items-center rounded-[10px] border border-line bg-surface">
+                    <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} className="flex h-full w-11 items-center justify-center text-muted transition-colors hover:text-fg disabled:opacity-40" aria-label="Decrease quantity">
+                      <MinusIcon className="h-4 w-4" />
+                    </button>
+                    <span className="flex h-full w-12 items-center justify-center border-x border-line text-sm font-semibold" aria-live="polite">{qty}</span>
+                    <button type="button" onClick={() => setQty((q) => Math.min(available, q + 1))} disabled={qty >= available} className="flex h-full w-11 items-center justify-center text-muted transition-colors hover:text-fg disabled:opacity-40" aria-label="Increase quantity">
+                      <PlusIcon className="h-4 w-4" />
+                    </button>
                   </div>
-                  <span className="text-xs font-bold text-muted">{available} available</span>
+                  <span className="text-xs text-muted">Max {available}</span>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <AddToCartButton productId={product.id} qty={qty} size="lg">
                     <CartIcon className="h-5 w-5" /> Add to Cart
                   </AddToCartButton>
-                  <button onClick={buyNow} disabled={buying} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 text-sm font-black text-white shadow-sm transition-all hover:bg-orange-600 active:scale-[0.98]">
+                  <button onClick={buyNow} disabled={buying} className="btn btn-inverse h-12 text-[15px]">
                     <BoltIcon className="h-5 w-5" /> {buying ? 'Please wait…' : 'Buy Now'}
                   </button>
                 </div>
@@ -108,29 +138,43 @@ export default function ProductDetail() {
             )}
           </div>
 
-          <div className="mb-5 grid grid-cols-2 gap-3">
-            {[
-              ['🛡️', 'Warranty', 'Official brand warranty'],
-              ['✅', 'Authentic', '100% genuine parts'],
-              ['🚚', 'Same-Day Delivery', 'Orders before 2 PM'],
-              ['🏬', 'Store Pick-Up', 'Free, ready in 1–3 hrs'],
-            ].map(([i, t, s]) => (
-              <div key={t} className="rounded-xl border border-line-soft bg-white p-3 text-center">
-                <p className="mb-1 text-xl">{i}</p>
-                <p className="text-xs font-black">{t}</p>
-                <p className="text-[11px] text-muted">{s}</p>
-              </div>
+          <ul className="mt-6 grid grid-cols-2 gap-3">
+            {ASSURANCES.map(([Icon, t, s]) => (
+              <li key={t} className="flex items-start gap-3 rounded-xl border border-line p-3.5">
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <div>
+                  <p className="text-sm font-medium text-fg">{t}</p>
+                  <p className="text-xs text-muted">{s}</p>
+                </div>
+              </li>
             ))}
+          </ul>
+
+          <div className="mt-8">
+            <h2 className="mb-3 text-lg font-semibold">Specifications</h2>
+            <dl className="overflow-hidden rounded-xl border border-line">
+              {specs.map(([k, v], i) => (
+                <div key={k} className={`grid grid-cols-3 gap-4 px-4 py-3 text-sm ${i % 2 ? 'bg-surface' : 'bg-subtle'}`}>
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="col-span-2 font-medium text-fg">{v}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <Link to={cat ? `/category/${cat.slug}` : '/products'} className="text-sm font-bold text-brand hover:underline">← Back to {cat ? cat.title : 'products'}</Link>
+
+          <Link to={cat ? `/category/${cat.slug}` : '/products'} className="mt-6 inline-flex text-sm font-medium text-primary-ink hover:text-primary-hover">
+            ← Back to {cat ? cat.title : 'products'}
+          </Link>
         </div>
       </div>
 
+      <ProductReviews productId={product.id} onChange={({ average, count }) => setProduct((p) => ({ ...p, rating_avg: average, rating_count: count }))} />
+
       {product.related?.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-xl font-black">You may also like</h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {product.related.map((p) => <ProductCard key={p.id} product={p} />)}
+        <section className="mt-20" aria-labelledby="related-title">
+          <SectionHeader eyebrow="You may also like" title={<span id="related-title">Related products</span>} link={cat ? { to: `/category/${cat.slug}`, label: `More ${cat.title.toLowerCase()}` } : undefined} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {product.related.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} />)}
           </div>
         </section>
       )}

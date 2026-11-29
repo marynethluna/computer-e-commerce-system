@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useSession } from '../context/SessionContext';
+import { CartIcon, CheckIcon } from './Icons';
 
 /**
- * Project A button states ("🛒 Add to Cart" → "🛒 Adding..." → "✓ Added!" for 1.2 s) driven by React state.
- * The toast itself is fired by SessionContext.addToCart (Project B message).
+ * Add-to-cart button states ("Add to Cart" → "Adding…" → "Added" for 1.2 s) driven by React state.
+ * The toast itself is fired by SessionContext.addToCart.
  */
 export default function AddToCartButton({ productId, qty = 1, disabled = false, size = 'sm', className = '', children }) {
   const { addToCart } = useSession();
@@ -22,14 +23,14 @@ export default function AddToCartButton({ productId, qty = 1, disabled = false, 
   };
 
   const sizes = {
-    sm: 'mt-2 py-1.5 text-xs rounded-lg',
-    md: 'py-2.5 text-sm rounded-xl',
-    lg: 'h-12 text-sm rounded-xl font-black',
+    sm: 'h-9 text-[13px]',
+    md: 'h-11 text-sm',
+    lg: 'h-12 text-[15px]',
   };
 
   if (disabled) {
     return (
-      <button disabled className={`block w-full cursor-not-allowed bg-gray-200 text-center font-bold text-gray-500 ${sizes[size]} ${className}`}>
+      <button type="button" disabled className={`btn w-full bg-raised text-faint opacity-100! ${sizes[size]} ${className}`}>
         Out of Stock
       </button>
     );
@@ -40,14 +41,29 @@ export default function AddToCartButton({ productId, qty = 1, disabled = false, 
       type="button"
       onClick={onClick}
       disabled={state === 'adding'}
+      aria-live="polite"
       className={[
-        'flex w-full items-center justify-center gap-2 text-center font-bold text-white shadow-sm transition-all duration-200 active:scale-[0.98]',
+        'btn w-full',
         sizes[size],
-        state === 'added' ? 'bg-green-600' : state === 'adding' ? 'scale-[0.96] bg-brand-dark' : 'bg-brand hover:bg-brand-dark',
+        state === 'added' ? 'bg-success text-white dark:text-midnight' : 'btn-primary',
         className,
       ].join(' ')}
     >
-      {state === 'adding' ? '🛒 Adding...' : state === 'added' ? '✓ Added!' : children || '🛒 Add to Cart'}
+      {state === 'adding' ? (
+        <>
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> Adding…
+        </>
+      ) : state === 'added' ? (
+        <>
+          <CheckIcon className="h-4 w-4" /> Added
+        </>
+      ) : (
+        children || (
+          <>
+            <CartIcon className="h-4 w-4" /> Add to Cart
+          </>
+        )
+      )}
     </button>
   );
 }

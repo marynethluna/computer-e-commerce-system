@@ -45,5 +45,5 @@ export default function App() {
 
 function LegacyOrNotFound() {
   const { page } = useParams();
-  return /^(cpu|gpu|monitor|ram|mouse)\.php$/.test(page) ? <LegacyCategory /> : <NotFound />;
+  return /^(cpu|gpu|monitor|ram|mouse|keyboard|headset)\.php$/.test(page) ? <LegacyCategory /> : <NotFound />;
 }

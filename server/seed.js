@@ -4,8 +4,12 @@
  *   npm run seed            → wipe + insert products (and demo coupons)
  *   npm run seed:destroy    → remove seeded products & coupons
  *
- * Source data: ./data/janshop_products.json (identical copy of /janshop_products.json, extracted
- * from janshop/janshop.sql → table `products`).
+ * Source data:
+ *   ./data/janshop_products.json   – the 30 original products, extracted 1:1 from janshop/janshop.sql (unchanged)
+ *   ./data/catalog_additions.json  – HEXORA TECH additions: 8 keyboards + 8 headsets (ids 43–58, with brand)
+ *
+ * Reviews are NEVER touched here: the `reviews` collection belongs to real customers. After re-inserting
+ * products the seed recomputes each product's rating_avg / rating_count from whatever reviews exist.
  */
 import 'dotenv/config';
 import fs from 'node:fs';
@@ -15,15 +19,29 @@ import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
 import Product, { slugify } from './models/Product.js';
 import Promotion from './models/Promotion.js';
+import Review from './models/Review.js';
+import { summarize } from './services/reviewService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const products = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/janshop_products.json'), 'utf8'));
+const readJson = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', f), 'utf8'));
+const janshop = readJson('janshop_products.json');
+const additions = readJson('catalog_additions.json');
+const products = [...janshop, ...additions];
+
+// Brand for the original JanShop products (their SQL has no brand column).
+const JANSHOP_BRANDS = {
+  1: 'AOC', 2: 'MSI', 3: 'AOC', 4: 'Samsung', 5: 'LG', 6: 'ViewSonic',
+  19: 'NVIDIA', 20: 'NVIDIA', 21: 'MSI', 22: 'AMD', 23: 'NVIDIA', 24: 'AMD',
+  25: 'AMD', 26: 'Intel', 27: 'AMD', 28: 'Intel', 29: 'AMD', 30: 'Intel',
+  31: 'Kingston', 32: 'Corsair', 33: 'G.Skill', 34: 'TEAMGROUP', 35: 'ADATA', 36: 'Crucial',
+  37: 'Logitech', 38: 'Razer', 39: 'SteelSeries', 40: 'Corsair', 41: 'ASUS', 42: 'HyperX',
+};
 
 // Storefront merchandising flags needed by Project A's home page ("featured") & badges.
 // These do NOT alter Project B's data – they only decide what appears on the home grid.
-const FEATURED = [1, 19, 22, 25, 26, 27, 20, 32, 33, 37, 38, 4];
-const BEST_SELLERS = [19, 25, 27, 37, 32];
-const NEW_ARRIVALS = [22, 26];
+const FEATURED = [1, 19, 22, 25, 26, 27, 20, 32, 43, 37, 51, 4];
+const BEST_SELLERS = [19, 25, 27, 37, 32, 43, 51];
+const NEW_ARRIVALS = [22, 26, 50, 56, 58];
 
 // Claimable coupons (Project A "Claimable Coupons" section + cart "Apply Coupon")
 const PROMOTIONS = [
@@ -49,6 +67,7 @@ async function run() {
     price: p.price,
     image: p.image,
     category: p.category,
+    brand: p.brand || JANSHOP_BRANDS[p.id] || String(p.name).split(/\s+/)[0],
     stock: p.stock,
     created_at: new Date(p.created_at.replace(' ', 'T') + '+08:00'),
     slug: slugify(p.name),
@@ -62,6 +81,16 @@ async function run() {
   // insertMany with timestamps:false keeps the original Project B created_at values
   await Product.insertMany(docs, { timestamps: false });
   await Product.syncIndexes();
+  await Review.syncIndexes();
+
+  // Ratings come only from real customer reviews (none are seeded).
+  const reviews = await Review.find({}, { product_id: 1, rating: 1 }).lean();
+  let rated = 0;
+  for (const d of docs) {
+    const { average, count } = summarize(reviews.filter((r) => r.product_id === d._id));
+    if (count) rated += 1;
+    await Product.updateOne({ _id: d._id }, { $set: { rating_avg: average, rating_count: count } });
+  }
 
   for (const promo of PROMOTIONS) {
     await Promotion.updateOne({ code: promo.code }, { $set: { is_active: true, ...promo } }, { upsert: true });
@@ -69,6 +98,7 @@ async function run() {
 
   const byCat = docs.reduce((acc, d) => ((acc[d.category] = (acc[d.category] || 0) + 1), acc), {});
   console.log(`🌱 Seeded ${docs.length} products into Atlas:`, byCat);
+  console.log(`⭐ Ratings recomputed from ${reviews.length} customer review(s) – ${rated} product(s) rated.`);
   console.log(`🎟  Upserted ${PROMOTIONS.length} claimable coupons: ${PROMOTIONS.map((p) => p.code).join(', ')}`);
 }
 

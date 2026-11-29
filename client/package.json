@@ -1,5 +1,5 @@
 {
-  "name": "janshop-luntiang-client",
+  "name": "hexora-tech-client",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -9,8 +9,6 @@
     "preview": "node scripts/vite.cjs preview"
   },
   "dependencies": {
-    "@fontsource/instrument-sans": "^5.1.1",
-    "@fontsource/nunito": "^5.1.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.3"

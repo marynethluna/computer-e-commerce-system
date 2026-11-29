@@ -38,6 +38,17 @@ export const ProductsAPI = {
   byId: (id) => api.get(`/products/${encodeURIComponent(id)}`),
   byCategory: (cat) => api.get(`/products/category/${encodeURIComponent(cat)}`),
   categories: () => api.get('/categories'),
+  brands: (category) => api.get(`/brands${category ? `?category=${encodeURIComponent(category)}` : ''}`),
+};
+
+/** Product reviews (JanShop reviews table: only customers with a completed order can post). */
+export const ReviewsAPI = {
+  list: (productId) => api.get(`/products/${encodeURIComponent(productId)}/reviews`),
+  create: (productId, rating, review) => api.post(`/products/${encodeURIComponent(productId)}/reviews`, { rating, review }),
+};
+
+export const OrdersAPI = {
+  receive: (orderNumber) => api.post(`/orders/${encodeURIComponent(orderNumber)}/receive`),
 };
 
 /** Project A cart endpoints (POST /cart-ajax actions, GET /cart, GET /cart/clear, POST /cart/add) */

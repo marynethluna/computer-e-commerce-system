@@ -2,55 +2,78 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { site } from '../config/site';
 import { useToast } from '../context/ToastContext';
+import { Breadcrumb } from '../components/PageHeader';
+import { ShieldIcon, TruckIcon, CategoryIcon, PlusIcon, PhoneIcon, PinIcon, ClockIcon } from '../components/Icons';
 
-const Shell = ({ pill, title, subtitle, children }) => (
-  <div className="mx-auto max-w-4xl px-6 py-10">
-    <span className="mb-4 inline-block rounded-full bg-mint px-3 py-1 text-[11px] font-semibold tracking-wide text-brand">{pill}</span>
-    <h1 className="text-3xl font-black">{title}</h1>
-    {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
-    <div className="mt-8">{children}</div>
+const Shell = ({ pill, title, subtitle, crumb, children }) => (
+  <div className="container-page max-w-4xl py-8">
+    <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: crumb || title }]} />
+    <p className="eyebrow mb-3">{pill}</p>
+    <h1 className="text-3xl font-semibold sm:text-4xl">{title}</h1>
+    {subtitle && <p className="mt-3 max-w-2xl text-[15px] text-muted">{subtitle}</p>}
+    <div className="mt-10">{children}</div>
   </div>
 );
 
 export function About() {
   return (
-    <Shell pill="ABOUT US" title={`About ${site.name}`} subtitle="Genuine gaming gear, delivered with farm-fresh service.">
+    <Shell pill="About us" crumb="About" title={`About ${site.name}`} subtitle={`${site.tagline} We're a premium computer hardware and peripherals retailer serving builders, gamers and professionals.`}>
       <div className="grid gap-4 sm:grid-cols-3">
-        {[['🖥️', '30+ curated products', 'Monitors, GPUs, CPUs, RAM and mice from trusted brands.'], ['🛡️', 'Warranty-backed', 'Every item is brand-new and covered by official warranty.'], ['🚚', 'Same-day delivery', 'Order before 2 PM. FREE within Nostalji Subdivision.']].map(([i, t, d]) => (
-          <div key={t} className="rounded-xl border border-line-soft bg-white p-5"><p className="text-2xl">{i}</p><p className="mt-2 font-black">{t}</p><p className="mt-1 text-sm text-muted">{d}</p></div>
+        {[
+          [CategoryIcon, 'Curated catalogue', 'Processors, graphics cards, memory, monitors, keyboards, mice and headsets from brands we trust.'],
+          [ShieldIcon, 'Warranty-backed', 'Every item is brand-new and covered by its official manufacturer warranty.'],
+          [TruckIcon, 'Fast fulfilment', 'Same-day delivery for orders before 2 PM, or free pick-up in store.'],
+        ].map(([Icon, t, d]) => (
+          <div key={t} className="card p-6">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary-ink"><Icon className="h-5 w-5" name="cpu" /></span>
+            <p className="mt-4 font-display font-semibold">{t}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{d}</p>
+          </div>
         ))}
       </div>
-      <p className="mt-8 text-sm leading-relaxed text-muted">
-        {site.name} started as a small PC-parts shop and now serves gamers across Cavite. This storefront reuses the Luntiang H.A.P.A.G. design system and
-        shopping-cart engine — the same selected-item cart, coupons, and delivery-fee rules — while the catalogue comes straight from the JanShop inventory.
-      </p>
-      <Link to="/products" className="mt-6 inline-flex rounded-xl bg-brand px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Browse Products</Link>
+      <div className="mt-10 space-y-4 text-[15px] leading-relaxed text-muted">
+        <p>
+          {site.name} started as a small PC-parts shop in Cavite and has grown into a destination for people who care about the hardware behind their setup.
+          We stock the components that matter — from flagship graphics cards to everyday peripherals — and we test and pack every order with care.
+        </p>
+        <p>
+          Shopping with us is simple: pick the items you want in your cart, apply a claimed coupon, choose delivery or store pick-up, and pay the way that suits you.
+        </p>
+      </div>
+      <Link to="/products" className="btn btn-primary mt-8">Explore products</Link>
     </Shell>
   );
 }
 
 const FAQS = [
-  ['How is the delivery fee computed?', 'Delivery is a flat ₱50 when at least one item is selected for checkout. It is FREE if your default address is inside Nostalji Subdivision, if you choose store pick-up, or if you apply a free-delivery coupon.'],
-  ['Why is my cart subtotal ₱0?', 'Only items you tick in the cart are counted. Use the checkboxes (or Select All) to choose which items to check out — unselected items stay in your cart for later.'],
+  ['How is the delivery fee computed?', 'Delivery is a flat ₱50 when at least one item is selected for checkout. It is free if your default address is inside Nostalji Subdivision, if you choose store pick-up, or if you apply a free-delivery coupon.'],
+  ['Why is my cart subtotal ₱0?', 'Only the items you tick in the cart are counted. Use the checkboxes (or Select all) to choose which items to check out — unselected items stay in your cart for later.'],
   ['Do I need an account to add to cart?', 'No. Guests can add to cart; your cart is kept in your session. When you log in, your guest cart is merged into your saved account cart.'],
-  ['How do coupons work?', 'Claim a coupon on the home page (login required), then open "Apply Coupon" in your cart. Each claimed coupon can be used once.'],
-  ['What payment methods do you accept?', 'Cash on Delivery, GCash, Maya, and bank transfer.'],
+  ['How do coupons work?', 'Claim a coupon on the home page (login required), then open "Apply a coupon" in your cart. Each claimed coupon can be used once.'],
+  ['What payment methods do you accept?', 'Cash on Delivery, GCash, Maya and bank transfer.'],
+  ['Are your products covered by warranty?', 'Yes. Every product is brand-new, authentic and covered by its official manufacturer warranty.'],
 ];
 
 export function Faq() {
   const [open, setOpen] = useState(0);
   return (
-    <Shell pill="FAQ" title="Frequently Asked Questions">
-      <div className="space-y-3">
+    <Shell pill="Help centre" crumb="FAQ" title="Frequently asked questions" subtitle="Quick answers about delivery, your cart, coupons and payments.">
+      <div className="card divide-y divide-line overflow-hidden">
         {FAQS.map(([q, a], i) => (
-          <div key={q} className="overflow-hidden rounded-xl border border-line-soft bg-white">
-            <button onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-black">
-              {q}<span className={`text-brand transition-transform ${open === i ? 'rotate-45' : ''}`}>+</span>
+          <div key={q}>
+            <button
+              onClick={() => setOpen(open === i ? -1 : i)}
+              aria-expanded={open === i}
+              className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left font-medium text-fg transition-colors hover:bg-subtle"
+            >
+              {q}
+              <PlusIcon className={`h-5 w-5 shrink-0 text-primary transition-transform duration-200 ${open === i ? 'rotate-45' : ''}`} />
             </button>
-            {open === i && <p className="px-5 pb-4 text-sm leading-relaxed text-muted">{a}</p>}
+            {open === i && <p className="-mt-1 px-6 pb-5 text-sm leading-relaxed text-muted">{a}</p>}
           </div>
         ))}
       </div>
+      <p className="mt-8 text-sm text-muted">Still need help? <Link to="/contact" className="font-medium text-primary-ink hover:text-primary-hover">Contact our support team →</Link></p>
     </Shell>
   );
 }
@@ -59,21 +82,22 @@ export function Contact() {
   const { showToast } = useToast();
   const [sent, setSent] = useState(false);
   return (
-    <Shell pill="CONTACT SUPPORT" title="We're here to help" subtitle="Questions about an order, a build, or a bulk quote? Send us a message.">
-      <div className="grid gap-6 md:grid-cols-5">
+    <Shell pill="Customer support" crumb="Support" title="We're here to help" subtitle="Questions about an order, a build or a bulk quote? Send us a message and our team will get back to you.">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-5">
         <form
           onSubmit={(e) => { e.preventDefault(); setSent(true); showToast('Our team will get back to you shortly.', true, 'Message sent'); e.currentTarget.reset(); }}
-          className="space-y-3 rounded-xl border border-line-soft bg-white p-5 md:col-span-3"
+          className="card space-y-4 p-6 md:col-span-3"
         >
-          <input required placeholder="Your name" className="w-full rounded-xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40" />
-          <input required type="email" placeholder="Email" className="w-full rounded-xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40" />
-          <textarea required rows={4} placeholder="How can we help?" className="w-full rounded-xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40" />
-          <button className="w-full rounded-xl bg-brand py-3 text-sm font-bold text-white hover:bg-brand-dark">{sent ? 'Send another message' : 'Send Message'}</button>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Name</span><input required placeholder="Your name" className="field h-11" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Email</span><input required type="email" placeholder="you@example.com" className="field h-11" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Message</span><textarea required rows={5} placeholder="How can we help?" className="field" /></label>
+          <button className="btn btn-primary h-11 w-full">{sent ? 'Send another message' : 'Send message'}</button>
         </form>
-        <div className="space-y-3 rounded-xl border border-line-soft bg-white p-5 text-sm md:col-span-2">
-          <p>📞 <b>{site.phone}</b></p>
-          <p>📍 {site.address}</p>
-          <p>🕐 {site.hours}</p>
+        <div className="card h-fit space-y-5 p-6 text-sm md:col-span-2">
+          <p className="font-display text-lg font-semibold">Store details</p>
+          <p className="flex gap-3"><PhoneIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><span><span className="block text-muted">Phone</span><a href={`tel:${site.phone.replace(/\D/g, '')}`} className="font-medium text-fg">{site.phone}</a></span></p>
+          <p className="flex gap-3"><PinIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><span><span className="block text-muted">Address</span><a href={site.mapsUrl} target="_blank" rel="noreferrer" className="font-medium text-fg hover:text-primary-ink">{site.address}</a></span></p>
+          <p className="flex gap-3"><ClockIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><span><span className="block text-muted">Hours</span><span className="font-medium text-fg">{site.hours}</span></span></p>
         </div>
       </div>
     </Shell>
@@ -82,8 +106,8 @@ export function Contact() {
 
 export function Privacy() {
   return (
-    <Shell pill="LEGAL" title="Privacy Policy">
-      <div className="space-y-4 text-sm leading-relaxed text-muted">
+    <Shell pill="Legal" title="Privacy Policy">
+      <div className="max-w-3xl space-y-4 text-[15px] leading-relaxed text-muted">
         <p>We collect only what we need to fulfil your orders: your name, contact details, delivery address and order history.</p>
         <p>Your session (including your cart) is stored securely in our database and expires after inactivity. Passwords are hashed and never stored in plain text.</p>
         <p>We never sell your personal data. Contact us any time to request a copy or deletion of your data.</p>
@@ -94,8 +118,8 @@ export function Privacy() {
 
 export function Terms() {
   return (
-    <Shell pill="LEGAL" title="Terms of Service">
-      <div className="space-y-4 text-sm leading-relaxed text-muted">
+    <Shell pill="Legal" title="Terms of Service">
+      <div className="max-w-3xl space-y-4 text-[15px] leading-relaxed text-muted">
         <p>Prices are in Philippine Peso (₱) and may change without notice. Orders are confirmed once payment is verified (or upon delivery for COD).</p>
         <p>Quantities in your cart are limited by available stock. Coupons are single-use and may expire.</p>
         <p>Products are covered by their official manufacturer warranty.</p>

@@ -16,7 +16,7 @@ const FIELDS = [
   ['confirm_password', 'Confirm Password', 'Repeat password', 'password', 1],
 ];
 
-/** Port of Project A auth/register.blade.php → POST /api/auth/register (same validation rules). */
+/** Register → POST /api/auth/register. */
 export default function Register() {
   const navigate = useNavigate();
   const [form, setForm] = useState(Object.fromEntries(FIELDS.map(([k]) => [k, ''])));
@@ -40,21 +40,21 @@ export default function Register() {
   };
 
   return (
-    <AuthCard wide pill="REGISTER" title="Create your account" subtitle="Tip: addresses inside Nostalji Subdivision get FREE delivery.">
+    <AuthCard wide pill="Create account" title="Join HEXORA TECH" subtitle="Create an account for faster checkout and order tracking. Addresses inside Nostalji Subdivision get free delivery.">
       <Alert message={error} title="Registration Failed" onClose={() => setError(null)} />
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map(([k, label, ph, type, span]) => (
           <div key={k} className={span === 2 ? 'sm:col-span-2' : ''}>
-            <label htmlFor={k} className="mb-2 block text-sm font-bold">{label}</label>
+            <label htmlFor={k} className="mb-1.5 block text-sm font-medium">{label}</label>
             <input id={k} type={type} className={inputCls} placeholder={ph} required value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
           </div>
         ))}
         <label className="flex items-start gap-2 text-sm text-muted sm:col-span-2">
-          <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
-          <span>I agree to the <Link to="/terms" className="font-bold text-brand">Terms of Service</Link> and <Link to="/privacy" className="font-bold text-brand">Privacy Policy</Link>.</span>
+          <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-4 w-4" />
+          <span>I agree to the <Link to="/terms" className="font-medium text-primary-ink hover:text-primary-hover">Terms of Service</Link> and <Link to="/privacy" className="font-medium text-primary-ink hover:text-primary-hover">Privacy Policy</Link>.</span>
         </label>
-        <button disabled={busy} className="rounded-xl bg-brand py-3.5 text-sm font-black text-white transition-colors hover:bg-brand-dark disabled:opacity-60 sm:col-span-2">{busy ? 'Creating account…' : 'Create Account'}</button>
-        <p className="text-center text-sm text-muted sm:col-span-2">Already have an account? <Link to="/login" className="font-bold text-brand">Login</Link></p>
+        <button disabled={busy} className="btn btn-primary h-12 text-[15px] sm:col-span-2">{busy ? 'Creating account…' : 'Create Account'}</button>
+        <p className="text-center text-sm text-muted sm:col-span-2">Already have an account? <Link to="/login" className="font-medium text-primary-ink hover:text-primary-hover">Login</Link></p>
       </form>
     </AuthCard>
   );

@@ -5,6 +5,7 @@ import * as auth from '../controllers/authController.js';
 import * as checkout from '../controllers/checkoutController.js';
 import * as orders from '../controllers/orderController.js';
 import * as coupons from '../controllers/couponController.js';
+import * as reviews from '../controllers/reviewController.js';
 import { getHome } from '../controllers/homeController.js';
 import { getSession } from '../controllers/sessionController.js';
 import { customerAuth } from '../middleware/customerAuth.js';
@@ -17,9 +18,14 @@ r.get('/home', getHome);
 
 /* ── Products (Project B data) ── order matters: /category/:cat before /:id */
 r.get('/categories', products.getCategories);
+r.get('/brands', products.getBrands);
 r.get('/products', products.getProducts);
 r.get('/products/category/:cat', products.getProductsByCategory);
 r.get('/products/:id', products.getProductById);
+
+/* ── Reviews (JanShop reviews table: completed-order buyers only) ── */
+r.get('/products/:id/reviews', reviews.listReviews);
+r.post('/products/:id/reviews', customerAuth, reviews.createReview);
 
 /* ── Cart (Project A routes/web.php, 1:1) – public, session-based ── */
 r.get('/cart', cart.index); //                  GET  /cart
@@ -42,6 +48,7 @@ r.get('/checkout', customerAuth, checkout.index);
 r.post('/checkout', customerAuth, checkout.store);
 r.get('/orders', customerAuth, orders.myOrders);
 r.get('/orders/:orderNumber', customerAuth, orders.showOrder);
+r.post('/orders/:orderNumber/receive', customerAuth, orders.receiveOrder);
 r.post('/coupons/claim', customerAuth, coupons.claim);
 
 export default r;

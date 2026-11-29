@@ -5,7 +5,7 @@ import { useSession } from '../context/SessionContext';
 import AuthCard, { Alert, inputCls } from './AuthCard';
 import { EyeIcon, EyeOffIcon } from '../components/Icons';
 
-/** Port of Project A auth/login.blade.php → POST /api/auth/login (session login + guest-cart merge). */
+/** Login → POST /api/auth/login (session login + guest-cart merge). */
 export default function Login() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -32,26 +32,26 @@ export default function Login() {
   };
 
   return (
-    <AuthCard pill="LOGIN" title="Welcome to JanShop 🎮" subtitle="Sign in to check out, track your orders and claim coupons.">
+    <AuthCard pill="Sign in" title="Welcome back" subtitle="Log in to HEXORA TECH to check out, track your orders and claim coupons.">
       <Alert {...(alert || {})} onClose={() => setAlert(null)} />
       <form className="space-y-5" onSubmit={submit}>
         <div>
-          <label htmlFor="login" className="mb-2 block text-sm font-bold">Email or Mobile Number</label>
+          <label htmlFor="login" className="mb-1.5 block text-sm font-medium">Email or Mobile Number</label>
           <input id="login" className={inputCls} placeholder="your@email.com or 09123456789" required value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </div>
         <div>
-          <label htmlFor="password" className="mb-2 block text-sm font-bold">Password</label>
+          <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label>
           <div className="relative">
             <input id="password" type={show ? 'text' : 'password'} className={`${inputCls} pr-11`} placeholder="••••••••••••" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-            <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-faint transition-colors hover:text-muted" aria-label={show ? 'Hide password' : 'Show password'}>
+            <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-faint transition-colors hover:text-fg" aria-label={show ? 'Hide password' : 'Show password'}>
               {show ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
             </button>
           </div>
         </div>
-        <button disabled={busy} className="w-full rounded-xl bg-brand py-3.5 text-sm font-black text-white transition-colors hover:bg-brand-dark disabled:opacity-60">{busy ? 'Signing in…' : 'Login'}</button>
+        <button disabled={busy} className="btn btn-primary h-12 w-full text-[15px]">{busy ? 'Signing in…' : 'Log in'}</button>
         <div className="flex items-center justify-between pt-1">
-          <Link to="/contact" className="text-sm font-semibold text-brand hover:text-brand-dark">Forgot password?</Link>
-          <Link to="/register" className="text-sm font-semibold text-brand hover:text-brand-dark">Create account →</Link>
+          <Link to="/contact" className="text-sm font-medium text-primary-ink hover:text-primary-hover">Forgot password?</Link>
+          <Link to="/register" className="text-sm font-medium text-primary-ink hover:text-primary-hover">Create account →</Link>
         </div>
       </form>
     </AuthCard>

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api, OrdersAPI } from '../lib/api';
+import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { peso, imgSrc } from '../lib/format';
-import { Spinner, Breadcrumb } from '../components/PageHeader';
+import { Spinner, Breadcrumb, EmptyState } from '../components/PageHeader';
+import { OrdersIcon, ChevronRight, CheckIcon, StoreIcon, TruckIcon, CreditCardIcon, BoxIcon, StarIcon, CheckBadgeIcon } from '../components/Icons';
 
 const PAY = { cod: 'Cash on Delivery', gcash: 'GCash', maya: 'Maya', bank_transfer: 'Bank Transfer' };
 const date = (d) => new Date(d).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -16,37 +19,85 @@ function useAuthed(url) {
       else setData(null);
     });
   }, [url, navigate]);
-  return data;
+  return [data, setData];
 }
 
-/** Customer "My Orders" (Project A customer-protected orders page). */
+const isOpen = (status) => !['completed', 'cancelled'].includes(String(status).toLowerCase());
+
+/** JanShop receive_order.php → POST /api/orders/:orderNumber/receive (status → completed, unlocks reviews). */
+function useReceive(onDone) {
+  const confirm = useConfirm();
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(null);
+  const receive = async (orderNumber) => {
+    const ok = await confirm({
+      title: 'Confirm order received?',
+      message: 'Only confirm once you have the items in hand. You will then be able to review them.',
+      confirmText: 'Yes, I received it',
+    });
+    if (!ok) return;
+    setBusy(orderNumber);
+    try {
+      const d = await OrdersAPI.receive(orderNumber);
+      onDone(d.order);
+      showToast(d.message, true, 'Order completed');
+    } catch (e) {
+      showToast(e.message, false);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return { receive, busy };
+}
+
+const STATUS_TONE = {
+  active: 'bg-primary-soft text-primary-ink',
+  pending: 'bg-primary-soft text-primary-ink',
+  processing: 'bg-primary-soft text-primary-ink',
+  completed: 'bg-success-soft text-success',
+  delivered: 'bg-success-soft text-success',
+  cancelled: 'bg-danger-soft text-danger',
+};
+const StatusBadge = ({ status }) => (
+  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${STATUS_TONE[status] || 'bg-raised text-muted'}`}>{status}</span>
+);
+
+/** Customer "My Orders" (login required). */
 export default function Orders() {
-  const orders = useAuthed('/orders');
-  if (orders === undefined) return <Spinner />;
+  const [orders, setOrders] = useAuthed('/orders');
+  const { receive, busy } = useReceive((updated) => setOrders((list) => list.map((o) => (o.order_number === updated.order_number ? updated : o))));
+  if (orders === undefined) return <Spinner label="Loading your orders…" />;
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
-      <h1 className="mb-6 text-2xl font-black">My Orders</h1>
+    <div className="container-page max-w-5xl py-8">
+      <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: 'My orders' }]} />
+      <h1 className="mb-8 text-3xl font-semibold sm:text-4xl">My orders</h1>
       {!orders?.length ? (
-        <div className="rounded-xl border border-line-soft bg-white p-10 text-center">
-          <p className="mb-3 text-4xl">📦</p>
-          <p className="font-bold">No orders yet</p>
-          <Link to="/products" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2 text-sm font-bold text-white">Start Shopping</Link>
-        </div>
+        <EmptyState icon={OrdersIcon} title="No orders yet" text="When you place an order, it will appear here with its status and receipt." action={{ to: '/products', label: 'Start shopping' }} />
       ) : (
-        <div className="space-y-3">
+        <ul className="card divide-y divide-line overflow-hidden">
           {orders.map((o) => (
-            <Link key={o.id} to={`/orders/${o.order_number}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-soft bg-white p-4 transition-shadow hover:shadow-md">
-              <div>
-                <p className="font-black">{o.order_number}</p>
-                <p className="text-xs text-muted">{date(o.created_at)} · {o.items.length} item{o.items.length > 1 ? 's' : ''} · {PAY[o.payment_method]}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-bold capitalize text-brand">{o.status}</span>
-                <span className="font-black text-brand">{peso(o.total)}</span>
-              </div>
-            </Link>
+            <li key={o.id} className="flex flex-col sm:flex-row sm:items-center">
+              <Link to={`/orders/${o.order_number}`} className="flex flex-1 flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-subtle">
+                <div>
+                  <p className="font-mono text-sm font-semibold text-fg">{o.order_number}</p>
+                  <p className="mt-0.5 text-xs text-muted">{date(o.created_at)} · {o.items.length} item{o.items.length > 1 ? 's' : ''} · {PAY[o.payment_method]}</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <StatusBadge status={o.status} />
+                  <span className="font-display font-semibold">{peso(o.total)}</span>
+                  <ChevronRight className="h-4 w-4 text-faint" />
+                </div>
+              </Link>
+              {isOpen(o.status) && (
+                <div className="px-5 pb-4 sm:py-4 sm:pl-0">
+                  <button type="button" onClick={() => receive(o.order_number)} disabled={busy === o.order_number} className="btn btn-secondary h-9 w-full px-4 text-[13px] sm:w-auto">
+                    <BoxIcon className="h-4 w-4" /> {busy === o.order_number ? 'Updating…' : 'Order received'}
+                  </button>
+                </div>
+              )}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
@@ -54,38 +105,67 @@ export default function Orders() {
 
 export function OrderDetail() {
   const { orderNumber } = useParams();
-  const o = useAuthed(`/orders/${encodeURIComponent(orderNumber)}`);
-  if (o === undefined) return <Spinner />;
-  if (o === null) return <div className="mx-auto max-w-5xl px-6 py-16 text-center font-bold">Order not found.</div>;
-  return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
-      <Breadcrumb items={[{ to: '/orders', label: 'My Orders' }, { label: o.order_number }]} />
-      <div className="mb-6 rounded-2xl border border-mint-border bg-mint p-6 text-center">
-        <p className="text-4xl">🎉</p>
-        <h1 className="mt-2 text-2xl font-black">Thank you for your order!</h1>
-        <p className="mt-1 text-sm text-muted">Order <b className="text-brand">{o.order_number}</b> · placed {date(o.created_at)}</p>
+  const [o, setOrder] = useAuthed(`/orders/${encodeURIComponent(orderNumber)}`);
+  const { receive, busy } = useReceive(setOrder);
+  if (o === undefined) return <Spinner label="Loading order…" />;
+  if (o === null)
+    return (
+      <div className="container-page max-w-5xl py-12">
+        <EmptyState icon={OrdersIcon} title="Order not found" text="We couldn't find that order on your account." action={{ to: '/orders', label: 'Back to my orders' }} />
       </div>
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="rounded-xl border border-line-soft bg-white p-5 md:col-span-2">
-          <h2 className="mb-3 font-black">Items</h2>
-          <ul className="divide-y divide-line-soft">
+    );
+  return (
+    <div className="container-page max-w-5xl py-8">
+      <Breadcrumb items={[{ to: '/orders', label: 'My orders' }, { label: o.order_number }]} />
+      <div className="mb-8 flex flex-col items-center rounded-2xl border border-line bg-subtle px-6 py-10 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success-soft text-success"><CheckIcon className="h-7 w-7" /></span>
+        <h1 className="mt-4 text-2xl font-semibold sm:text-3xl">Thank you for your order</h1>
+        <p className="mt-2 text-sm text-muted">Order <span className="font-mono font-semibold text-fg">{o.order_number}</span> · placed {date(o.created_at)}</p>
+        <div className="mt-3"><StatusBadge status={o.status} /></div>
+        {isOpen(o.status) ? (
+          <div className="mt-5 flex flex-col items-center gap-2">
+            <button type="button" onClick={() => receive(o.order_number)} disabled={busy === o.order_number} className="btn btn-primary h-10 px-5 text-sm">
+              <BoxIcon className="h-4 w-4" /> {busy === o.order_number ? 'Updating…' : 'Order received'}
+            </button>
+            <p className="text-xs text-muted">Got your items? Confirm to complete the order and leave reviews.</p>
+          </div>
+        ) : String(o.status).toLowerCase() === 'completed' && (
+          <p className="mt-4 text-sm text-muted">Order completed. Share your thoughts on the items below.</p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="card p-6 md:col-span-2">
+          <h2 className="mb-2 text-lg font-semibold">Items</h2>
+          <ul className="divide-y divide-line">
             {o.items.map((it) => (
-              <li key={it.product_id} className="flex items-center gap-3 py-3">
-                <img src={imgSrc(it)} alt="" className="h-14 w-14 rounded-lg border border-line-soft object-contain p-0.5" />
-                <div className="flex-1"><p className="text-sm font-bold">{it.product_name}</p><p className="text-xs text-muted">{it.quantity} × {peso(it.price)}</p></div>
-                <p className="font-black">{peso(it.price * it.quantity)}</p>
+              <li key={it.product_id} className="flex items-center gap-4 py-4">
+                <span className="media-thumb h-16 w-16 p-1"><img src={imgSrc(it)} alt="" /></span>
+                <div className="min-w-0 flex-1">
+                  <Link to={`/product/${it.product_id}`} className="text-sm font-medium hover:text-primary-ink">{it.product_name}</Link>
+                  <p className="text-xs text-muted">{it.quantity} × {peso(it.price)}</p>
+                  {String(o.status).toLowerCase() === 'completed' && (
+                    (o.reviewed_product_ids || []).includes(it.product_id) ? (
+                      <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-success"><CheckBadgeIcon className="h-3.5 w-3.5" /> Reviewed</p>
+                    ) : (
+                      <Link to={`/product/${it.product_id}#reviews`} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary-ink hover:text-primary-hover"><StarIcon className="h-3.5 w-3.5" /> Write a review</Link>
+                    )
+                  )}
+                </div>
+                <p className="font-semibold">{peso(it.price * it.quantity)}</p>
               </li>
             ))}
           </ul>
         </div>
-        <div className="h-fit space-y-2 rounded-xl border border-line-soft bg-white p-5 text-sm">
-          <h2 className="mb-2 font-black">Summary</h2>
-          <div className="flex justify-between"><span className="text-muted">Subtotal</span><b>{peso(o.subtotal)}</b></div>
-          <div className="flex justify-between"><span className="text-muted">Delivery</span><b className={o.delivery_fee === 0 ? 'text-green-600' : ''}>{o.delivery_fee === 0 ? 'FREE' : peso(o.delivery_fee)}</b></div>
-          {o.discount > 0 && <div className="flex justify-between"><span className="text-muted">Discount ({o.promo_code})</span><b className="text-red-500">-{peso(o.discount)}</b></div>}
-          <div className="flex justify-between border-t border-line pt-2 text-base font-black"><span>Total</span><span className="text-brand">{peso(o.total)}</span></div>
-          <p className="pt-2 text-xs text-muted">{o.delivery_method === 'pickup' ? '🏬 Store pick-up' : `🚚 ${[o.delivery_address, o.delivery_city, o.delivery_province].filter(Boolean).join(', ')}`}</p>
-          <p className="text-xs text-muted">💳 {PAY[o.payment_method]}</p>
+        <div className="card h-fit space-y-3 p-6 text-sm">
+          <h2 className="mb-1 text-lg font-semibold">Summary</h2>
+          <div className="flex justify-between"><span className="text-muted">Subtotal</span><span className="font-medium">{peso(o.subtotal)}</span></div>
+          <div className="flex justify-between"><span className="text-muted">Delivery</span><span className={`font-medium ${o.delivery_fee === 0 ? 'text-success' : ''}`}>{o.delivery_fee === 0 ? 'Free' : peso(o.delivery_fee)}</span></div>
+          {o.discount > 0 && <div className="flex justify-between"><span className="text-muted">Discount ({o.promo_code})</span><span className="font-medium text-success">−{peso(o.discount)}</span></div>}
+          <div className="flex items-baseline justify-between border-t border-line pt-3"><span className="font-medium">Total</span><span className="font-display text-xl font-semibold">{peso(o.total)}</span></div>
+          <div className="space-y-2 border-t border-line pt-3 text-xs text-muted">
+            <p className="flex gap-2">{o.delivery_method === 'pickup' ? <><StoreIcon className="h-4 w-4 shrink-0" /> Store pick-up</> : <><TruckIcon className="h-4 w-4 shrink-0" /> {[o.delivery_address, o.delivery_city, o.delivery_province].filter(Boolean).join(', ')}</>}</p>
+            <p className="flex gap-2"><CreditCardIcon className="h-4 w-4 shrink-0" /> {PAY[o.payment_method]}</p>
+          </div>
         </div>
       </div>
     </div>

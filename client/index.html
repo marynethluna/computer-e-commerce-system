@@ -3,10 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>JanShop | Gaming Gear &amp; PC Components</title>
+    <title>HEXORA TECH | Premium PC Components &amp; Peripherals</title>
+    <meta name="description" content="HEXORA TECH – premium PC components, gaming peripherals and technology essentials. Power Your Setup. Elevate Your Game." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <link rel="preload" href="/brand/hexora-logo-light.png" as="image" />
+    <!--
+      Theme bootstrap – runs before first paint so there is never a flash of the wrong theme.
+      Saved choice (localStorage "hexora-theme") wins; otherwise follow the OS preference.
+      Keep the storage key in sync with src/context/ThemeContext.jsx.
+    -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('hexora-theme');
+          var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (dark) root.classList.add('dark');
+          root.style.colorScheme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#101820' : '#ffffff');
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-page text-ink min-h-screen">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

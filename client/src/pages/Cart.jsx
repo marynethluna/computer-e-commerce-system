@@ -4,8 +4,9 @@ import { CartAPI } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
-import { peso, money, imgSrc, FALLBACK_IMG } from '../lib/format';
-import { Spinner, ErrorState } from '../components/PageHeader';
+import { peso, money, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText } from '../lib/format';
+import { Spinner, ErrorState, EmptyState, Breadcrumb } from '../components/PageHeader';
+import { CartIcon, TrashIcon, MinusIcon, PlusIcon, TagIcon, ChevronDown } from '../components/Icons';
 
 /**
  * Port of Project A resources/views/cart/index.blade.php + its inline script:
@@ -102,7 +103,7 @@ export default function Cart() {
     const d = await CartAPI.ajax('select_promo', { promo_code: code });
     if (d.success) {
       setPromo(d.promo);
-      showToast(`${d.promo.code} applied to your selected items.`, true, '🎟️ Coupon applied');
+      showToast(`${d.promo.code} applied to your selected items.`, true, 'Coupon applied');
     } else showToast(d.message, false, 'Coupon not applied');
   };
 
@@ -119,96 +120,127 @@ export default function Cart() {
     navigate(`/checkout?${qs}`);
   };
 
-  if (error) return <div className="mx-auto max-w-7xl px-6 py-8"><ErrorState message={error} onRetry={load} /></div>;
-  if (!data) return <Spinner label="Loading your cart..." />;
+  if (error) return <div className="container-page py-10"><ErrorState message={error} onRetry={load} /></div>;
+  if (!data) return <Spinner label="Loading your cart…" />;
+
+  const qtyBtn = 'flex h-full w-9 items-center justify-center text-muted transition-colors hover:text-fg';
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
-      <h1 className="mb-6 text-2xl font-black">Shopping Cart</h1>
+    <div className="container-page py-8">
+      <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: 'Shopping cart' }]} />
+      <div className="mb-8 flex items-end justify-between gap-4">
+        <h1 className="text-3xl font-semibold sm:text-4xl">Shopping cart</h1>
+        {items.length > 0 && <p className="text-sm text-muted">{items.length} item{items.length !== 1 ? 's' : ''}</p>}
+      </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-line-soft bg-white p-10 text-center">
-          <p className="mb-3 text-4xl">🛒</p>
-          <p className="font-bold">Your cart is empty</p>
-          <Link to="/products" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2 text-sm font-bold text-white hover:bg-brand-dark">Shop Now</Link>
-        </div>
+        <EmptyState icon={CartIcon} title="Your cart is empty" text="Browse our components and peripherals to start your next build." action={{ to: '/products', label: 'Explore products' }} />
       ) : (
-        <form onSubmit={checkout} className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
-            <div className="flex items-center gap-2 rounded-xl border border-line-soft bg-white p-4">
-              <input type="checkbox" id="selectAll" checked={allChecked} onChange={(e) => toggleAll(e.target.checked)} className="h-4 w-4 accent-brand" />
-              <label htmlFor="selectAll" className="cursor-pointer text-sm font-bold">Select All ({items.length} items)</label>
-            </div>
-
-            {items.map((ci) => (
-              <div key={ci.id} className={`flex items-start gap-4 rounded-xl border bg-white p-4 transition-colors ${selected.has(ci.id) ? 'border-brand/30' : 'border-line-soft'}`}>
-                <input type="checkbox" checked={selected.has(ci.id)} onChange={() => toggle(ci.id)} aria-label={`Select ${ci.name}`} className="mt-1 h-4 w-4 accent-brand" />
-                <Link to={`/product/${ci.slug || ci.id}`} className="shrink-0">
-                  <img src={imgSrc(ci)} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} alt={ci.name} className="h-20 w-20 rounded-lg border border-line-soft bg-white object-contain p-1" />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <Link to={`/product/${ci.slug || ci.id}`} className="text-sm font-bold hover:text-brand">{ci.name}</Link>
-                  <p className="text-xs text-muted">{ci.category} · {ci.stock > 0 ? `${ci.stock} in stock` : 'Out of stock'}</p>
-                  <p className="mt-1 text-sm font-black text-brand">{peso(ci.price)} each</p>
-                  <div className="mt-2 flex items-center gap-3">
-                    <span className={`inline-flex items-center overflow-hidden rounded-lg border border-line ${busyId === ci.id ? 'opacity-60' : ''}`}>
-                      <button type="button" className="px-3 py-1.5 text-sm font-black hover:bg-mint" onClick={() => updateQty(ci.id, -1)} aria-label="Decrease">−</button>
-                      <span className="px-3 py-1.5 text-sm font-bold">{ci.qty}</span>
-                      <button type="button" className="px-3 py-1.5 text-sm font-black hover:bg-mint" onClick={() => updateQty(ci.id, 1)} aria-label="Increase">+</button>
-                    </span>
-                    <button type="button" onClick={() => removeItem(ci.id)} className="rounded-lg border border-red-200 px-3 py-1 text-xs font-bold text-red-500 hover:bg-red-50">Remove</button>
-                  </div>
-                </div>
-                <p className="whitespace-nowrap font-black text-brand">₱{money(ci.price * ci.qty)}</p>
+        <form onSubmit={checkout} className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+          <div className="min-w-0 lg:col-span-2">
+            <div className="card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-line bg-subtle px-5 py-3.5">
+                <label htmlFor="selectAll" className="flex cursor-pointer items-center gap-3 text-sm font-medium text-fg">
+                  <input type="checkbox" id="selectAll" checked={allChecked} onChange={(e) => toggleAll(e.target.checked)} className="h-4 w-4" />
+                  Select all ({items.length})
+                </label>
+                <button type="button" onClick={clearAll} className="inline-flex items-center gap-1.5 text-sm font-medium text-danger hover:underline">
+                  <TrashIcon className="h-4 w-4" /> Clear cart
+                </button>
               </div>
-            ))}
 
-            <button type="button" onClick={clearAll} className="inline-flex rounded-xl border border-red-200 px-4 py-2 text-sm font-bold text-red-500 hover:bg-red-50">Clear Cart</button>
+              <ul className="divide-y divide-line">
+                {items.map((ci) => {
+                  const st = stockInfo(ci.stock);
+                  return (
+                    <li key={ci.id} className={`flex gap-3 p-4 transition-colors sm:gap-4 sm:p-5 ${selected.has(ci.id) ? '' : 'bg-subtle/60'}`}>
+                      <input type="checkbox" checked={selected.has(ci.id)} onChange={() => toggle(ci.id)} aria-label={`Select ${ci.name}`} className="mt-6 h-4 w-4 shrink-0 sm:mt-9" />
+                      <Link to={`/product/${ci.slug || ci.id}`} className="media-thumb h-16 w-16 p-1.5 sm:h-24 sm:w-24 sm:p-2">
+                        <img src={imgSrc(ci)} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} alt={ci.name} />
+                      </Link>
+                      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">{brandOf(ci)} · {ci.category}</p>
+                          <Link to={`/product/${ci.slug || ci.id}`} className="mt-0.5 block font-medium text-fg hover:text-primary-ink">{ci.name}</Link>
+                          <p className={`mt-1 text-xs font-medium ${toneText[st.tone]}`}>{st.label}</p>
+                          <p className="mt-1 text-sm text-muted">{peso(ci.price)} each</p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex-col sm:flex-nowrap sm:items-end">
+                          <p className="font-display text-lg font-semibold text-fg">₱{money(ci.price * ci.qty)}</p>
+                          <div className="flex items-center gap-2">
+                            <span className={`inline-flex h-9 items-center rounded-lg border border-line bg-surface ${busyId === ci.id ? 'opacity-60' : ''}`}>
+                              <button type="button" className={qtyBtn} onClick={() => updateQty(ci.id, -1)} aria-label={`Decrease quantity of ${ci.name}`}><MinusIcon className="h-3.5 w-3.5" /></button>
+                              <span className="w-9 border-x border-line text-center text-sm font-semibold leading-9" aria-live="polite">{ci.qty}</span>
+                              <button type="button" className={qtyBtn} onClick={() => updateQty(ci.id, 1)} aria-label={`Increase quantity of ${ci.name}`}><PlusIcon className="h-3.5 w-3.5" /></button>
+                            </span>
+                            <button type="button" onClick={() => removeItem(ci.id)} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger" aria-label={`Remove ${ci.name}`} title="Remove">
+                              <TrashIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <Link to="/products" className="mt-4 inline-flex text-sm font-medium text-primary-ink hover:text-primary-hover">← Continue shopping</Link>
           </div>
 
-          <div className="h-fit rounded-xl border border-line-soft bg-white p-5 lg:sticky lg:top-28">
-            <h2 className="mb-4 text-lg font-black">Order Summary</h2>
-            <div className="mb-4 space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-muted">Selected Items</span><span className="font-bold">{totals.cnt}</span></div>
-              <div className="flex justify-between"><span className="text-muted">Subtotal</span><span className="font-bold">{peso(totals.st)}</span></div>
-              <div className="flex justify-between"><span className="text-muted">Delivery Fee</span><span className={`font-bold ${totals.df === 0 ? 'text-green-600' : ''}`}>{totals.df === 0 ? 'FREE' : peso(totals.df)}</span></div>
+          <aside className="card h-fit p-6 lg:sticky lg:top-36">
+            <h2 className="text-lg font-semibold">Order summary</h2>
+            <dl className="mt-5 space-y-3 text-sm">
+              <div className="flex justify-between"><dt className="text-muted">Selected items</dt><dd className="font-medium">{totals.cnt}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="font-medium">{peso(totals.st)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Delivery fee</dt><dd className={`font-medium ${totals.df === 0 ? 'text-success' : ''}`}>{totals.df === 0 ? 'Free' : peso(totals.df)}</dd></div>
               {promo && (
                 <div className="flex items-center justify-between">
-                  <span>
-                    Discount <span className="ml-1 rounded-full bg-mint px-2 py-0.5 text-[11px] font-bold text-brand">{promo.code}</span>
-                    <button type="button" onClick={removeCoupon} className="ml-1 text-[11px] font-bold text-red-500 hover:underline">remove</button>
-                  </span>
-                  <span className="font-bold text-red-500">-{peso(totals.d)}</span>
+                  <dt className="flex items-center gap-2 text-muted">
+                    Discount
+                    <span className="rounded-md bg-primary-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-ink">{promo.code}</span>
+                    <button type="button" onClick={removeCoupon} className="text-xs font-medium text-danger hover:underline">Remove</button>
+                  </dt>
+                  <dd className="font-medium text-success">−{peso(totals.d)}</dd>
                 </div>
               )}
+            </dl>
+            <div className="mt-5 flex items-baseline justify-between border-t border-line pt-5">
+              <span className="font-medium">Total</span>
+              <span className="font-display text-2xl font-semibold">{peso(totals.total)}</span>
             </div>
-            <div className="mb-4 flex justify-between border-t border-line pt-3 text-lg font-black"><span>Total</span><span className="text-brand">{peso(totals.total)}</span></div>
 
-            <details className="mb-4">
-              <summary className="cursor-pointer text-sm font-bold text-brand">Apply Coupon</summary>
-              {!isLoggedIn ? (
-                <p className="mt-2 text-xs text-muted">Log in to use claimed coupons.</p>
-              ) : data.claimedCoupons.length === 0 ? (
-                <p className="mt-2 text-xs text-muted">No claimed coupons yet — claim one on the <Link to="/" className="font-bold text-brand">home page</Link>.</p>
-              ) : (
-                <div className="mt-2 space-y-1">
-                  {data.claimedCoupons.map((cc) => (
-                    <button key={cc.code} type="button" onClick={() => applyCoupon(cc.code)} className={`flex w-full justify-between rounded-lg border px-3 py-2.5 text-xs font-bold hover:bg-mint ${promo?.code === cc.code ? 'border-brand bg-mint' : 'border-line'}`}>
-                      <span>{cc.code}</span>
-                      <span>{cc.is_free_delivery && !cc.discount_value ? 'FREE Delivery' : cc.discount_type === 'percentage' ? `${cc.discount_value}% Off` : `₱${cc.discount_value} Off`}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <details className="group mt-5 rounded-xl border border-line">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-fg [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2"><TagIcon className="h-4 w-4 text-primary" /> Apply a coupon</span>
+                <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="border-t border-line px-4 py-3">
+                {!isLoggedIn ? (
+                  <p className="text-xs text-muted">Log in to use your claimed coupons.</p>
+                ) : data.claimedCoupons.length === 0 ? (
+                  <p className="text-xs text-muted">No claimed coupons yet — claim one on the <Link to="/" className="font-medium text-primary-ink">home page</Link>.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {data.claimedCoupons.map((cc) => (
+                      <button key={cc.code} type="button" onClick={() => applyCoupon(cc.code)} className={`flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors ${promo?.code === cc.code ? 'border-primary bg-primary-soft text-fg' : 'border-line hover:bg-raised'}`}>
+                        <span className="font-mono font-semibold">{cc.code}</span>
+                        <span className="text-muted">{cc.is_free_delivery && !cc.discount_value ? 'Free delivery' : cc.discount_type === 'percentage' ? `${cc.discount_value}% off` : `₱${cc.discount_value} off`}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </details>
 
-            {isLoggedIn ? (
-              <button type="submit" className="w-full rounded-xl bg-brand py-3 font-bold text-white hover:bg-brand-dark">Proceed to Checkout</button>
-            ) : (
-              <Link to="/login?redirect=cart" className="block w-full rounded-xl bg-brand py-3 text-center font-bold text-white hover:bg-brand-dark">Login to Checkout</Link>
-            )}
-            <Link to="/products" className="mt-2 block w-full rounded-xl border border-line py-2.5 text-center text-sm font-bold hover:bg-mint">Continue Shopping</Link>
-          </div>
+            <div className="mt-5 space-y-2">
+              {isLoggedIn ? (
+                <button type="submit" className="btn btn-primary h-12 w-full text-[15px]">Proceed to checkout</button>
+              ) : (
+                <Link to="/login?redirect=cart" className="btn btn-primary h-12 w-full text-[15px]">Log in to checkout</Link>
+              )}
+            </div>
+            <p className="mt-4 text-center text-xs text-muted">Only selected items are included in your total.</p>
+          </aside>
         </form>
       )}
     </div>

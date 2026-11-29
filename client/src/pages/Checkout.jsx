@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { peso, imgSrc } from '../lib/format';
-import { Spinner } from '../components/PageHeader';
+import { Spinner, Breadcrumb } from '../components/PageHeader';
+import { TruckIcon, StoreIcon, CashIcon, AlertIcon } from '../components/Icons';
 
 const PAYMENTS = [
   { id: 'cod', label: 'Cash on Delivery', logo: null, hint: 'Pay when your order arrives' },
@@ -12,9 +13,9 @@ const PAYMENTS = [
   { id: 'bank_transfer', label: 'Bank Transfer', logo: '/images/products/BDO.png', hint: 'Bank account number' },
 ];
 
-const field = 'w-full rounded-xl border border-line bg-white px-4 py-3 text-sm placeholder-faint focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/40';
+const field = 'field';
 
-/** Port of Project A CheckoutController@index view + @store submit (customer.auth protected). */
+/** Checkout (GET/POST /api/checkout, login required): delivery method, address, payment, order summary. */
 export default function Checkout() {
   const { search } = useLocation();
   const navigate = useNavigate();
@@ -68,83 +69,112 @@ export default function Checkout() {
     }
   };
 
-  if (!data) return <Spinner label="Preparing checkout..." />;
+  if (!data) return <Spinner label="Preparing checkout…" />;
   const pay = PAYMENTS.find((p) => p.id === form.payment_method);
+  const option = (active) => `relative flex cursor-pointer rounded-xl border p-4 transition-colors ${active ? 'border-primary bg-primary-soft ring-1 ring-primary' : 'border-line bg-surface hover:bg-raised'}`;
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
-      <h1 className="mb-6 text-2xl font-black">Checkout</h1>
-      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+    <div className="container-page py-8">
+      <Breadcrumb items={[{ to: '/cart', label: 'Cart' }, { label: 'Checkout' }]} />
+      <h1 className="mb-8 text-3xl font-semibold sm:text-4xl">Checkout</h1>
+      <form onSubmit={submit} className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          {error && (
+            <div role="alert" className="flex items-center gap-3 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">
+              <AlertIcon className="h-5 w-5 shrink-0" /> {error}
+            </div>
+          )}
 
-          <section className="rounded-xl border border-line-soft bg-white p-5">
-            <h2 className="mb-3 font-black">1. Delivery Method</h2>
-            <div className="grid grid-cols-2 gap-3">
-              {[['delivery', '🚚 Delivery', `₱${data.baseDeliveryFee} · FREE within ${data.freeDeliveryKeyword}`], ['pickup', '🏬 Store Pick-Up', 'Free · ready in 1–3 hours']].map(([v, l, d]) => (
-                <label key={v} className={`cursor-pointer rounded-xl border px-4 py-3 transition-all ${form.delivery_method === v ? 'border-brand bg-mint' : 'border-line hover:bg-page'}`}>
+          <section className="card p-6" aria-labelledby="delivery-title">
+            <h2 id="delivery-title" className="mb-4 flex items-center gap-3 text-lg font-semibold">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-inverse font-sans text-xs text-on-inverse">1</span> Delivery method
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                ['delivery', TruckIcon, 'Delivery', `₱${data.baseDeliveryFee} · Free within ${data.freeDeliveryKeyword}`],
+                ['pickup', StoreIcon, 'Store pick-up', 'Free · ready in 1–3 hours'],
+              ].map(([v, Icon, l, d]) => (
+                <label key={v} className={option(form.delivery_method === v)}>
                   <input type="radio" name="delivery_method" value={v} checked={form.delivery_method === v} onChange={set('delivery_method')} className="sr-only" />
-                  <span className="block text-sm font-black">{l}</span>
-                  <span className="text-[11px] text-muted">{d}</span>
+                  <Icon className="mr-3 h-6 w-6 shrink-0 text-primary" />
+                  <span>
+                    <span className="block text-sm font-semibold text-fg">{l}</span>
+                    <span className="text-xs text-muted">{d}</span>
+                  </span>
                 </label>
               ))}
             </div>
             {form.delivery_method === 'delivery' && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <input className={`${field} sm:col-span-2`} placeholder="Street address *" value={form.address} onChange={set('address')} required />
-                <input className={field} placeholder="City *" value={form.city} onChange={set('city')} required />
-                <input className={field} placeholder="Province" value={form.province} onChange={set('province')} />
-                <input className={field} placeholder="ZIP" value={form.zip} onChange={set('zip')} />
-                <select className={field} value={form.preferred_time} onChange={set('preferred_time')}>
-                  <option value="">Preferred delivery time</option>
-                  <option>9:00 AM – 12:00 PM</option>
-                  <option>12:00 PM – 3:00 PM</option>
-                  <option>3:00 PM – 6:00 PM</option>
-                </select>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <label className="sm:col-span-2"><span className="mb-1.5 block text-sm font-medium">Street address</span><input className={field} placeholder="House no., street, subdivision" value={form.address} onChange={set('address')} required /></label>
+                <label><span className="mb-1.5 block text-sm font-medium">City</span><input className={field} placeholder="City" value={form.city} onChange={set('city')} required /></label>
+                <label><span className="mb-1.5 block text-sm font-medium">Province</span><input className={field} placeholder="Province" value={form.province} onChange={set('province')} /></label>
+                <label><span className="mb-1.5 block text-sm font-medium">ZIP code</span><input className={field} placeholder="ZIP" value={form.zip} onChange={set('zip')} /></label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-medium">Preferred time</span>
+                  <select className={`${field} cursor-pointer`} value={form.preferred_time} onChange={set('preferred_time')}>
+                    <option value="">Any time</option>
+                    <option>9:00 AM – 12:00 PM</option>
+                    <option>12:00 PM – 3:00 PM</option>
+                    <option>3:00 PM – 6:00 PM</option>
+                  </select>
+                </label>
               </div>
             )}
-            <textarea className={`${field} mt-3`} rows={2} placeholder="Delivery notes (optional)" value={form.delivery_notes} onChange={set('delivery_notes')} />
+            <label className="mt-3 block"><span className="mb-1.5 block text-sm font-medium">Notes <span className="font-normal text-muted">(optional)</span></span><textarea className={field} rows={2} placeholder="Landmarks, gate code, etc." value={form.delivery_notes} onChange={set('delivery_notes')} /></label>
           </section>
 
-          <section className="rounded-xl border border-line-soft bg-white p-5">
-            <h2 className="mb-3 font-black">2. Payment Method</h2>
+          <section className="card p-6" aria-labelledby="payment-title">
+            <h2 id="payment-title" className="mb-4 flex items-center gap-3 text-lg font-semibold">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-inverse font-sans text-xs text-on-inverse">2</span> Payment method
+            </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {PAYMENTS.map((p) => (
-                <label key={p.id} className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border px-3 py-3 text-center transition-all ${form.payment_method === p.id ? 'border-brand bg-mint' : 'border-line hover:bg-page'}`}>
+                <label key={p.id} className={`${option(form.payment_method === p.id)} flex-col items-center gap-2 text-center`}>
                   <input type="radio" name="payment_method" value={p.id} checked={form.payment_method === p.id} onChange={set('payment_method')} className="sr-only" />
-                  <span className="flex h-8 items-center">{p.logo ? <img src={p.logo} alt="" className="h-7 w-auto object-contain" /> : <span className="text-2xl">💵</span>}</span>
-                  <span className="text-xs font-black">{p.label}</span>
+                  <span className="flex h-9 w-full items-center justify-center rounded-md bg-white px-2">
+                    {p.logo ? <img src={p.logo} alt="" className="max-h-6 w-auto object-contain" /> : <CashIcon className="h-6 w-6 text-midnight" />}
+                  </span>
+                  <span className="text-xs font-semibold text-fg">{p.label}</span>
                 </label>
               ))}
             </div>
             {form.payment_method !== 'cod' && (
-              <input className={`${field} mt-3`} inputMode="numeric" placeholder={pay.hint} value={form.payment_reference} onChange={set('payment_reference')} required />
+              <label className="mt-4 block"><span className="mb-1.5 block text-sm font-medium">{pay.label} reference</span><input className={field} inputMode="numeric" placeholder={pay.hint} value={form.payment_reference} onChange={set('payment_reference')} required /></label>
             )}
           </section>
         </div>
 
-        <aside className="h-fit rounded-xl border border-line-soft bg-white p-5 lg:sticky lg:top-28">
-          <h2 className="mb-4 text-lg font-black">Order Summary</h2>
-          <ul className="mb-4 space-y-3">
+        <aside className="card h-fit p-6 lg:sticky lg:top-36">
+          <h2 className="text-lg font-semibold">Order summary</h2>
+          <ul className="mt-5 space-y-4">
             {data.cartItems.map((ci) => (
               <li key={ci.id} className="flex items-center gap-3">
-                <img src={imgSrc(ci)} alt="" className="h-12 w-12 rounded-lg border border-line-soft object-contain p-0.5" />
+                <span className="media-thumb h-14 w-14 p-1"><img src={imgSrc(ci)} alt="" /></span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{ci.name}</p>
+                  <p className="truncate text-sm font-medium">{ci.name}</p>
                   <p className="text-xs text-muted">{ci.qty} × {peso(ci.price)}</p>
                 </div>
-                <p className="text-sm font-black">{peso(ci.line_total)}</p>
+                <p className="text-sm font-semibold">{peso(ci.line_total)}</p>
               </li>
             ))}
           </ul>
-          <div className="space-y-2 border-t border-line pt-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted">Subtotal</span><span className="font-bold">{peso(data.subtotal)}</span></div>
-            <div className="flex justify-between"><span className="text-muted">Delivery Fee</span><span className={`font-bold ${totals.fee === 0 ? 'text-green-600' : ''}`}>{totals.fee === 0 ? 'FREE' : peso(totals.fee)}</span></div>
-            {data.promo && <div className="flex justify-between"><span>Discount <span className="ml-1 rounded-full bg-mint px-2 py-0.5 text-[11px] font-bold text-brand">{data.promo.code}</span></span><span className="font-bold text-red-500">-{peso(totals.discount)}</span></div>}
+          <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
+            <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="font-medium">{peso(data.subtotal)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">Delivery fee</dt><dd className={`font-medium ${totals.fee === 0 ? 'text-success' : ''}`}>{totals.fee === 0 ? 'Free' : peso(totals.fee)}</dd></div>
+            {data.promo && (
+              <div className="flex justify-between">
+                <dt className="flex items-center gap-2 text-muted">Discount <span className="rounded-md bg-primary-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-ink">{data.promo.code}</span></dt>
+                <dd className="font-medium text-success">−{peso(totals.discount)}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="my-5 flex items-baseline justify-between border-t border-line pt-5">
+            <span className="font-medium">Total</span>
+            <span className="font-display text-2xl font-semibold">{peso(totals.total)}</span>
           </div>
-          <div className="my-4 flex justify-between border-t border-line pt-3 text-lg font-black"><span>Total</span><span className="text-brand">{peso(totals.total)}</span></div>
-          <button disabled={placing} className="w-full rounded-xl bg-brand py-3 font-bold text-white hover:bg-brand-dark disabled:opacity-60">{placing ? 'Placing order…' : 'Place Order'}</button>
-          <Link to="/cart" className="mt-2 block w-full rounded-xl border border-line py-2.5 text-center text-sm font-bold hover:bg-mint">Back to Cart</Link>
+          <button disabled={placing} className="btn btn-primary h-12 w-full text-[15px]">{placing ? 'Placing order…' : 'Place order'}</button>
+          <Link to="/cart" className="btn btn-secondary mt-2 w-full">Back to cart</Link>
         </aside>
       </form>
     </div>
