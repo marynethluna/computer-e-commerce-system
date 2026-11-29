@@ -5,7 +5,7 @@ import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { peso, money, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText } from '../lib/format';
-import { Spinner, ErrorState, EmptyState, Breadcrumb } from '../components/PageHeader';
+import { Spinner, ErrorState, EmptyState, PageIntro } from '../components/PageHeader';
 import { CartIcon, TrashIcon, MinusIcon, PlusIcon, TagIcon, ChevronDown } from '../components/Icons';
 
 /**
@@ -127,16 +127,17 @@ export default function Cart() {
 
   return (
     <div className="container-page py-8">
-      <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: 'Shopping cart' }]} />
-      <div className="mb-8 flex items-end justify-between gap-4">
-        <h1 className="text-3xl font-semibold sm:text-4xl">Shopping cart</h1>
-        {items.length > 0 && <p className="text-sm text-muted">{items.length} item{items.length !== 1 ? 's' : ''}</p>}
-      </div>
+      <PageIntro
+        crumbs={[{ to: '/', label: 'Home' }, { label: 'Shopping cart' }]}
+        eyebrow="Your cart"
+        title="Shopping cart"
+        aside={items.length > 0 && <p className="text-sm text-muted">{items.length} item{items.length !== 1 ? 's' : ''}</p>}
+      />
 
       {items.length === 0 ? (
         <EmptyState icon={CartIcon} title="Your cart is empty" text="Browse our components and peripherals to start your next build." action={{ to: '/products', label: 'Explore products' }} />
       ) : (
-        <form onSubmit={checkout} className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <form onSubmit={checkout} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="min-w-0 lg:col-span-2">
             <div className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line bg-subtle px-5 py-3.5">

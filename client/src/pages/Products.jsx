@@ -3,8 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ProductsAPI } from '../lib/api';
 import { CATEGORIES } from '../config/site';
 import ProductCard, { ProductCardSkeleton } from '../components/ProductCard';
-import { SearchIcon, CategoryIcon, GridIcon } from '../components/Icons';
-import { ErrorState, EmptyState, Breadcrumb } from '../components/PageHeader';
+import { SearchIcon, CloseIcon } from '../components/Icons';
+import { api } from '../lib/api';
+import { ErrorState, EmptyState, PageIntro } from '../components/PageHeader';
 import { useSession } from '../context/SessionContext';
 
 const SORTS = [
@@ -16,7 +17,7 @@ const SORTS = [
   ['name', 'Name A-Z'],
 ];
 
-/** Product listing: category filter, search, brand, sort, recent searches, grid (GET /api/products). */
+/** Product listing: search, brand, sort, recent searches (clearable), grid (GET /api/products). Categories live in the Shop menu. */
 export default function Products() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') || '';
@@ -50,13 +51,17 @@ export default function Products() {
     ProductsAPI.brands(category).then(setBrands).catch(() => setBrands([]));
   }, [category]);
 
+  const clearRecent = async (term) => {
+    await api.del(`/recent-searches${term ? `?term=${encodeURIComponent(term)}` : ''}`).catch(() => {});
+    refresh();
+  };
+
   const update = (patch) => {
     const next = new URLSearchParams(params);
     Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     setParams(next);
   };
 
-  const viewOptions = [{ key: '', label: 'All', icon: null }, ...CATEGORIES.map((c) => ({ key: c.name, label: c.short, icon: c.icon }))];
   const activeCat = CATEGORIES.find((c) => c.name.toLowerCase() === category.toLowerCase());
   const heading = search
     ? `Results for “${search}”`
@@ -68,31 +73,12 @@ export default function Products() {
 
   return (
     <div className="container-page py-8">
-      <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: 'Products' }]} />
-      <div className="mb-8">
-        <h1 className="text-3xl font-semibold sm:text-4xl">{heading}</h1>
-        <p className="mt-2 max-w-2xl text-[15px] text-muted">{activeCat && !search ? activeCat.blurb : 'Processors, graphics cards, memory, monitors, keyboards, mice and headsets — genuine and warranty-backed.'}</p>
-      </div>
-
-      {/* Category filter */}
-      <div className="scrollbar-none -mx-5 mb-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-        <div role="tablist" aria-label="Filter by category" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-          {viewOptions.map((o) => {
-            const active = category.toLowerCase() === o.key.toLowerCase();
-            return (
-              <button
-                key={o.key || 'all'}
-                role="tab"
-                aria-selected={active}
-                onClick={() => update({ category: o.key, brand: '' })}
-                className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${active ? 'border-fg bg-inverse text-on-inverse' : 'border-line bg-surface text-fg hover:bg-raised'}`}
-              >
-                {o.icon ? <CategoryIcon name={o.icon} className="h-4 w-4" /> : <GridIcon className="h-4 w-4" />} {o.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <PageIntro
+        crumbs={[{ to: '/', label: 'Home' }, { label: 'Products' }]}
+        eyebrow="Shop"
+        title={heading}
+        subtitle={activeCat && !search ? activeCat.blurb : 'Processors, graphics cards, memory, monitors, keyboards, mice and headsets — genuine and warranty-backed.'}
+      />
 
       {/* Search, brand, sort */}
       <div className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-subtle p-3 sm:flex-row sm:items-center">
@@ -119,8 +105,14 @@ export default function Products() {
         <div className="mb-5 flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium text-faint">Recent searches:</span>
           {recentSearches.map((rs) => (
-            <button key={rs} onClick={() => update({ search: rs })} className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-muted transition-colors hover:border-primary-soft-line hover:text-fg">{rs}</button>
+            <span key={rs} className="inline-flex items-center rounded-full border border-line bg-surface font-medium text-muted transition-colors hover:border-primary-soft-line">
+              <button type="button" onClick={() => update({ search: rs })} className="py-1 pl-3 pr-1.5 hover:text-fg">{rs}</button>
+              <button type="button" onClick={() => clearRecent(rs)} aria-label={`Remove “${rs}” from recent searches`} className="mr-1 flex h-5 w-5 items-center justify-center rounded-full text-faint hover:bg-raised hover:text-fg">
+                <CloseIcon className="h-3 w-3" />
+              </button>
+            </span>
           ))}
+          <button type="button" onClick={() => clearRecent()} className="ml-1 font-medium text-primary-ink hover:text-primary-hover hover:underline">Clear all</button>
         </div>
       )}
 

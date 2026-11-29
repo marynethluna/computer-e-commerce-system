@@ -10,3 +10,10 @@ export const getSession = (req, res) => {
     recentSearches: s.recent_searches || [],
   });
 };
+
+/** DELETE /api/recent-searches[?term=…] – clears all recent searches, or just one term. */
+export const clearRecentSearches = (req, res) => {
+  const term = String(req.query.term || '').trim();
+  req.session.recent_searches = term ? (req.session.recent_searches || []).filter((s) => s !== term) : [];
+  res.json({ success: true, recentSearches: req.session.recent_searches });
+};

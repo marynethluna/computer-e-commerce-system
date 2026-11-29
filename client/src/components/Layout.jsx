@@ -3,10 +3,9 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
 import { ChatIcon, CheckBadgeIcon, AlertIcon, CloseIcon } from './Icons';
-import { site } from '../config/site';
 import { useChat } from '../context/ChatContext';
 
-/** App shell: announcement bar → sticky header → flash message → page → footer. */
+/** App shell: sticky header → flash message → page → footer. */
 export default function Layout() {
   const location = useLocation();
   const [flash, setFlash] = useState(null);
@@ -26,16 +25,6 @@ export default function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary">
         Skip to content
       </a>
-      <div className="bg-midnight text-silver dark:bg-[#0b1218]">
-        <div className="container-page flex h-9 items-center justify-center gap-6 text-xs font-medium">
-          {site.announcement.map((a, i) => (
-            <span key={a} className={`items-center gap-6 ${i === 0 ? 'flex' : 'hidden md:flex'}`}>
-              {i > 0 && <span className="h-1 w-1 rounded-full bg-electric/70" aria-hidden="true" />}
-              {a}
-            </span>
-          ))}
-        </div>
-      </div>
       <Header />
       <main id="main" className="flex-1">
         {flash && (

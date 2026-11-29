@@ -3,8 +3,8 @@ import { EyeIcon, EyeOffIcon, CheckIcon, StarIcon, CloseIcon } from '../Icons';
 import { PASSWORD_RULES, readImage } from '../../lib/validators';
 import { PROVINCES, citiesOf } from '../../config/locations';
 
-/** Label + control + inline error/help. */
-export function Field({ label, htmlFor, error, help, required, className = '', children }) {
+/** Label + control + inline error/help. `quiet` hides the message text (the red border alone marks the error). */
+export function Field({ label, htmlFor, error, help, required, quiet = false, className = '', children }) {
   return (
     <div className={className}>
       {label && (
@@ -13,7 +13,7 @@ export function Field({ label, htmlFor, error, help, required, className = '', c
         </label>
       )}
       {children}
-      {error ? <p className="mt-1.5 text-xs font-medium text-danger" role="alert">{error}</p> : help ? <p className="mt-1.5 text-xs text-muted">{help}</p> : null}
+      {quiet ? null : error ? <p className="mt-1.5 text-xs font-medium text-danger" role="alert">{error}</p> : help ? <p className="mt-1.5 text-xs text-muted">{help}</p> : null}
     </div>
   );
 }
@@ -65,18 +65,18 @@ export function PasswordChecklist({ value }) {
 }
 
 /** Province + City dropdowns (city list follows the province). */
-export function ProvinceCitySelect({ province, city, onChange, errors = {}, idPrefix = 'addr', required = true }) {
+export function ProvinceCitySelect({ province, city, onChange, errors = {}, idPrefix = 'addr', required = true, quiet = false }) {
   const cities = citiesOf(province);
   return (
     <>
-      <Field label="Province" htmlFor={`${idPrefix}-province`} error={errors.province} required={required}>
-        <select id={`${idPrefix}-province`} className={`field cursor-pointer ${errors.province ? 'border-danger' : ''}`} value={province} onChange={(e) => onChange({ province: e.target.value, city: '' })}>
+      <Field label="Province" htmlFor={`${idPrefix}-province`} error={errors.province} required={required} quiet={quiet}>
+        <select id={`${idPrefix}-province`} aria-invalid={Boolean(errors.province) || undefined} className={`field cursor-pointer ${errors.province ? 'border-danger' : ''}`} value={province} onChange={(e) => onChange({ province: e.target.value, city: '' })}>
           <option value="">Select province</option>
           {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </Field>
-      <Field label="City / Municipality" htmlFor={`${idPrefix}-city`} error={errors.city} required={required}>
-        <select id={`${idPrefix}-city`} className={`field cursor-pointer ${errors.city ? 'border-danger' : ''}`} value={city} onChange={(e) => onChange({ province, city: e.target.value })} disabled={!province}>
+      <Field label="City / Municipality" htmlFor={`${idPrefix}-city`} error={errors.city} required={required} quiet={quiet}>
+        <select id={`${idPrefix}-city`} aria-invalid={Boolean(errors.city) || undefined} className={`field cursor-pointer ${errors.city ? 'border-danger' : ''}`} value={city} onChange={(e) => onChange({ province, city: e.target.value })} disabled={!province}>
           <option value="">{province ? 'Select city' : 'Select a province first'}</option>
           {cities.map((c) => <option key={c} value={c}>{c}</option>)}
           {city && !cities.includes(city) && <option value={city}>{city}</option>}

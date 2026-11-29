@@ -1,0 +1,2078 @@
+{
+ "1": [
+  [
+   "Model",
+   "AOC 25G4K"
+  ],
+  [
+   "Screen size",
+   "24.5\" flat"
+  ],
+  [
+   "Panel",
+   "Fast IPS, anti-glare"
+  ],
+  [
+   "Resolution",
+   "1920 × 1080 (Full HD)"
+  ],
+  [
+   "Refresh rate",
+   "420Hz (DisplayPort, OC) · 240Hz (HDMI)"
+  ],
+  [
+   "Response time",
+   "0.3ms MPRT · 1ms GtG"
+  ],
+  [
+   "Brightness",
+   "350 cd/m²"
+  ],
+  [
+   "Contrast ratio",
+   "1000:1 (typical)"
+  ],
+  [
+   "Colour gamut",
+   "110% sRGB · 92% DCI-P3"
+  ],
+  [
+   "HDR",
+   "VESA DisplayHDR 400"
+  ],
+  [
+   "Adaptive sync",
+   "Adaptive-Sync, G-SYNC Compatible"
+  ],
+  [
+   "Ports",
+   "2× HDMI 2.0, 1× DisplayPort 1.4, headphone out"
+  ],
+  [
+   "Stand",
+   "Height 130mm, swivel ±30°, pivot ±90°, tilt −5° to 23°"
+  ],
+  [
+   "VESA mount",
+   "100 × 100 mm"
+  ],
+  [
+   "Weight",
+   "4.22 kg with stand"
+  ]
+ ],
+ "2": [
+  [
+   "Model",
+   "MSI MAG 27C6X"
+  ],
+  [
+   "Screen size",
+   "27\" curved (1500R)"
+  ],
+  [
+   "Panel",
+   "VA, anti-glare"
+  ],
+  [
+   "Resolution",
+   "1920 × 1080 (Full HD)"
+  ],
+  [
+   "Refresh rate",
+   "250Hz (OC)"
+  ],
+  [
+   "Response time",
+   "1ms (MPRT)"
+  ],
+  [
+   "Brightness",
+   "250 cd/m²"
+  ],
+  [
+   "Contrast ratio",
+   "3000:1"
+  ],
+  [
+   "Colour gamut",
+   "118% sRGB"
+  ],
+  [
+   "HDR",
+   "HDR Ready"
+  ],
+  [
+   "Adaptive sync",
+   "Adaptive-Sync"
+  ],
+  [
+   "Ports",
+   "2× HDMI 2.0b, 1× DisplayPort 1.2a, earphone out"
+  ],
+  [
+   "Stand",
+   "Tilt −5° to 20°"
+  ],
+  [
+   "VESA mount",
+   "100 × 100 mm"
+  ]
+ ],
+ "3": [
+  [
+   "Model",
+   "AOC 24G2"
+  ],
+  [
+   "Screen size",
+   "23.8\" flat, frameless"
+  ],
+  [
+   "Panel",
+   "IPS"
+  ],
+  [
+   "Resolution",
+   "1920 × 1080 (Full HD)"
+  ],
+  [
+   "Refresh rate",
+   "144Hz"
+  ],
+  [
+   "Response time",
+   "1ms (MPRT)"
+  ],
+  [
+   "Brightness",
+   "250 cd/m²"
+  ],
+  [
+   "Contrast ratio",
+   "1000:1 (static)"
+  ],
+  [
+   "Colour gamut",
+   "126% sRGB"
+  ],
+  [
+   "Adaptive sync",
+   "AMD FreeSync Premium (48–144Hz)"
+  ],
+  [
+   "Ports",
+   "2× HDMI 1.4, 1× DisplayPort 1.2, 1× VGA, headphone out"
+  ],
+  [
+   "Stand",
+   "Height-adjustable with tilt, swivel and pivot"
+  ],
+  [
+   "VESA mount",
+   "100 × 100 mm"
+  ]
+ ],
+ "4": [
+  [
+   "Model",
+   "Samsung Odyssey G5 G55C (LS27CG552)"
+  ],
+  [
+   "Screen size",
+   "27\" curved (1000R)"
+  ],
+  [
+   "Panel",
+   "VA"
+  ],
+  [
+   "Resolution",
+   "2560 × 1440 (QHD)"
+  ],
+  [
+   "Refresh rate",
+   "165Hz"
+  ],
+  [
+   "Response time",
+   "1ms (MPRT)"
+  ],
+  [
+   "Brightness",
+   "300 cd/m²"
+  ],
+  [
+   "Contrast ratio",
+   "2500:1 (static)"
+  ],
+  [
+   "HDR",
+   "HDR10"
+  ],
+  [
+   "Adaptive sync",
+   "AMD FreeSync"
+  ],
+  [
+   "Ports",
+   "1× DisplayPort 1.2, 1× HDMI 2.0, headphone out"
+  ],
+  [
+   "Stand",
+   "Tilt −2° to 18°"
+  ],
+  [
+   "VESA mount",
+   "75 × 75 mm"
+  ],
+  [
+   "Power",
+   "External adapter, 26 W typical"
+  ]
+ ],
+ "5": [
+  [
+   "Model",
+   "LG UltraGear 27GS75Q-B"
+  ],
+  [
+   "Screen size",
+   "27\" flat"
+  ],
+  [
+   "Panel",
+   "IPS, anti-glare"
+  ],
+  [
+   "Resolution",
+   "2560 × 1440 (QHD)"
+  ],
+  [
+   "Refresh rate",
+   "180Hz (200Hz OC via DisplayPort)"
+  ],
+  [
+   "Response time",
+   "1ms (GtG)"
+  ],
+  [
+   "Brightness",
+   "300 cd/m²"
+  ],
+  [
+   "Contrast ratio",
+   "1000:1"
+  ],
+  [
+   "Colour gamut",
+   "99% sRGB (typical)"
+  ],
+  [
+   "HDR",
+   "HDR10"
+  ],
+  [
+   "Adaptive sync",
+   "NVIDIA G-SYNC Compatible, AMD FreeSync"
+  ],
+  [
+   "Ports",
+   "2× HDMI, 1× DisplayPort, headphone out"
+  ],
+  [
+   "Stand",
+   "Height, tilt and pivot adjustable"
+  ],
+  [
+   "VESA mount",
+   "100 × 100 mm"
+  ]
+ ],
+ "6": [
+  [
+   "Model",
+   "ViewSonic VX2416"
+  ],
+  [
+   "Screen size",
+   "24\" (23.8\" viewable) flat"
+  ],
+  [
+   "Panel",
+   "IPS, anti-glare"
+  ],
+  [
+   "Resolution",
+   "1920 × 1080 (Full HD)"
+  ],
+  [
+   "Refresh rate",
+   "100Hz"
+  ],
+  [
+   "Response time",
+   "1ms (MPRT) · 4ms GtG"
+  ],
+  [
+   "Brightness",
+   "250 cd/m²"
+  ],
+  [
+   "Contrast ratio",
+   "1000:1 (static)"
+  ],
+  [
+   "Colour gamut",
+   "104% sRGB"
+  ],
+  [
+   "Adaptive sync",
+   "AMD FreeSync"
+  ],
+  [
+   "Ports",
+   "2× HDMI, 1× DisplayPort"
+  ],
+  [
+   "Speakers",
+   "Built-in dual speakers"
+  ],
+  [
+   "Eye care",
+   "Flicker-free, blue light filter"
+  ],
+  [
+   "VESA mount",
+   "100 × 100 mm"
+  ]
+ ],
+ "19": [
+  [
+   "GPU",
+   "NVIDIA GB202 (Blackwell)"
+  ],
+  [
+   "CUDA cores",
+   "21,760"
+  ],
+  [
+   "Boost clock",
+   "2.41 GHz (NVIDIA reference; factory-OC cards run higher)"
+  ],
+  [
+   "Memory",
+   "32GB GDDR7"
+  ],
+  [
+   "Memory interface",
+   "512-bit · 1,792 GB/s"
+  ],
+  [
+   "Ray tracing / AI",
+   "5th-gen Tensor cores, 4th-gen RT cores, DLSS 4"
+  ],
+  [
+   "Total graphics power",
+   "575 W"
+  ],
+  [
+   "Recommended PSU",
+   "1000 W"
+  ],
+  [
+   "Power connector",
+   "1× 16-pin (12V-2x6)"
+  ],
+  [
+   "Outputs",
+   "DisplayPort 2.1b and HDMI 2.1b (count varies by board partner)"
+  ],
+  [
+   "Bus interface",
+   "PCIe 5.0 x16"
+  ]
+ ],
+ "20": [
+  [
+   "GPU",
+   "NVIDIA GB203 (Blackwell)"
+  ],
+  [
+   "CUDA cores",
+   "10,752"
+  ],
+  [
+   "Boost clock",
+   "2.62 GHz (NVIDIA reference; factory-OC cards run higher)"
+  ],
+  [
+   "Memory",
+   "16GB GDDR7"
+  ],
+  [
+   "Memory interface",
+   "256-bit · 960 GB/s"
+  ],
+  [
+   "Ray tracing / AI",
+   "5th-gen Tensor cores, 4th-gen RT cores, DLSS 4"
+  ],
+  [
+   "Total graphics power",
+   "360 W"
+  ],
+  [
+   "Recommended PSU",
+   "850 W"
+  ],
+  [
+   "Power connector",
+   "1× 16-pin (12V-2x6)"
+  ],
+  [
+   "Outputs",
+   "DisplayPort 2.1b and HDMI 2.1b (count varies by board partner)"
+  ],
+  [
+   "Bus interface",
+   "PCIe 5.0 x16"
+  ]
+ ],
+ "21": [
+  [
+   "Model",
+   "MSI GeForce RTX 5070 12G"
+  ],
+  [
+   "GPU",
+   "NVIDIA GB205 (Blackwell)"
+  ],
+  [
+   "CUDA cores",
+   "6,144"
+  ],
+  [
+   "Boost clock",
+   "2.51 GHz (reference; MSI OC models run higher)"
+  ],
+  [
+   "Memory",
+   "12GB GDDR7"
+  ],
+  [
+   "Memory interface",
+   "192-bit · 672 GB/s"
+  ],
+  [
+   "Ray tracing / AI",
+   "5th-gen Tensor cores, 4th-gen RT cores, DLSS 4"
+  ],
+  [
+   "Total graphics power",
+   "250 W"
+  ],
+  [
+   "Recommended PSU",
+   "650 W"
+  ],
+  [
+   "Outputs",
+   "DisplayPort 2.1b and HDMI 2.1b (count varies by board partner)"
+  ],
+  [
+   "Bus interface",
+   "PCIe 5.0 x16"
+  ]
+ ],
+ "22": [
+  [
+   "GPU",
+   "AMD Navi 48 (RDNA 4)"
+  ],
+  [
+   "Compute units",
+   "64 CUs · 4,096 stream processors"
+  ],
+  [
+   "Boost clock",
+   "Up to 2.97 GHz (game clock 2.4 GHz)"
+  ],
+  [
+   "Memory",
+   "16GB GDDR6"
+  ],
+  [
+   "Memory interface",
+   "256-bit · 640 GB/s"
+  ],
+  [
+   "Infinity Cache",
+   "64MB"
+  ],
+  [
+   "Ray tracing / AI",
+   "64 ray accelerators, 128 AI accelerators, FSR 4"
+  ],
+  [
+   "Total board power",
+   "304 W"
+  ],
+  [
+   "Recommended PSU",
+   "750 W"
+  ],
+  [
+   "Outputs",
+   "DisplayPort 2.1a, HDMI 2.1b (layout varies by board partner)"
+  ],
+  [
+   "Bus interface",
+   "PCIe 5.0 x16"
+  ]
+ ],
+ "23": [
+  [
+   "GPU",
+   "NVIDIA AD107 (Ada Lovelace)"
+  ],
+  [
+   "CUDA cores",
+   "3,072"
+  ],
+  [
+   "Boost clock",
+   "2.46 GHz (NVIDIA reference; factory-OC cards run higher)"
+  ],
+  [
+   "Memory",
+   "8GB GDDR6"
+  ],
+  [
+   "Memory interface",
+   "128-bit · 272 GB/s"
+  ],
+  [
+   "Ray tracing / AI",
+   "4th-gen Tensor cores, 3rd-gen RT cores, DLSS 3"
+  ],
+  [
+   "Total graphics power",
+   "115 W"
+  ],
+  [
+   "Recommended PSU",
+   "550 W"
+  ],
+  [
+   "Outputs",
+   "DisplayPort 1.4a and HDMI 2.1 (count varies by board partner)"
+  ],
+  [
+   "Bus interface",
+   "PCIe 4.0 x8"
+  ]
+ ],
+ "24": [
+  [
+   "GPU",
+   "AMD Navi 33 (RDNA 3)"
+  ],
+  [
+   "Compute units",
+   "32 CUs · 2,048 stream processors"
+  ],
+  [
+   "Boost clock",
+   "Up to 2.655 GHz (game clock 2.25 GHz)"
+  ],
+  [
+   "Memory",
+   "8GB GDDR6"
+  ],
+  [
+   "Memory interface",
+   "128-bit · 288 GB/s"
+  ],
+  [
+   "Infinity Cache",
+   "32MB"
+  ],
+  [
+   "Ray tracing",
+   "32 ray accelerators, FSR support"
+  ],
+  [
+   "Total board power",
+   "165 W"
+  ],
+  [
+   "Recommended PSU",
+   "550 W"
+  ],
+  [
+   "Outputs",
+   "DisplayPort 2.1 and HDMI 2.1 (count varies by board partner)"
+  ],
+  [
+   "Bus interface",
+   "PCIe 4.0 x8"
+  ]
+ ],
+ "25": [
+  [
+   "Cores / threads",
+   "16 / 32"
+  ],
+  [
+   "Base clock",
+   "4.3 GHz"
+  ],
+  [
+   "Max boost",
+   "Up to 5.7 GHz"
+  ],
+  [
+   "Cache",
+   "16MB L2 + 128MB L3 (2nd-gen 3D V-Cache)"
+  ],
+  [
+   "Architecture",
+   "Zen 5, TSMC 4nm"
+  ],
+  [
+   "Socket",
+   "AM5"
+  ],
+  [
+   "Default TDP",
+   "170 W"
+  ],
+  [
+   "Memory support",
+   "DDR5-5600, dual channel"
+  ],
+  [
+   "PCIe",
+   "PCIe 5.0"
+  ],
+  [
+   "Integrated graphics",
+   "AMD Radeon Graphics (2 CUs)"
+  ],
+  [
+   "Unlocked",
+   "Yes"
+  ],
+  [
+   "Cooler",
+   "Not included"
+  ]
+ ],
+ "26": [
+  [
+   "Cores / threads",
+   "24 (8 P-cores + 16 E-cores) / 24"
+  ],
+  [
+   "Base clock",
+   "3.7 GHz P-core · 3.2 GHz E-core"
+  ],
+  [
+   "Max turbo",
+   "Up to 5.7 GHz"
+  ],
+  [
+   "Cache",
+   "36MB Intel Smart Cache + 40MB L2"
+  ],
+  [
+   "Architecture",
+   "Arrow Lake-S"
+  ],
+  [
+   "Socket",
+   "LGA 1851 (Intel 800-series chipsets)"
+  ],
+  [
+   "Power",
+   "125 W base · 250 W max turbo"
+  ],
+  [
+   "Memory support",
+   "DDR5-6400, dual channel"
+  ],
+  [
+   "PCIe",
+   "PCIe 5.0 and 4.0"
+  ],
+  [
+   "Integrated graphics",
+   "Intel Graphics (4 Xe-cores)"
+  ],
+  [
+   "AI engine",
+   "Built-in Intel AI Boost NPU"
+  ],
+  [
+   "Unlocked",
+   "Yes"
+  ],
+  [
+   "Cooler",
+   "Not included"
+  ]
+ ],
+ "27": [
+  [
+   "Cores / threads",
+   "8 / 16"
+  ],
+  [
+   "Base clock",
+   "4.7 GHz"
+  ],
+  [
+   "Max boost",
+   "Up to 5.2 GHz"
+  ],
+  [
+   "Cache",
+   "8MB L2 + 96MB L3 (2nd-gen 3D V-Cache)"
+  ],
+  [
+   "Architecture",
+   "Zen 5, TSMC 4nm"
+  ],
+  [
+   "Socket",
+   "AM5"
+  ],
+  [
+   "Default TDP",
+   "120 W"
+  ],
+  [
+   "Memory support",
+   "DDR5-5600, dual channel"
+  ],
+  [
+   "PCIe",
+   "PCIe 5.0"
+  ],
+  [
+   "Integrated graphics",
+   "AMD Radeon Graphics (2 CUs)"
+  ],
+  [
+   "Unlocked",
+   "Yes"
+  ],
+  [
+   "Cooler",
+   "Not included"
+  ]
+ ],
+ "28": [
+  [
+   "Cores / threads",
+   "20 (8 P-cores + 12 E-cores) / 28"
+  ],
+  [
+   "Base clock",
+   "3.4 GHz P-core · 2.5 GHz E-core"
+  ],
+  [
+   "Max turbo",
+   "Up to 5.6 GHz"
+  ],
+  [
+   "Cache",
+   "33MB Intel Smart Cache + 28MB L2"
+  ],
+  [
+   "Architecture",
+   "Raptor Lake Refresh, Intel 7"
+  ],
+  [
+   "Socket",
+   "LGA 1700 (Intel 600/700-series chipsets)"
+  ],
+  [
+   "Power",
+   "125 W base · 253 W max turbo"
+  ],
+  [
+   "Memory support",
+   "DDR5-5600 or DDR4-3200"
+  ],
+  [
+   "PCIe",
+   "PCIe 5.0 and 4.0"
+  ],
+  [
+   "Integrated graphics",
+   "Intel UHD Graphics 770"
+  ],
+  [
+   "Unlocked",
+   "Yes"
+  ],
+  [
+   "Cooler",
+   "Not included"
+  ]
+ ],
+ "29": [
+  [
+   "Cores / threads",
+   "6 / 12"
+  ],
+  [
+   "Base clock",
+   "3.9 GHz"
+  ],
+  [
+   "Max boost",
+   "Up to 5.4 GHz"
+  ],
+  [
+   "Cache",
+   "6MB L2 + 32MB L3"
+  ],
+  [
+   "Architecture",
+   "Zen 5, TSMC 4nm"
+  ],
+  [
+   "Socket",
+   "AM5"
+  ],
+  [
+   "Default TDP",
+   "65 W"
+  ],
+  [
+   "Memory support",
+   "DDR5-5600, dual channel"
+  ],
+  [
+   "PCIe",
+   "PCIe 5.0"
+  ],
+  [
+   "Integrated graphics",
+   "AMD Radeon Graphics (2 CUs)"
+  ],
+  [
+   "Unlocked",
+   "Yes"
+  ],
+  [
+   "Cooler",
+   "Not included"
+  ]
+ ],
+ "30": [
+  [
+   "Cores / threads",
+   "14 (6 P-cores + 8 E-cores) / 20"
+  ],
+  [
+   "Base clock",
+   "3.5 GHz P-core · 2.6 GHz E-core"
+  ],
+  [
+   "Max turbo",
+   "Up to 5.3 GHz"
+  ],
+  [
+   "Cache",
+   "24MB Intel Smart Cache + 20MB L2"
+  ],
+  [
+   "Architecture",
+   "Raptor Lake Refresh, Intel 7"
+  ],
+  [
+   "Socket",
+   "LGA 1700 (Intel 600/700-series chipsets)"
+  ],
+  [
+   "Power",
+   "125 W base · 181 W max turbo"
+  ],
+  [
+   "Memory support",
+   "DDR5-5600 or DDR4-3200"
+  ],
+  [
+   "PCIe",
+   "PCIe 5.0 and 4.0"
+  ],
+  [
+   "Integrated graphics",
+   "Intel UHD Graphics 770"
+  ],
+  [
+   "Unlocked",
+   "Yes"
+  ],
+  [
+   "Cooler",
+   "Not included"
+  ]
+ ],
+ "31": [
+  [
+   "Part number",
+   "KF560C40BB-16"
+  ],
+  [
+   "Capacity",
+   "16GB (1 × 16GB)"
+  ],
+  [
+   "Type",
+   "DDR5 UDIMM, 288-pin"
+  ],
+  [
+   "Speed",
+   "6000 MT/s (PC5-48000)"
+  ],
+  [
+   "CAS latency",
+   "CL40-40-40"
+  ],
+  [
+   "Voltage",
+   "1.35 V"
+  ],
+  [
+   "Profile",
+   "Intel XMP 3.0"
+  ],
+  [
+   "Heat spreader",
+   "Low-profile black aluminium, 34.9 mm tall"
+  ],
+  [
+   "Features",
+   "On-die ECC, on-module PMIC"
+  ],
+  [
+   "Warranty",
+   "Limited lifetime (Kingston)"
+  ]
+ ],
+ "32": [
+  [
+   "Part number",
+   "CMH32GX5M2B6000C30"
+  ],
+  [
+   "Capacity",
+   "32GB (2 × 16GB)"
+  ],
+  [
+   "Type",
+   "DDR5 UDIMM, 288-pin"
+  ],
+  [
+   "Speed",
+   "6000 MT/s"
+  ],
+  [
+   "CAS latency",
+   "CL30-36-36-76"
+  ],
+  [
+   "Voltage",
+   "1.40 V"
+  ],
+  [
+   "Profile",
+   "Intel XMP 3.0"
+  ],
+  [
+   "Lighting",
+   "10 individually addressable RGB LEDs per module (iCUE)"
+  ],
+  [
+   "Heat spreader",
+   "Aluminium"
+  ],
+  [
+   "Warranty",
+   "Limited lifetime (Corsair)"
+  ]
+ ],
+ "33": [
+  [
+   "Part number",
+   "F5-6000J3238F16GX2-TZ5RK"
+  ],
+  [
+   "Capacity",
+   "32GB (2 × 16GB)"
+  ],
+  [
+   "Type",
+   "DDR5 UDIMM, 288-pin"
+  ],
+  [
+   "Speed",
+   "6000 MT/s"
+  ],
+  [
+   "CAS latency",
+   "CL32-38-38-96"
+  ],
+  [
+   "Voltage",
+   "1.35 V"
+  ],
+  [
+   "Profile",
+   "Intel XMP 3.0"
+  ],
+  [
+   "Lighting",
+   "RGB light bar"
+  ],
+  [
+   "Heat spreader",
+   "Matte black aluminium, 44 mm tall"
+  ],
+  [
+   "Warranty",
+   "Limited lifetime (G.Skill)"
+  ]
+ ],
+ "34": [
+  [
+   "Part number",
+   "FF3D516G6000HC38A01"
+  ],
+  [
+   "Capacity",
+   "16GB (1 × 16GB)"
+  ],
+  [
+   "Type",
+   "DDR5 UDIMM, 288-pin"
+  ],
+  [
+   "Speed",
+   "6000 MT/s"
+  ],
+  [
+   "CAS latency",
+   "CL38-38-38-78"
+  ],
+  [
+   "Voltage",
+   "1.25 V"
+  ],
+  [
+   "Profile",
+   "Intel XMP 3.0"
+  ],
+  [
+   "Lighting",
+   "RGB; syncs with ASUS, MSI, Gigabyte and ASRock software"
+  ],
+  [
+   "Heat spreader",
+   "Black aluminium, 46.1 mm tall"
+  ],
+  [
+   "Features",
+   "On-die ECC, PMIC cooling pad"
+  ]
+ ],
+ "35": [
+  [
+   "Part number",
+   "AX5U6000C3016G-DTLABBK"
+  ],
+  [
+   "Capacity",
+   "32GB (2 × 16GB)"
+  ],
+  [
+   "Type",
+   "DDR5 UDIMM, 288-pin"
+  ],
+  [
+   "Speed",
+   "6000 MT/s"
+  ],
+  [
+   "CAS latency",
+   "CL30"
+  ],
+  [
+   "Voltage",
+   "1.35 V"
+  ],
+  [
+   "Profile",
+   "Intel XMP 3.0 and AMD EXPO"
+  ],
+  [
+   "Heat spreader",
+   "Low-profile aluminium, about 33 mm tall"
+  ],
+  [
+   "Features",
+   "On-die ECC, PMIC"
+  ],
+  [
+   "Warranty",
+   "Limited lifetime (ADATA)"
+  ]
+ ],
+ "36": [
+  [
+   "Part number",
+   "CP16G56C46U5"
+  ],
+  [
+   "Capacity",
+   "16GB (1 × 16GB)"
+  ],
+  [
+   "Type",
+   "DDR5 UDIMM, 288-pin"
+  ],
+  [
+   "Speed",
+   "5600 MT/s"
+  ],
+  [
+   "CAS latency",
+   "CL46-45-45"
+  ],
+  [
+   "Voltage",
+   "1.1 V"
+  ],
+  [
+   "Profile",
+   "Intel XMP 3.0 and AMD EXPO"
+  ],
+  [
+   "Heat spreader",
+   "Black aluminium"
+  ],
+  [
+   "Features",
+   "On-die ECC, PMIC"
+  ],
+  [
+   "Warranty",
+   "Limited lifetime (Crucial)"
+  ]
+ ],
+ "37": [
+  [
+   "Sensor",
+   "HERO 2"
+  ],
+  [
+   "Sensitivity",
+   "100 – 32,000 DPI"
+  ],
+  [
+   "Tracking",
+   "500+ IPS · 40G+ acceleration"
+  ],
+  [
+   "Weight",
+   "60 g"
+  ],
+  [
+   "Connectivity",
+   "LIGHTSPEED 2.4GHz wireless, USB-C wired"
+  ],
+  [
+   "Polling rate",
+   "Up to 8,000Hz with current firmware"
+  ],
+  [
+   "Switches",
+   "LIGHTFORCE hybrid optical-mechanical"
+  ],
+  [
+   "Buttons",
+   "5"
+  ],
+  [
+   "Battery",
+   "Up to 95 hours, USB-C charging"
+  ],
+  [
+   "Dimensions",
+   "125 × 63.5 × 40 mm"
+  ],
+  [
+   "Shape",
+   "Symmetrical, right-handed"
+  ]
+ ],
+ "38": [
+  [
+   "Sensor",
+   "Focus Pro 30K optical"
+  ],
+  [
+   "Sensitivity",
+   "Up to 30,000 DPI"
+  ],
+  [
+   "Tracking",
+   "750 IPS · 70G acceleration"
+  ],
+  [
+   "Weight",
+   "63 g"
+  ],
+  [
+   "Connectivity",
+   "Razer HyperSpeed 2.4GHz wireless, USB-C wired"
+  ],
+  [
+   "Polling rate",
+   "1,000Hz (up to 4,000Hz with HyperPolling dongle)"
+  ],
+  [
+   "Switches",
+   "Razer Optical Mouse Switches Gen-3 (90M clicks)"
+  ],
+  [
+   "Buttons",
+   "5"
+  ],
+  [
+   "Battery",
+   "Up to 90 hours"
+  ],
+  [
+   "Dimensions",
+   "128 × 68 × 44 mm"
+  ],
+  [
+   "Shape",
+   "Ergonomic, right-handed"
+  ]
+ ],
+ "39": [
+  [
+   "Sensor",
+   "TrueMove Air optical"
+  ],
+  [
+   "Sensitivity",
+   "Up to 18,000 CPI"
+  ],
+  [
+   "Tracking",
+   "400 IPS · 40G acceleration"
+  ],
+  [
+   "Weight",
+   "74 g"
+  ],
+  [
+   "Connectivity",
+   "Quantum 2.0 2.4GHz wireless, Bluetooth 5.0, USB-C wired"
+  ],
+  [
+   "Switches",
+   "Golden Micro IP54 (80M clicks)"
+  ],
+  [
+   "Buttons",
+   "9 programmable"
+  ],
+  [
+   "Battery",
+   "Up to 180 hours (Bluetooth), USB-C fast charging"
+  ],
+  [
+   "Durability",
+   "IP54 water and dust resistance"
+  ],
+  [
+   "Lighting",
+   "3-zone RGB"
+  ]
+ ],
+ "40": [
+  [
+   "Sensor",
+   "CORSAIR MARKSMAN 26K optical"
+  ],
+  [
+   "Sensitivity",
+   "Up to 26,000 DPI"
+  ],
+  [
+   "Tracking",
+   "650 IPS · 50G acceleration"
+  ],
+  [
+   "Weight",
+   "60 g"
+  ],
+  [
+   "Connectivity",
+   "SLIPSTREAM 2.4GHz wireless, Bluetooth, USB wired"
+  ],
+  [
+   "Polling rate",
+   "Up to 2,000Hz (SLIPSTREAM)"
+  ],
+  [
+   "Switches",
+   "QUICKSTRIKE buttons with optical switches (100M clicks)"
+  ],
+  [
+   "Battery",
+   "Up to 34 hours (2.4GHz) · 100 hours (Bluetooth)"
+  ],
+  [
+   "Feet",
+   "100% PTFE"
+  ],
+  [
+   "Shape",
+   "Symmetrical"
+  ]
+ ],
+ "41": [
+  [
+   "Sensor",
+   "ROG optical (PAW3370)"
+  ],
+  [
+   "Sensitivity",
+   "100 – 19,000 DPI (26,000 DPI with firmware update)"
+  ],
+  [
+   "Tracking",
+   "400 IPS · 50G acceleration"
+  ],
+  [
+   "Weight",
+   "79 g"
+  ],
+  [
+   "Connectivity",
+   "Wired USB, 2 m ROG Paracord cable"
+  ],
+  [
+   "Polling rate",
+   "1,000Hz"
+  ],
+  [
+   "Switches",
+   "Hot-swappable ROG Micro Switches (2 spares included)"
+  ],
+  [
+   "Buttons",
+   "6 programmable"
+  ],
+  [
+   "Lighting",
+   "Aura Sync RGB"
+  ],
+  [
+   "Dimensions",
+   "123 × 68 × 44 mm"
+  ],
+  [
+   "Shape",
+   "Ergonomic, right-handed"
+  ]
+ ],
+ "42": [
+  [
+   "Sensor",
+   "HyperX 26K optical"
+  ],
+  [
+   "Sensitivity",
+   "Up to 26,000 DPI"
+  ],
+  [
+   "Tracking",
+   "650 IPS · 50G acceleration"
+  ],
+  [
+   "Weight",
+   "53 g"
+  ],
+  [
+   "Connectivity",
+   "Wired USB, HyperFlex 2 cable"
+  ],
+  [
+   "Polling rate",
+   "Up to 8,000Hz"
+  ],
+  [
+   "Switches",
+   "HyperX switches (100M clicks)"
+  ],
+  [
+   "Buttons",
+   "6 programmable"
+  ],
+  [
+   "Lighting",
+   "RGB"
+  ],
+  [
+   "Feet",
+   "Virgin-grade PTFE"
+  ],
+  [
+   "Shape",
+   "Symmetrical"
+  ]
+ ],
+ "43": [
+  [
+   "Layout",
+   "Tenkeyless (TKL), 87 keys"
+  ],
+  [
+   "Switches",
+   "Outemu Red (linear)"
+  ],
+  [
+   "Backlight",
+   "RGB with multiple preset modes"
+  ],
+  [
+   "Construction",
+   "Metal top plate with ABS base, plate-mounted switches"
+  ],
+  [
+   "Keycaps",
+   "Double-shot ABS"
+  ],
+  [
+   "Rollover",
+   "N-key rollover, all 87 keys anti-ghosting"
+  ],
+  [
+   "Connection",
+   "Wired USB, 1.8 m cable with gold-plated connector"
+  ],
+  [
+   "Dimensions",
+   "354 × 123 × 37 mm"
+  ],
+  [
+   "Weight",
+   "0.88 kg"
+  ],
+  [
+   "Colour",
+   "White"
+  ]
+ ],
+ "44": [
+  [
+   "Layout",
+   "60%, 61 keys"
+  ],
+  [
+   "Switches",
+   "Redragon Red (linear), hot-swappable 3-pin sockets"
+  ],
+  [
+   "Backlight",
+   "RGB with preset effects"
+  ],
+  [
+   "Keycaps",
+   "ABS"
+  ],
+  [
+   "Rollover",
+   "Full key rollover"
+  ],
+  [
+   "Connection",
+   "Wired, detachable USB-C cable"
+  ],
+  [
+   "Dimensions",
+   "About 292 × 99 × 35 mm"
+  ],
+  [
+   "Compatibility",
+   "Windows (macOS works without software)"
+  ]
+ ],
+ "45": [
+  [
+   "Model",
+   "Fantech MAXFIT61 MK857"
+  ],
+  [
+   "Layout",
+   "60%, 61 keys"
+  ],
+  [
+   "Switches",
+   "Hot-swappable mechanical (50M keystrokes)"
+  ],
+  [
+   "Backlight",
+   "RGB, 16 lighting modes"
+  ],
+  [
+   "Keycaps",
+   "Double-injection ABS"
+  ],
+  [
+   "Rollover",
+   "Full-key anti-ghosting"
+  ],
+  [
+   "Polling rate",
+   "1,000Hz"
+  ],
+  [
+   "Connection",
+   "Wired, detachable USB-C cable"
+  ],
+  [
+   "Software",
+   "Fully programmable keys and macros"
+  ],
+  [
+   "Dimensions",
+   "294 × 103 × 42 mm"
+  ],
+  [
+   "Weight",
+   "About 566 g (without cable)"
+  ]
+ ],
+ "46": [
+  [
+   "Layout",
+   "60%, 61 keys"
+  ],
+  [
+   "Switches",
+   "Hot-swappable mechanical (3-pin and 5-pin)"
+  ],
+  [
+   "Connection",
+   "Bluetooth 5.0 (pairs up to 3 devices) + wired USB-C"
+  ],
+  [
+   "Backlight",
+   "RGB, 18 lighting modes"
+  ],
+  [
+   "Keycaps",
+   "Double-shot ABS"
+  ],
+  [
+   "Battery",
+   "1,450 mAh rechargeable"
+  ],
+  [
+   "Compatibility",
+   "Windows, macOS, Linux, Android, iOS"
+  ],
+  [
+   "Dimensions",
+   "About 291 × 101 × 40 mm"
+  ],
+  [
+   "Colour",
+   "White"
+  ]
+ ],
+ "47": [
+  [
+   "Layout",
+   "75%, 84 keys"
+  ],
+  [
+   "Switches",
+   "Gateron mechanical (Red, Brown or Blue)"
+  ],
+  [
+   "Connection",
+   "Bluetooth 5.1 (pairs up to 3 devices) + wired USB-C"
+  ],
+  [
+   "Battery",
+   "4,000 mAh rechargeable"
+  ],
+  [
+   "Backlight",
+   "White or RGB (depending on version)"
+  ],
+  [
+   "Keycaps",
+   "ABS, with extra Windows and Mac keycaps"
+  ],
+  [
+   "Compatibility",
+   "macOS, Windows, iOS, Android"
+  ],
+  [
+   "Rollover",
+   "N-key rollover (wired)"
+  ]
+ ],
+ "48": [
+  [
+   "Layout",
+   "Tenkeyless (TKL), 87 keys"
+  ],
+  [
+   "Switches",
+   "HyperX Red (linear), 80M keystrokes"
+  ],
+  [
+   "Backlight",
+   "Per-key RGB"
+  ],
+  [
+   "Body",
+   "Full aircraft-grade aluminium"
+  ],
+  [
+   "Rollover",
+   "100% anti-ghosting, N-key rollover"
+  ],
+  [
+   "Polling rate",
+   "1,000Hz"
+  ],
+  [
+   "Onboard memory",
+   "3 profiles"
+  ],
+  [
+   "Connection",
+   "Wired, detachable braided USB-C cable"
+  ],
+  [
+   "Feet",
+   "3 angle settings (3°, 7°, 11°)"
+  ],
+  [
+   "Weight",
+   "About 900 g"
+  ]
+ ],
+ "49": [
+  [
+   "Layout",
+   "Full size"
+  ],
+  [
+   "Switches",
+   "CHERRY MX mechanical (Red)"
+  ],
+  [
+   "Polling rate",
+   "8,000Hz with CORSAIR AXON hyper-processing"
+  ],
+  [
+   "Backlight",
+   "Per-key RGB (iCUE)"
+  ],
+  [
+   "Frame",
+   "Aluminium"
+  ],
+  [
+   "Keycaps",
+   "Double-shot PBT"
+  ],
+  [
+   "Rollover",
+   "100% anti-ghosting, full N-key rollover"
+  ],
+  [
+   "Onboard storage",
+   "8MB (up to 50 profiles)"
+  ],
+  [
+   "Connection",
+   "Wired, detachable USB-C cable"
+  ],
+  [
+   "Extras",
+   "Detachable magnetic palm rest, tournament switch, media keys and volume roller"
+  ],
+  [
+   "Colour",
+   "White"
+  ]
+ ],
+ "50": [
+  [
+   "Layout",
+   "Tenkeyless (TKL)"
+  ],
+  [
+   "Switches",
+   "Logitech GX mechanical (Tactile, Linear or Clicky)"
+  ],
+  [
+   "Connection",
+   "LIGHTSPEED 2.4GHz wireless, Bluetooth, USB-C wired"
+  ],
+  [
+   "Battery",
+   "Up to 50 hours (lighting on)"
+  ],
+  [
+   "Backlight",
+   "LIGHTSYNC per-key RGB"
+  ],
+  [
+   "Keycaps",
+   "Double-shot PBT"
+  ],
+  [
+   "Extras",
+   "Game mode, media controls and volume roller"
+  ],
+  [
+   "Software",
+   "Logitech G HUB"
+  ]
+ ],
+ "51": [
+  [
+   "Drivers",
+   "53 mm"
+  ],
+  [
+   "Frequency response",
+   "20Hz – 20kHz"
+  ],
+  [
+   "Impedance",
+   "64 Ω"
+  ],
+  [
+   "Sensitivity",
+   "110 ± 3 dB"
+  ],
+  [
+   "Surround",
+   "7.1 virtual surround (via USB control box)"
+  ],
+  [
+   "Microphone",
+   "Detachable omnidirectional, −42 ± 3 dB"
+  ],
+  [
+   "Connection",
+   "3.5 mm and USB"
+  ],
+  [
+   "Ear cushions",
+   "Memory foam, over-ear"
+  ],
+  [
+   "Compatibility",
+   "PC, consoles and mobile (3.5 mm)"
+  ]
+ ],
+ "52": [
+  [
+   "Drivers",
+   "50 mm dynamic"
+  ],
+  [
+   "Frequency response",
+   "20Hz – 20kHz"
+  ],
+  [
+   "Impedance",
+   "16 Ω"
+  ],
+  [
+   "Sensitivity",
+   "116 ± 3 dB"
+  ],
+  [
+   "Microphone",
+   "Adjustable boom, −38 ± 2 dB"
+  ],
+  [
+   "Controls",
+   "Inline volume and mic switch"
+  ],
+  [
+   "Connection",
+   "3.5 mm (2-to-1 splitter included) + USB for the LED"
+  ],
+  [
+   "Lighting",
+   "Red LED"
+  ],
+  [
+   "Cable",
+   "About 2 m"
+  ],
+  [
+   "Compatibility",
+   "PC, PS4, Xbox One, Nintendo Switch, mobile"
+  ]
+ ],
+ "53": [
+  [
+   "Drivers",
+   "40 mm"
+  ],
+  [
+   "Frequency response",
+   "20Hz – 20kHz"
+  ],
+  [
+   "Connection",
+   "LIGHTSPEED 2.4GHz wireless (USB dongle) + Bluetooth"
+  ],
+  [
+   "Wireless range",
+   "10 m"
+  ],
+  [
+   "Battery",
+   "Up to 18 hours, USB-C charging"
+  ],
+  [
+   "Microphone",
+   "Dual built-in beamforming mics"
+  ],
+  [
+   "Spatial audio",
+   "Dolby Atmos, Windows Sonic, Tempest 3D AudioTech"
+  ],
+  [
+   "Weight",
+   "165 g"
+  ],
+  [
+   "Compatibility",
+   "PC, PlayStation, Nintendo Switch, mobile"
+  ]
+ ],
+ "54": [
+  [
+   "Drivers",
+   "Razer TriForce 50 mm"
+  ],
+  [
+   "Frequency response",
+   "12Hz – 28kHz"
+  ],
+  [
+   "Impedance",
+   "32 Ω"
+  ],
+  [
+   "Sensitivity",
+   "100 dBSPL/mW"
+  ],
+  [
+   "Surround",
+   "7.1 surround sound (PC only, via software)"
+  ],
+  [
+   "Microphone",
+   "Razer HyperClear cardioid, bendable"
+  ],
+  [
+   "Connection",
+   "3.5 mm"
+  ],
+  [
+   "Ear cushions",
+   "Memory foam with passive noise isolation"
+  ],
+  [
+   "Weight",
+   "240 g"
+  ],
+  [
+   "Colour",
+   "White"
+  ]
+ ],
+ "55": [
+  [
+   "Drivers",
+   "53 mm with neodymium magnets"
+  ],
+  [
+   "Frequency response",
+   "15Hz – 25kHz"
+  ],
+  [
+   "Impedance",
+   "60 Ω"
+  ],
+  [
+   "Sensitivity",
+   "98 ± 3 dB"
+  ],
+  [
+   "Surround",
+   "Virtual 7.1 via USB audio control box"
+  ],
+  [
+   "Microphone",
+   "Detachable noise-cancelling, bidirectional"
+  ],
+  [
+   "Connection",
+   "3.5 mm + USB sound card"
+  ],
+  [
+   "Frame",
+   "Aluminium with memory-foam ear cushions"
+  ],
+  [
+   "Weight",
+   "About 320 g with mic"
+  ],
+  [
+   "Colour",
+   "Red"
+  ]
+ ],
+ "56": [
+  [
+   "Drivers",
+   "Angled 53 mm"
+  ],
+  [
+   "Frequency response",
+   "10Hz – 21kHz"
+  ],
+  [
+   "Connection",
+   "2.4GHz wireless (USB-C dongle, USB-A adapter included)"
+  ],
+  [
+   "Wireless range",
+   "Up to 20 m"
+  ],
+  [
+   "Battery",
+   "Up to 120 hours, USB-C charging"
+  ],
+  [
+   "Spatial audio",
+   "DTS Headphone:X"
+  ],
+  [
+   "Microphone",
+   "Detachable 10 mm mic with noise cancellation and mute LED"
+  ],
+  [
+   "Ear cushions",
+   "Memory foam, leatherette"
+  ],
+  [
+   "Compatibility",
+   "PC, PlayStation, Nintendo Switch"
+  ]
+ ],
+ "57": [
+  [
+   "Drivers",
+   "Nova Acoustic System, 40 mm neodymium"
+  ],
+  [
+   "Frequency response",
+   "20Hz – 22kHz"
+  ],
+  [
+   "Connection",
+   "Simultaneous 2.4GHz (USB-C dongle) and Bluetooth 5.0"
+  ],
+  [
+   "Battery",
+   "Up to 38 hours; 15-minute charge gives 6 hours"
+  ],
+  [
+   "Microphone",
+   "Retractable ClearCast Gen 2, AI noise-cancelling"
+  ],
+  [
+   "Spatial audio",
+   "360° Spatial Audio"
+  ],
+  [
+   "Weight",
+   "325 g"
+  ],
+  [
+   "Compatibility",
+   "PC, PlayStation, Nintendo Switch, Mac, mobile"
+  ],
+  [
+   "Colour",
+   "White"
+  ]
+ ],
+ "58": [
+  [
+   "Drivers",
+   "50 mm graphene"
+  ],
+  [
+   "Frequency response",
+   "20Hz – 20kHz"
+  ],
+  [
+   "Connection",
+   "LIGHTSPEED 2.4GHz wireless, Bluetooth, 3.5 mm"
+  ],
+  [
+   "Battery",
+   "Up to 50 hours, USB-C charging"
+  ],
+  [
+   "Microphone",
+   "Detachable 6 mm cardioid with Blue VO!CE"
+  ],
+  [
+   "Spatial audio",
+   "DTS Headphone:X 2.0"
+  ],
+  [
+   "Ear cushions",
+   "Memory foam (leatherette + velour included)"
+  ],
+  [
+   "Weight",
+   "345 g"
+  ],
+  [
+   "Compatibility",
+   "PC, PlayStation, Nintendo Switch, mobile"
+  ]
+ ]
+}

@@ -36,6 +36,20 @@ export const listProducts = asyncHandler(async (req, res) => {
   });
 });
 
+/** Specs arrive as [{label, value}] rows; blank rows are dropped. */
+function readSpecs(raw) {
+  if (raw === undefined || raw === null) return [undefined, null]; // not sent → keep the current sheet
+  if (!Array.isArray(raw)) return [null, 'Specifications must be a list.'];
+  const rows = raw
+    .map((r) => ({ label: String(r?.label ?? '').trim(), value: String(r?.value ?? '').trim() }))
+    .filter((r) => r.label || r.value);
+  if (rows.length > 40) return [null, 'Please keep the specifications to 40 rows or fewer.'];
+  const bad = rows.find((r) => !r.label || !r.value);
+  if (bad) return [null, `Specification "${bad.label || bad.value}" needs both a name and a value (use "Name: Value").`];
+  if (rows.some((r) => r.label.length > 40 || r.value.length > 200)) return [null, 'Specification names must be ≤ 40 characters and values ≤ 200.'];
+  return [rows, null];
+}
+
 async function readProduct(b, existing) {
   const name = String(b.name ?? '').trim(), brand = String(b.brand ?? '').trim(), description = String(b.description ?? '').trim();
   const price = Number(b.price), stock = Number(b.stock);
@@ -46,7 +60,9 @@ async function readProduct(b, existing) {
   if (!Number.isInteger(stock) || stock < 0 || stock > 100000) return [null, 'Stock quantity must be a whole number (0 or more).'];
   if (description.length > 3000) return [null, 'Description is too long.'];
   if (!existing && !b.image) return [null, 'Please upload a product image.'];
-  return [{ name, brand, category: b.category, description, price, stock, is_best_seller: Boolean(b.is_best_seller), is_new: Boolean(b.is_new), is_featured: Boolean(b.is_featured), is_active: b.is_active === undefined ? true : Boolean(b.is_active) }, null];
+  const [specs, specErr] = readSpecs(b.specs);
+  if (specErr) return [null, specErr];
+  return [{ name, brand, category: b.category, description, ...(specs ? { specs } : {}), price, stock, is_best_seller: Boolean(b.is_best_seller), is_new: Boolean(b.is_new), is_featured: Boolean(b.is_featured), is_active: b.is_active === undefined ? true : Boolean(b.is_active) }, null];
 }
 
 export const createProduct = asyncHandler(async (req, res) => {

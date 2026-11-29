@@ -5,20 +5,19 @@ import { POLICIES } from '../config/policies';
 import { ProductsAPI, SupportAPI } from '../lib/api';
 import { useChat } from '../context/ChatContext';
 import { useSession } from '../context/SessionContext';
-import { Breadcrumb, Spinner } from '../components/PageHeader';
+import { PageIntro, Spinner } from '../components/PageHeader';
 import FeedbackForm from '../components/support/FeedbackForm';
 import {
   ShieldIcon, TruckIcon, QuestionIcon, PlusIcon, MinusIcon, PhoneIcon, PinIcon, ClockIcon, ChatIcon, SearchIcon,
   WrenchIcon, BoxIcon, OrdersIcon, ChevronRight, CheckBadgeIcon, MailIcon,
 } from '../components/Icons';
 
+// Every info page shares the same container as the rest of the store (left edge lines up with the logo);
+// reading pages keep a comfortable line length by limiting the content column, not the whole page.
 const Shell = ({ pill, title, subtitle, crumb, wide = false, children }) => (
-  <div className={`container-page py-8 ${wide ? '' : 'max-w-4xl'}`}>
-    <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: crumb || title }]} />
-    <p className="eyebrow mb-3">{pill}</p>
-    <h1 className="text-3xl font-semibold sm:text-4xl">{title}</h1>
-    {subtitle && <p className="mt-3 max-w-2xl text-[15px] text-muted">{subtitle}</p>}
-    <div className="mt-10">{children}</div>
+  <div className="container-page py-8">
+    <PageIntro crumbs={[{ to: '/', label: 'Home' }, { label: crumb || title }]} eyebrow={pill} title={title} subtitle={subtitle} />
+    <div className={wide ? '' : 'max-w-4xl'}>{children}</div>
   </div>
 );
 
@@ -35,74 +34,91 @@ export function About() {
     ['Same day', 'Cavite delivery', `Order before ${POLICIES.delivery.sameDayCutoff}`],
     [`${POLICIES.returnDays} days`, 'Replacement window', 'For defective or damaged items'],
   ];
+  const VALUES = [
+    [ShieldIcon, '100% genuine', 'Brand-new, sealed units from authorized distributors with official PH warranty. No grey-market or refurbished stock.'],
+    [WrenchIcon, 'Builder support', 'Free compatibility checks, help choosing parts, and in-store installation for parts bought from us.'],
+    [TruckIcon, 'Fast fulfilment', `Same-day delivery in Cavite for orders before ${POLICIES.delivery.sameDayCutoff}, or free store pick-up in ${POLICIES.pickup.prepTime}.`],
+    [CheckBadgeIcon, 'Honest after-sales', `${POLICIES.returnDays}-day replacement for defective items, and we handle warranty claims with the brand for you.`],
+  ];
+  const VISIT = [
+    [PinIcon, 'Visit the store', site.address, { href: site.mapsUrl, label: 'Get directions' }],
+    [ClockIcon, 'Store hours', `${POLICIES.storeHours}. Pick-up orders placed after ${POLICIES.pickup.lastOrder} are ready the next morning.`],
+    [PhoneIcon, 'Call or text', `${site.phone} · ${site.email}`, { href: site.phoneHref, label: 'Call now' }],
+  ];
   return (
     <Shell pill="About us" crumb="About" wide title={`About ${site.name}`} subtitle="We're a Cavite-based PC hardware store for gamers, creators and builders who care about what's inside their rig.">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center">
-        <div className="space-y-4 text-[15px] leading-relaxed text-muted">
-          <p className="text-lg font-medium leading-relaxed text-fg">
-            {site.name} started with a simple idea: buying a graphics card or a processor in the Philippines shouldn't mean guessing whether it's genuine, compatible or still under warranty.
-          </p>
-          <p>
-            From our store in Dasmariñas, Cavite we stock a focused catalogue of processors, graphics cards, memory, monitors, keyboards, mice and headsets. Every unit is brand-new, sealed and sourced from authorized distributors, and comes with its official brand warranty and an official receipt.
-          </p>
-          <p>
-            We're builders too. Our team checks socket, memory and power compatibility for free before you buy, tests DOA concerns in-store, and handles warranty claims with brand service centers for you.
-          </p>
-          <p>
-            Order online with same-day delivery around Cavite, or pick up for free in 1–3 hours. Pay with COD, GCash, Maya or bank transfer.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
+      {/* Our story + at a glance */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="story-title" className="card p-6 sm:p-8">
+          <h2 id="story-title" className="text-xl font-semibold">Our story</h2>
+          <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-muted">
+            <p className="font-medium text-fg">
+              {site.name} started with a simple idea: buying a graphics card or a processor in the Philippines shouldn't mean guessing whether it's genuine, compatible or still under warranty.
+            </p>
+            <p>
+              From our store in Trece Martires City, Cavite we stock a focused catalogue of processors, graphics cards, memory, monitors, keyboards, mice and headsets. Every unit is brand-new, sealed and sourced from authorized distributors, and comes with its official brand warranty and an official receipt.
+            </p>
+            <p>
+              We're builders too. Our team checks socket, memory and power compatibility for free before you buy, tests DOA concerns in-store, and handles warranty claims with brand service centers for you.
+            </p>
+            <p>
+              Order online with same-day delivery around Cavite, or pick up for free in {POLICIES.pickup.prepTime}. Pay with COD, GCash, Maya or bank transfer.
+            </p>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/products" className="btn btn-primary">Explore products</Link>
             <Link to="/contact" className="btn btn-secondary">Talk to our team</Link>
           </div>
-        </div>
-        <div className="relative overflow-hidden rounded-2xl border border-line bg-[#0b1218]">
-          <img src="/images/products/hero-gaming.jpg" alt="Gaming desk setup with a graphics card, Intel Core processor, keyboard and mouse" className="h-full max-h-[380px] w-full object-cover object-[78%_center]" />
-        </div>
+        </section>
+
+        <section aria-labelledby="glance-title" className="card flex flex-col p-6 sm:p-8">
+          <h2 id="glance-title" className="text-xl font-semibold">At a glance</h2>
+          <dl className="mb-6 mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
+            {STATS.map(([v, l, d]) => (
+              <div key={l} className="flex flex-col bg-surface p-4 sm:p-5">
+                <dt className="text-sm font-medium text-fg">{l}</dt>
+                <dd className="mt-1 font-display text-2xl font-semibold text-primary-ink sm:text-3xl">{v}</dd>
+                <dd className="mt-1 text-xs leading-snug text-muted">{d}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul className="mt-auto space-y-3 border-t border-line-soft pt-5 text-sm text-muted">
+            <li className="flex gap-3"><PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{site.address}</span></li>
+            <li className="flex gap-3"><ClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{POLICIES.storeHours}</span></li>
+          </ul>
+        </section>
       </div>
 
-      <dl className="mt-14 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
-        {STATS.map(([v, l, d]) => (
-          <div key={l} className="bg-surface p-6">
-            <dt className="text-sm font-medium text-fg">{l}</dt>
-            <dd className="mt-1 font-display text-3xl font-semibold text-primary-ink">{v}</dd>
-            <dd className="mt-1 text-xs text-muted">{d}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <h2 className="mt-16 text-2xl font-semibold">What we stand for</h2>
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          [ShieldIcon, '100% genuine', 'Brand-new, sealed units from authorized distributors with official PH warranty. No grey-market or refurbished stock.'],
-          [WrenchIcon, 'Builder support', 'Free compatibility checks, help choosing parts, and in-store installation for parts bought from us.'],
-          [TruckIcon, 'Fast fulfilment', `Same-day delivery in Cavite for orders before ${POLICIES.delivery.sameDayCutoff}, or free store pick-up in ${POLICIES.pickup.prepTime}.`],
-          [CheckBadgeIcon, 'Honest after-sales', `${POLICIES.returnDays}-day replacement for defective items, and we handle warranty claims with the brand for you.`],
-        ].map(([Icon, t, d]) => (
-          <div key={t} className="card p-6">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary-ink"><Icon className="h-5 w-5" /></span>
-            <p className="mt-4 font-display font-semibold">{t}</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{d}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          [PinIcon, 'Visit the store', site.address, { href: site.mapsUrl, label: 'Get directions' }],
-          [ClockIcon, 'Store hours', `${POLICIES.storeHours}. Pick-up orders placed after ${POLICIES.pickup.lastOrder} are ready the next morning.`],
-          [PhoneIcon, 'Call or text', `${site.phone} · ${site.email}`, { href: site.phoneHref, label: 'Call now' }],
-        ].map(([Icon, t, d, a]) => (
-          <div key={t} className="card flex gap-4 p-6">
-            <Icon className="h-6 w-6 shrink-0 text-primary" />
-            <div>
-              <p className="font-semibold">{t}</p>
-              <p className="mt-1 text-sm text-muted">{d}</p>
-              {a && <a href={a.href} target={a.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="mt-2 inline-block text-sm font-medium text-primary-ink hover:text-primary-hover">{a.label} →</a>}
+      {/* Values */}
+      <section aria-labelledby="values-title" className="mt-12">
+        <h2 id="values-title" className="text-2xl font-semibold">What we stand for</h2>
+        <div className="mt-6 grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {VALUES.map(([Icon, t, d]) => (
+            <div key={t} className="card flex flex-col p-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary-ink"><Icon className="h-5 w-5" /></span>
+              <p className="mt-4 font-display font-semibold">{t}</p>
+              <p className="mt-1 flex-1 text-sm leading-relaxed text-muted">{d}</p>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Visit */}
+      <section aria-labelledby="visit-title" className="mt-12">
+        <h2 id="visit-title" className="text-2xl font-semibold">Visit or reach us</h2>
+        <div className="mt-6 grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-3">
+          {VISIT.map(([Icon, t, d, a]) => (
+            <div key={t} className="card flex gap-4 p-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-ink"><Icon className="h-5 w-5" /></span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <p className="font-semibold">{t}</p>
+                <p className="mt-1 flex-1 break-words text-sm leading-relaxed text-muted">{d}</p>
+                {a && <a href={a.href} target={a.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="mt-3 inline-block text-sm font-medium text-primary-ink hover:text-primary-hover">{a.label} →</a>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </Shell>
   );
 }
@@ -117,7 +133,12 @@ export function Faq() {
   const [q, setQ] = useState('');
 
   useEffect(() => {
-    SupportAPI.faqs().then(setFaqs).catch((e) => setError(e.message));
+    // Show categories in a customer-friendly order (buying → delivery → after-sales), then by the admin's sort order
+    const ORDER = ['Orders & Payment', 'Delivery & Pick-Up', 'Warranty & Returns', 'Products & Compatibility', 'Account & Support'];
+    const rank = (c) => (ORDER.indexOf(c) === -1 ? ORDER.length : ORDER.indexOf(c));
+    SupportAPI.faqs()
+      .then((rows) => setFaqs([...rows].sort((a, b) => rank(a.category) - rank(b.category) || (a.sort_order || 0) - (b.sort_order || 0))))
+      .catch((e) => setError(e.message));
   }, []);
 
   const cats = useMemo(() => ['All', ...new Set((faqs || []).map((f) => f.category || 'General'))], [faqs]);
@@ -149,6 +170,8 @@ export function Faq() {
         <p className="card px-6 py-10 text-center text-sm text-danger">{error}</p>
       ) : !faqs ? (
         <Spinner label="Loading FAQs…" />
+      ) : faqs.length === 0 ? (
+        <p className="card px-6 py-10 text-center text-sm text-muted">Our FAQs are being updated. Please ask us in live chat or call {site.phone}.</p>
       ) : shown.length === 0 ? (
         <p className="card px-6 py-10 text-center text-sm text-muted">No questions match “{q}”. Try another keyword or ask us in live chat.</p>
       ) : (
@@ -206,7 +229,7 @@ export function Contact() {
 
   return (
     <Shell pill="Support" crumb="Contact" wide title="Contact HEXORA TECH" subtitle="Questions about compatibility, an order or a warranty claim? Reach us however you like. Real PC people answer.">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         {CHANNELS.map((c) => (
           <article key={c.title} className="card flex flex-col p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary-ink"><c.icon className="h-5 w-5" /></span>
@@ -219,7 +242,7 @@ export function Contact() {
         ))}
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card p-6 sm:p-8" aria-labelledby="fb-title">
           <h2 id="fb-title" className="text-xl font-semibold">Send us your feedback</h2>
           <p className="mb-6 mt-1 text-sm text-muted">Tell us about your experience with our products, delivery or website. We read every message.</p>

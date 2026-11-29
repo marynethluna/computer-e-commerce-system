@@ -11,7 +11,15 @@ import { PageTitle, StatCard, Toolbar, SearchBox, Select, Table, td, Badge, Moda
 import { BoxIcon, CheckBadgeIcon, AlertIcon, CloseIcon, PowerIcon, PlusIcon, EditIcon, TrashIcon } from '../../components/Icons';
 import { CATEGORIES } from '../../config/site';
 
-const EMPTY = { name: '', brand: '', category: '', description: '', price: '', stock: '', image: '', is_best_seller: false, is_new: true, is_featured: false, is_active: true };
+/** Spec sheet ⇄ textarea: one "Name: Value" row per line. */
+const specsToText = (specs = []) => specs.map((s) => `${s.label}: ${s.value}`).join('\n');
+const textToSpecs = (text) =>
+  text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const i = line.indexOf(':');
+    return i === -1 ? { label: line, value: '' } : { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() };
+  });
+
+const EMPTY = { name: '', brand: '', category: '', description: '', specsText: '', price: '', stock: '', image: '', is_best_seller: false, is_new: true, is_featured: false, is_active: true };
 
 /** Products: stats, filters, table (Edit / Deactivate / Delete) and add/edit form. */
 export default function Products() {
@@ -126,7 +134,7 @@ export default function Products() {
 
 function ProductForm({ product, onClose, onSaved }) {
   const { showToast } = useToast();
-  const [form, setForm] = useState(product ? { ...EMPTY, ...product, price: String(product.price), stock: String(product.stock), image: '' } : EMPTY);
+  const [form, setForm] = useState(product ? { ...EMPTY, ...product, specsText: specsToText(product.specs), price: String(product.price), stock: String(product.stock), image: '' } : EMPTY);
   const [preview, setPreview] = useState(product ? imgSrc(product) : '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -156,7 +164,8 @@ function ProductForm({ product, onClose, onSaved }) {
     setBusy(true);
     setErr('');
     try {
-      const body = { ...form, price: Number(form.price), stock: Number(form.stock) };
+      const { specsText, ...rest } = form;
+      const body = { ...rest, specs: textToSpecs(specsText), price: Number(form.price), stock: Number(form.stock) };
       if (!body.image) delete body.image;
       const d = product ? await AdminAPI.updateProduct(product.id, body) : await AdminAPI.createProduct(body);
       showToast(d.message, true);
@@ -208,8 +217,11 @@ function ProductForm({ product, onClose, onSaved }) {
               <input id="pf-stock" type="number" min="0" step="1" inputMode="numeric" className="field" placeholder="10" value={form.stock} onChange={set('stock')} />
             </Field>
           </div>
-          <Field label="Description" htmlFor="pf-desc" help={`${form.description.length}/3000 · Key specs: cores/clock, memory, ports, warranty.`}>
+          <Field label="Description" htmlFor="pf-desc" help={`${form.description.length}/3000 · A short selling summary; the full spec sheet goes below.`}>
             <textarea id="pf-desc" rows={4} maxLength={3000} className="field min-h-[110px] py-2.5" placeholder="8GB GDDR6, DLSS 3, 2.5-slot dual-fan cooler, 3-year ASUS warranty." value={form.description} onChange={set('description')} />
+          </Field>
+          <Field label="Specifications" htmlFor="pf-specs" help={`${textToSpecs(form.specsText).length} row(s) · One per line as "Name: Value". Shown as the spec table on the product page.`}>
+            <textarea id="pf-specs" rows={7} className="field min-h-[150px] py-2.5 font-mono text-[13px]" placeholder={'Memory: 8GB GDDR6\nBoost clock: 2.46 GHz\nTotal graphics power: 115 W\nOutputs: 3× DisplayPort 1.4a, 1× HDMI 2.1'} value={form.specsText} onChange={set('specsText')} />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Toggle label="Best seller" hint="Shows in Best sellers" checked={form.is_best_seller} onChange={(v) => setForm((f) => ({ ...f, is_best_seller: v }))} />

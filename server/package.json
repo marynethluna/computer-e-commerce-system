@@ -11,6 +11,7 @@
     "dev": "node --watch server.js",
     "seed": "node seed.js",
     "seed:destroy": "node seed.js --destroy",
+    "seed:faqs": "node seeders/faqSeeder.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

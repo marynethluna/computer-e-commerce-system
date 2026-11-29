@@ -42,14 +42,13 @@ export default function ProductDetail() {
   const stock = stockInfo(product.stock);
   const available = stock.n;
   const cat = categoryBySlug(product.category);
+  // Manufacturer spec sheet (product.specs) framed by brand and warranty; a "Warranty" row in the sheet wins.
+  const sheet = (product.specs || []).filter((s) => s?.label && s?.value).map((s) => [s.label, s.value]);
   const specs = [
     ['Brand', brandOf(product)],
-    ['Rating', product.rating_count > 0 ? `${Number(product.rating_avg).toFixed(1)} / 5 (${product.rating_count} review${product.rating_count === 1 ? '' : 's'})` : 'Not yet rated'],
-    ['Category', cat?.title || product.category],
-    ['Model', product.name],
-    ['Product ID', `#${product.id}`],
-    ['Availability', available > 0 ? `${available} units in stock` : 'Restocking soon'],
-    ['Warranty', 'Official manufacturer warranty'],
+    ...(sheet.length ? [] : [['Category', cat?.title || product.category]]),
+    ...sheet,
+    ...(sheet.some(([k]) => k.toLowerCase() === 'warranty') ? [] : [['Warranty', 'Official manufacturer warranty']]),
   ];
 
   /** Buy Now → POST /cart/add {redirect:'checkout'} → session.selected_cart = [id] → /checkout */
@@ -154,9 +153,9 @@ export default function ProductDetail() {
             <h2 className="mb-3 text-lg font-semibold">Specifications</h2>
             <dl className="overflow-hidden rounded-xl border border-line">
               {specs.map(([k, v], i) => (
-                <div key={k} className={`grid grid-cols-3 gap-4 px-4 py-3 text-sm ${i % 2 ? 'bg-surface' : 'bg-subtle'}`}>
+                <div key={`${k}-${i}`} className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-3 text-sm ${i % 2 ? 'bg-surface' : 'bg-subtle'}`}>
                   <dt className="text-muted">{k}</dt>
-                  <dd className="col-span-2 font-medium text-fg">{v}</dd>
+                  <dd className="min-w-0 break-words font-medium text-fg">{v}</dd>
                 </div>
               ))}
             </dl>

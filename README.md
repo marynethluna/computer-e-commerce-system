@@ -38,6 +38,7 @@ mern-app/
 │   ├── routes/api.js          ← all /api routes
 │   ├── data/janshop_products.json   ← the 30 original Project B products (unchanged)
 │   ├── data/catalog_additions.json  ← 8 keyboards + 8 headsets (ids 43–58) with explicit brands
+│   ├── data/product_specs.json      ← manufacturer spec sheets for all 46 products (shown on the product page)
 │   └── test/                  ← node:test unit tests for the cart + review logic (no DB needed)
 │
 └── client/                    ← React 19 + Vite 6 + Tailwind CSS v4 (@tailwindcss/vite)
@@ -146,7 +147,7 @@ COOKIE_SECURE=false           # true only behind HTTPS
 
 # Cart / checkout rules ported from Project A's CartController
 DELIVERY_FEE=50
-FREE_DELIVERY_KEYWORD=Nostalji
+FREE_DELIVERY_KEYWORD=Paragon Village
 ```
 
 Generate a strong `SESSION_SECRET`:
@@ -160,7 +161,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | `PORT` | Express port (the Vite dev proxy expects `5000`) |
 | `SESSION_SECRET` | Signs the session cookie (equivalent of Laravel `APP_KEY`) |
 | `SESSION_NAME` / `SESSION_LIFETIME` / `COOKIE_SECURE` | Same role as Laravel `config/session.php` |
-| `DELIVERY_FEE` / `FREE_DELIVERY_KEYWORD` | Project A's ₱50 fee and the "Nostalji" free-delivery zone |
+| `DELIVERY_FEE` / `FREE_DELIVERY_KEYWORD` | Project A's ₱50 fee and the free-delivery zone (default "Paragon Village", the store's subdivision) |
 | `CLIENT_ORIGIN` | Only needed if you serve the React app from a different origin without the proxy |
 | `ORDER_PREFIX` *(optional)* | Order number prefix (default `JS`, e.g. `JS-0427`) |
 
@@ -180,8 +181,9 @@ npm run seed
 #   → 🌱 Seeded 46 products into Atlas: { Monitor: 6, GPU: 6, CPU: 6, RAM: 6, Mouse: 6, Keyboard: 8, Headset: 8 }
 #   (re-run any time; reviews are never deleted, and ratings are recalculated from them)
 #   → 🎟  Upserted 3 claimable coupons: GEAR10, SAVE500, FREESHIP
+#   → 📋 Specification sheets loaded for 46 products.
 #   → 🔐 Admin created → admin@hexoratech.ph / Hexora@2026  (log in at /admin/login and change it)
-#   → ❓ 16 FAQs available
+#   → ❓ 28 FAQs available (28 added) – run "npm run seed:faqs" to reset them to data/faqs.json
 #   (optional: set ADMIN_EMAIL / ADMIN_PASSWORD in server/.env before the first seed to choose your own)
 
 # 3) start API (http://localhost:5000) + React (http://localhost:5173) together
@@ -199,6 +201,10 @@ cd client && npm run dev      # Vite on :5173, proxies /api → :5000
 ```
 
 Remove the seeded data: `npm run seed:destroy --prefix server`.
+
+**FAQs:** the questions live in `server/data/faqs.json` and are loaded by `server/seeders/faqSeeder.js`.
+- `npm run seed` adds any FAQ that isn't in the database yet and never overwrites ones you edited in *Admin → FAQs*.
+- `npm run seed:faqs` **replaces** all FAQs with the list in `faqs.json`. Use it after editing the file, or if the FAQ page is empty.
 
 ### Production build (single server)
 ```bash
@@ -295,6 +301,11 @@ npm test           # 25 unit tests: cart rules (Project A), review eligibility a
 | Live chat | GET `/live-chat` · GET/POST/DELETE `/live-chat/:key` |
 | Feedback | GET `/feedback?rating=&subject=&search=` · DELETE `/feedback/:id` |
 | FAQs | GET/POST `/faqs` · PUT/DELETE `/faqs/:id` |
+
+### Specifications
+Every product has a `specs` array of `{ label, value }` rows (e.g. *Boost clock → 2.41 GHz*). The 46 catalogue products get theirs from `server/data/product_specs.json` when you run `npm run seed`. Admins can edit the sheet in **Admin → Products → Edit**, one `Name: Value` per line. The product page shows it as the *Specifications* table, between the brand and warranty rows.
+
+GPU sheets list the chip's reference values (CUDA cores or stream processors, memory, bus, power) because partner cards vary in clocks, size and outputs. Monitor, RAM, mouse, keyboard and headset sheets name the exact model or part number.
 
 ### Brands
 Every product has an explicit `brand` field (for the 30 originals it is set in `seed.js`, for the additions it is in `catalog_additions.json`). Brands power the home "Brands we carry" strip, the brand filter on `/products?brand=…`, the "Shop by brand" chips on category pages, and search.

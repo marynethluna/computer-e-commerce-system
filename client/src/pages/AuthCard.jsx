@@ -1,12 +1,10 @@
-import Logo from '../components/Logo';
 import { AlertIcon, CheckBadgeIcon, CloseIcon } from '../components/Icons';
 
 /** Shared shell for the login / register pages. */
 export default function AuthCard({ pill, title, subtitle, children, wide = false }) {
   return (
-    <div className="flex flex-1 items-center justify-center bg-subtle px-5 py-14 sm:py-20">
+    <div className="-mb-16 flex flex-1 items-center justify-center bg-subtle px-5 py-10 sm:py-14">
       <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
-        <div className="mb-6 flex justify-center"><Logo className="h-9" mark linked={false} /></div>
         <div className="card p-7 shadow-card sm:p-9">
           {pill && <p className="eyebrow mb-3">{pill}</p>}
           <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>

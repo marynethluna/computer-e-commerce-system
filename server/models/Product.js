@@ -32,6 +32,8 @@ const productSchema = new mongoose.Schema(
     category: { type: String, required: true, trim: true, maxlength: 50, index: true },
     brand: { type: String, trim: true, maxlength: 50, default: '', index: true },
     stock: { type: Number, default: 0, min: 0 },
+    // Manufacturer specification sheet shown on the product page, e.g. [{ label: 'Boost clock', value: '2.41 GHz' }]
+    specs: { type: [{ _id: false, label: { type: String, trim: true, maxlength: 40 }, value: { type: String, trim: true, maxlength: 200 } }], default: [] },
 
     slug: { type: String, unique: true, sparse: true },
     is_active: { type: Boolean, default: true },

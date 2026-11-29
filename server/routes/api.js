@@ -7,7 +7,7 @@ import * as orders from '../controllers/orderController.js';
 import * as coupons from '../controllers/couponController.js';
 import * as reviews from '../controllers/reviewController.js';
 import { getHome } from '../controllers/homeController.js';
-import { getSession } from '../controllers/sessionController.js';
+import { getSession, clearRecentSearches } from '../controllers/sessionController.js';
 import * as account from '../controllers/accountController.js';
 import * as support from '../controllers/supportController.js';
 import { customerAuth } from '../middleware/customerAuth.js';
@@ -16,6 +16,7 @@ const r = Router();
 
 r.get('/health', (_req, res) => res.json({ ok: true }));
 r.get('/session', getSession);
+r.delete('/recent-searches', clearRecentSearches);
 r.get('/home', getHome);
 
 /* ── Products (Project B data) ── order matters: /category/:cat before /:id */

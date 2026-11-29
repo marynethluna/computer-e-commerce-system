@@ -6,6 +6,7 @@ import { Field, PasswordInput, PasswordChecklist, ProvinceCitySelect } from '../
 import { emailProblem, mobileProblem, nameProblem, passwordOk, digitsOnly } from '../lib/validators';
 import { UserIcon, PinIcon, ShieldIcon } from '../components/Icons';
 
+const FIX_MSG = 'Please complete the fields highlighted in red.';
 const EMPTY = { first_name: '', last_name: '', email: '', phone: '', street: '', city: '', province: '', zip: '', password: '', confirm_password: '' };
 
 function validate(f) {
@@ -54,7 +55,7 @@ export default function Register() {
     e.preventDefault();
     setTouched({ __all: true });
     if (Object.keys(errors).length) {
-      setError('Please correct the highlighted fields.');
+      setError(FIX_MSG);
       document.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
@@ -78,25 +79,26 @@ export default function Register() {
 
   return (
     <AuthCard wide pill="Create account" title="Join HEXORA TECH" subtitle="Create an account for faster checkout, order tracking and exclusive coupons on PC components and gaming gear.">
-      <Alert message={error} title="Registration failed" onClose={() => setError(null)} />
+      <Alert message={error} title={error === FIX_MSG ? 'Check your details' : 'Registration failed'} onClose={() => setError(null)} />
       <form onSubmit={submit} noValidate className="space-y-8">
         <Section icon={UserIcon} title="Personal information">
-          <Field label="First name" htmlFor="first_name" error={show('first_name')} required>{input('first_name', { placeholder: 'Juan', autoComplete: 'given-name', maxLength: 50 })}</Field>
-          <Field label="Last name" htmlFor="last_name" error={show('last_name')} required>{input('last_name', { placeholder: 'Dela Cruz', autoComplete: 'family-name', maxLength: 50 })}</Field>
-          <Field label="Email address" htmlFor="email" error={show('email')} help="We'll send order updates here." required>
+          <Field label="First name" htmlFor="first_name" error={show('first_name')} quiet required>{input('first_name', { placeholder: 'Juan', autoComplete: 'given-name', maxLength: 50 })}</Field>
+          <Field label="Last name" htmlFor="last_name" error={show('last_name')} quiet required>{input('last_name', { placeholder: 'Dela Cruz', autoComplete: 'family-name', maxLength: 50 })}</Field>
+          <Field label="Email address" htmlFor="email" error={show('email')} quiet required>
             {input('email', { type: 'email', placeholder: 'juan.delacruz@gmail.com', autoComplete: 'email', maxLength: 100 })}
           </Field>
-          <Field label="Mobile number" htmlFor="phone" error={show('phone')} help="11 digits, e.g. 09123456789" required>
+          <Field label="Mobile number" htmlFor="phone" error={show('phone')} quiet required>
             <input id="phone" className={`field h-11 ${inv('phone')}`} type="tel" inputMode="numeric" placeholder="09123456789" autoComplete="tel" maxLength={11} value={form.phone} onChange={set('phone', (v) => digitsOnly(v, 11))} onBlur={blur('phone')} aria-invalid={Boolean(show('phone')) || undefined} />
           </Field>
         </Section>
 
         <Section icon={PinIcon} title="Delivery address">
-          <Field label="House no., street & barangay" htmlFor="street" error={show('street')} className="sm:col-span-2" required>
-            {input('street', { placeholder: 'Blk 1 Lot 2, Nostalji Subd., Brgy. Paliparan I', autoComplete: 'street-address', maxLength: 150 })}
+          <Field label="House no., street & barangay" htmlFor="street" error={show('street')} quiet className="sm:col-span-2" required>
+            {input('street', { placeholder: 'Blk 1 Lot 2, Paragon Village, Brgy. Cabuco', autoComplete: 'street-address', maxLength: 150 })}
           </Field>
           <ProvinceCitySelect
             idPrefix="reg"
+            quiet
             province={form.province}
             city={form.city}
             errors={{ province: show('province'), city: show('city') }}
@@ -105,17 +107,16 @@ export default function Register() {
               setTouched((t) => ({ ...t, province: true, ...(city ? { city: true } : {}) }));
             }}
           />
-          <Field label="ZIP code" htmlFor="zip" error={show('zip')} required>
+          <Field label="ZIP code" htmlFor="zip" error={show('zip')} quiet required>
             <input id="zip" className={`field h-11 ${inv('zip')}`} inputMode="numeric" placeholder="4114" maxLength={4} autoComplete="postal-code" value={form.zip} onChange={set('zip', (v) => digitsOnly(v, 4))} onBlur={blur('zip')} aria-invalid={Boolean(show('zip')) || undefined} />
           </Field>
-          <p className="self-end pb-2 text-xs text-muted">Addresses inside Nostalji Subdivision get free delivery.</p>
         </Section>
 
         <Section icon={ShieldIcon} title="Account security">
-          <Field label="Password" htmlFor="password" error={show('password')} required>
+          <Field label="Password" htmlFor="password" error={show('password')} quiet required>
             <PasswordInput id="password" placeholder="Create a strong password" value={form.password} onChange={set('password')} onBlur={blur('password')} invalid={Boolean(show('password'))} />
           </Field>
-          <Field label="Confirm password" htmlFor="confirm_password" error={show('confirm_password')} required>
+          <Field label="Confirm password" htmlFor="confirm_password" error={show('confirm_password')} quiet required>
             <PasswordInput id="confirm_password" placeholder="Re-enter your password" value={form.confirm_password} onChange={set('confirm_password')} onBlur={blur('confirm_password')} invalid={Boolean(show('confirm_password'))} />
           </Field>
           <div className="rounded-xl border border-line bg-subtle p-3.5 sm:col-span-2">

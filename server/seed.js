@@ -3,10 +3,12 @@
  *
  *   npm run seed            → wipe + insert products (and demo coupons)
  *   npm run seed:destroy    → remove seeded products & coupons
+ *   npm run seed:faqs       → reset the FAQs to data/faqs.json (see seeders/faqSeeder.js)
  *
  * Source data:
  *   ./data/janshop_products.json   – the 30 original products, extracted 1:1 from janshop/janshop.sql (unchanged)
  *   ./data/catalog_additions.json  – HEXORA TECH additions: 8 keyboards + 8 headsets (ids 43–58, with brand)
+ *   ./data/product_specs.json      – manufacturer specification sheets, keyed by product id ([label, value] rows)
  *
  * Reviews are NEVER touched here: the `reviews` collection belongs to real customers. After re-inserting
  * products the seed recomputes each product's rating_avg / rating_count from whatever reviews exist.
@@ -20,7 +22,7 @@ import { connectDB } from './config/db.js';
 import Product, { slugify } from './models/Product.js';
 import Promotion from './models/Promotion.js';
 import Admin from './models/Admin.js';
-import Faq from './models/Faq.js';
+import { seedFaqs } from './seeders/faqSeeder.js';
 import bcrypt from 'bcryptjs';
 import Review from './models/Review.js';
 import { summarize } from './services/reviewService.js';
@@ -29,6 +31,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const readJson = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', f), 'utf8'));
 const janshop = readJson('janshop_products.json');
 const additions = readJson('catalog_additions.json');
+const SPECS = readJson('product_specs.json');
 const products = [...janshop, ...additions];
 
 // Brand for the original JanShop products (their SQL has no brand column).
@@ -72,6 +75,7 @@ async function run() {
     category: p.category,
     brand: p.brand || JANSHOP_BRANDS[p.id] || String(p.name).split(/\s+/)[0],
     stock: p.stock,
+    specs: (SPECS[p.id] || []).map(([label, value]) => ({ label, value })),
     created_at: new Date(p.created_at.replace(' ', 'T') + '+08:00'),
     slug: slugify(p.name),
     is_active: true,
@@ -109,19 +113,15 @@ async function run() {
     { upsert: true }
   );
 
-  // Starter FAQs (only when the collection is empty, so edits made in Admin → FAQs are kept)
-  let faqCount = await Faq.countDocuments();
-  if (faqCount === 0) {
-    const faqs = readJson('faqs.json');
-    await Faq.insertMany(faqs.map((f, i) => ({ ...f, sort_order: i })));
-    faqCount = faqs.length;
-  }
+  // FAQs (seeders/faqSeeder.js): adds any missing questions from data/faqs.json, keeps edits made in Admin → FAQs
+  const faqRes = await seedFaqs();
 
   const byCat = docs.reduce((acc, d) => ((acc[d.category] = (acc[d.category] || 0) + 1), acc), {});
   console.log(`🌱 Seeded ${docs.length} products into Atlas:`, byCat);
+  console.log(`📋 Specification sheets loaded for ${docs.filter((d) => d.specs.length).length} products.`);
   console.log(`⭐ Ratings recomputed from ${reviews.length} customer review(s) – ${rated} product(s) rated.`);
   console.log(adminRes.upsertedCount ? `🔐 Admin created → ${adminEmail} / ${adminPassword}  (log in at /admin/login and change it)` : `🔐 Admin ${adminEmail} already exists (password unchanged)`);
-  console.log(`❓ ${faqCount} FAQs available`);
+  console.log(`❓ ${faqRes.total} FAQs available (${faqRes.added} added) – run "npm run seed:faqs" to reset them to data/faqs.json`);
   console.log(`🎟  Upserted ${PROMOTIONS.length} claimable coupons: ${PROMOTIONS.map((p) => p.code).join(', ')}`);
 }
 

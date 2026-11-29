@@ -34,7 +34,7 @@ export default function AccountLayout() {
 
   return (
     <div className="container-page py-8">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="min-w-0 lg:sticky lg:top-36 lg:h-fit">
           <div className="card mb-3 flex items-center gap-3 p-4">
             <Avatar user={user} />

@@ -80,9 +80,9 @@ test('index: empty cart forgets applied_promo + selected_cart', async () => {
   assert.deepEqual(r.cartItems, []); assert.equal(s.applied_promo, undefined); assert.equal(s.selected_cart, undefined);
 });
 
-test('index: Nostalji default address → free delivery; promos (percentage / fixed / free delivery)', async () => {
+test('index: Paragon Village default address → free delivery; promos (percentage / fixed / free delivery)', async () => {
   const claims = promos.map((p) => ({ user_id: 'u1', code: p.code }));
-  const repo = repoFor({ claims, addresses: { u1: 'Blk 1 Nostalji Subd.', u2: 'Makati' } });
+  const repo = repoFor({ claims, addresses: { u1: 'Blk 1 Paragon Village', u2: 'Makati' } });
   const base = { cart: [{ id: 26, qty: 1 }], selected_cart: [26] };
   let r = await buildCartIndex({ ...base, user_id: 'u1' }, repo);
   assert.equal(r.isFreeDeliveryZone, true); assert.equal(r.deliveryFee, 0); assert.equal(r.claimedCoupons.length, 3);

@@ -3,7 +3,7 @@ import { ChevronRight, AlertIcon, ArrowRight } from './Icons';
 
 export function Breadcrumb({ items }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-6 flex min-w-0 items-center gap-1.5 text-sm text-muted">
+    <nav aria-label="Breadcrumb" className="mb-5 flex min-w-0 items-center gap-1.5 text-sm text-muted">
       {items.map((it, i) => (
         <span key={i} className={`flex items-center gap-1.5 ${it.to ? 'shrink-0' : 'min-w-0'}`}>
           {it.to ? (
@@ -15,6 +15,26 @@ export function Breadcrumb({ items }) {
         </span>
       ))}
     </nav>
+  );
+}
+
+/**
+ * Standard page header used by every storefront page, so spacing and type are identical everywhere:
+ * breadcrumb → eyebrow → H1 → intro text, then 32px before the page content. Optional `aside` sits on the right.
+ */
+export function PageIntro({ crumbs, eyebrow, title, subtitle, aside }) {
+  return (
+    <header className="mb-8">
+      {crumbs && <Breadcrumb items={crumbs} />}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
+          <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
+          {subtitle && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
+        </div>
+        {aside && <div className="shrink-0">{aside}</div>}
+      </div>
+    </header>
   );
 }
 

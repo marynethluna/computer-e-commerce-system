@@ -65,12 +65,12 @@ export function OrderDetail() {
   if (o === undefined) return <Spinner label="Loading order…" />;
   if (o === null)
     return (
-      <div className="container-page max-w-5xl py-12">
+      <div className="container-page py-8">
         <EmptyState icon={OrdersIcon} title="Order not found" text="We couldn't find that order on your account." action={{ to: '/account/orders', label: 'Back to my orders' }} />
       </div>
     );
   return (
-    <div className="container-page max-w-5xl py-8">
+    <div className="container-page py-8">
       <Breadcrumb items={[{ to: '/account/orders', label: 'My orders' }, { label: o.order_number }]} />
       <div className="mb-8 flex flex-col items-center rounded-2xl border border-line bg-subtle px-6 py-10 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success-soft text-success"><CheckIcon className="h-7 w-7" /></span>

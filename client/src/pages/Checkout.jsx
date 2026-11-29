@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { peso, imgSrc } from '../lib/format';
-import { Spinner, Breadcrumb } from '../components/PageHeader';
+import { Spinner, PageIntro } from '../components/PageHeader';
 import { Field, ProvinceCitySelect } from '../components/form/Fields';
 import { digitsOnly, mobileProblem } from '../lib/validators';
 import { TruckIcon, StoreIcon, CashIcon, AlertIcon, PinIcon, CheckIcon, ClockIcon, ShieldIcon } from '../components/Icons';
@@ -82,7 +82,7 @@ export default function Checkout() {
   const wallet = form.payment_method === 'gcash' || form.payment_method === 'maya';
   const bank = form.payment_method === 'bank_transfer';
 
-  // Live re-calculation, same rules the server applies on submit (pickup / "Nostalji" address = free; promo)
+  // Live re-calculation, same rules the server applies on submit (pickup / "Paragon Village" address = free; promo)
   const totals = useMemo(() => {
     if (!data) return null;
     const free = isPickup || form.address.toLowerCase().includes(data.freeDeliveryKeyword.toLowerCase());
@@ -141,9 +141,8 @@ export default function Checkout() {
 
   return (
     <div className="container-page py-8">
-      <Breadcrumb items={[{ to: '/cart', label: 'Cart' }, { label: 'Checkout' }]} />
-      <h1 className="mb-8 text-3xl font-semibold sm:text-4xl">Checkout</h1>
-      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+      <PageIntro crumbs={[{ to: '/', label: 'Home' }, { to: '/cart', label: 'Cart' }, { label: 'Checkout' }]} eyebrow="Secure checkout" title="Checkout" />
+      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {error && (
             <div role="alert" className="flex items-start gap-3 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">
@@ -159,7 +158,7 @@ export default function Checkout() {
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface text-primary"><TruckIcon className="h-5 w-5" /></span>
                   <span>
                     <span className="block font-semibold">Delivery</span>
-                    <span className="block text-xs text-muted">₱{data.baseDeliveryFee} flat fee · free in Nostalji Subd.</span>
+                    <span className="block text-xs text-muted">₱{data.baseDeliveryFee} flat fee · free in Paragon Village</span>
                     <span className="mt-1 block text-xs font-medium text-primary-ink">Same-day in Cavite if ordered before 2:00 PM</span>
                   </span>
                 </span>
@@ -226,7 +225,7 @@ export default function Checkout() {
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="House no., street & barangay" htmlFor="co-address" error={show('address')} className="sm:col-span-2" required>
-                  <input id="co-address" className={`field ${show('address') ? 'border-danger' : ''}`} placeholder="Blk 1 Lot 2, Nostalji Subd., Brgy. Paliparan I" value={form.address} onChange={set('address')} maxLength={150} />
+                  <input id="co-address" className={`field ${show('address') ? 'border-danger' : ''}`} placeholder="Blk 1 Lot 2, Paragon Village, Brgy. Cabuco" value={form.address} onChange={set('address')} maxLength={150} />
                 </Field>
                 <ProvinceCitySelect idPrefix="co" province={form.province} city={form.city} errors={{ province: show('province'), city: show('city') }} onChange={({ province, city }) => setForm((f) => ({ ...f, province, city }))} />
                 <Field label="ZIP code" htmlFor="co-zip" error={show('zip')} required>

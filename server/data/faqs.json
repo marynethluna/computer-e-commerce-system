@@ -1,18 +1,142 @@
 [
-  { "category": "Orders & Payment", "question": "How do I place an order?", "answer": "Add items to your cart, tick the items you want to buy, then click Checkout. Choose Delivery or Store Pick-Up, confirm your address, pick a payment method and place the order. You'll get an order number (e.g. HX-0421) you can track from My Account → Orders." },
-  { "category": "Orders & Payment", "question": "What payment methods do you accept?", "answer": "Cash on Delivery (COD), GCash, Maya and Bank Transfer (BDO and BPI). For GCash and Maya we ask for the 11-digit mobile number you'll pay from so we can match your payment. COD is available for both delivery and pick-up." },
-  { "category": "Orders & Payment", "question": "Can I cancel my order?", "answer": "Yes, while the order status is still “Order placed”. Go to My Account → Orders and click Cancel Order. Once we start preparing your items (status “Preparing”) the order can no longer be cancelled online; please contact support instead." },
-  { "category": "Orders & Payment", "question": "How do I use a coupon code?", "answer": "Claim a coupon on the home page (you need to be logged in), then select it in your cart before checkout. Only one coupon applies per order. Some coupons have a minimum spend or expire a few days after you claim them; you can see them all in My Account → Coupons." },
-  { "category": "Delivery & Pick-Up", "question": "Do you offer same-day delivery?", "answer": "Yes. Orders confirmed before 2:00 PM are delivered the same day (until 8:00 PM) within our Cavite service area: Dasmariñas, Imus, Bacoor, General Trias, GMA, Silang and Carmona. Orders after 2:00 PM, and deliveries to Metro Manila and Laguna, arrive the next day." },
-  { "category": "Delivery & Pick-Up", "question": "How much is the delivery fee?", "answer": "A flat ₱50 per order. Delivery is free inside Nostalji Subdivision, for store pick-up, and whenever you use a free-delivery coupon such as FREESHIP." },
-  { "category": "Delivery & Pick-Up", "question": "How does store pick-up work?", "answer": "Choose Store Pick-Up at checkout. Pick-up is always free and orders are usually ready in 1–3 hours during store hours (9:00 AM – 8:00 PM daily). Orders placed after 6:00 PM are ready the next morning. Bring your order number and a valid ID. We hold pick-up orders for 7 days." },
-  { "category": "Delivery & Pick-Up", "question": "How can I track my order?", "answer": "Open My Account → Orders and click Track Order. The timeline shows each step: Order placed → Preparing → Ready for delivery / pick-up → Delivered → Completed. When your items arrive, click “Order received” to complete the order and unlock product reviews." },
-  { "category": "Warranty & Returns", "question": "Are your products brand-new and covered by warranty?", "answer": "Every item we sell is brand-new, sealed and sourced from authorized distributors. Products carry the official brand warranty, typically 1–3 years for graphics cards, processors, monitors and peripherals, and limited lifetime for many memory kits. The warranty period is listed on each product's box and invoice." },
-  { "category": "Warranty & Returns", "question": "What is your return and replacement policy?", "answer": "Within 7 days of receiving your order you can request a return, replacement or refund for items that are defective, damaged on arrival, incorrect or missing parts. Change-of-mind returns are accepted within 7 days only if the item is unopened and still sealed. Submit a request from My Account → Support → Return & Refund Request." },
-  { "category": "Warranty & Returns", "question": "How long do refunds take?", "answer": "Once the returned item passes inspection (1–2 business days), refunds are sent within 3–5 business days to your original payment method. COD orders are refunded through GCash, Maya or bank transfer." },
-  { "category": "Warranty & Returns", "question": "My item stopped working after 7 days. What should I do?", "answer": "That's covered by the brand warranty. Submit a support ticket with the category “Warranty Claim”, your order number and a short description or video of the issue. We'll help you process the claim with the brand's service center, so you don't have to deal with it alone." },
-  { "category": "Products & Compatibility", "question": "How do I know if a part is compatible with my PC?", "answer": "Check the specs on each product page (socket, memory type, power and size). If you're unsure, send us your current build through Live Chat or a support ticket. Our team will confirm compatibility before you buy, at no charge." },
-  { "category": "Products & Compatibility", "question": "Do you build or install PCs?", "answer": "We focus on components and peripherals, but our technicians can install parts you buy from us when you choose Store Pick-Up. Ask in Live Chat to schedule it." },
-  { "category": "Account & Support", "question": "How do I contact customer support?", "answer": "Call or text 0998-572-1327, email support@hexoratech.ph, or use Live Chat. Our specialists are available daily from 9:00 AM to 8:00 PM. Logged-in customers can also submit tickets and track every request in My Account → Support." },
-  { "category": "Account & Support", "question": "How do I change my password or profile picture?", "answer": "Go to My Account → Profile. You can update your name, email and mobile number, upload a profile picture, and change your password (at least 8 characters with uppercase, lowercase, a number and a special character)." }
+  {
+    "category": "Orders & Payment",
+    "question": "How do I place an order?",
+    "answer": "Add items to your cart, tick the items you want to buy, then click Checkout. Choose Delivery or Store Pick-Up, confirm your address, pick a payment method and place the order. You'll get an order number (e.g. HX-0421) that you can track from My Account → Orders."
+  },
+  {
+    "category": "Orders & Payment",
+    "question": "Do I need an account to buy?",
+    "answer": "Yes. Creating a free account lets us send order updates, save your delivery address and keep your order history, coupons and warranty records in one place. You can browse and add items to your cart without logging in; we'll keep your cart when you sign in."
+  },
+  {
+    "category": "Orders & Payment",
+    "question": "What payment methods do you accept?",
+    "answer": "Cash on Delivery (COD), GCash, Maya and Bank Transfer (BDO and BPI). For GCash and Maya we ask for the 11-digit mobile number you'll pay from so we can match your payment. COD is available for both delivery and store pick-up."
+  },
+  {
+    "category": "Orders & Payment",
+    "question": "Is Cash on Delivery available for expensive items like graphics cards?",
+    "answer": "Yes, COD is available for every product. For high-value orders our rider may ask you to show a valid ID that matches the name on the order before handing over the parcel."
+  },
+  {
+    "category": "Orders & Payment",
+    "question": "Can I cancel my order?",
+    "answer": "Yes, while the order status is still “Order placed”. Go to My Account → Orders and click Cancel Order. Once we start preparing your items (status “Preparing”), the order can no longer be cancelled online; please contact us right away and we'll do our best to help."
+  },
+  {
+    "category": "Orders & Payment",
+    "question": "How do I use a coupon code?",
+    "answer": "Claim a coupon on the home page while logged in, then select it in your cart before checkout. Only one coupon applies per order. Some coupons have a minimum spend or expire a few days after you claim them; you can see all of yours in My Account → Coupons."
+  },
+  {
+    "category": "Orders & Payment",
+    "question": "Do you issue official receipts?",
+    "answer": "Yes. Every order comes with an official receipt and the product's warranty card inside the box. Keep both, since they're needed for warranty claims."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "Where is your store located?",
+    "answer": "HEXORA TECH is at Paragon Village, Brgy. Cabuco, Trece Martires City, Cavite. Use the map link on our Contact page or in the footer for directions. The store is open daily from 9:00 AM to 8:00 PM."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "Do you offer same-day delivery?",
+    "answer": "Yes. Orders confirmed before 2:00 PM are delivered the same day (until 8:00 PM) within our Cavite service area: Trece Martires, General Trias, Tanza, Naic, Indang, Amadeo and Dasmariñas. Orders after 2:00 PM, and deliveries to Metro Manila, Laguna and the rest of Cavite, arrive the next day."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "How much is the delivery fee?",
+    "answer": "A flat ₱50 per order. Delivery is free inside Paragon Village, for store pick-up, and whenever you use a free-delivery coupon such as FREESHIP."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "Do you deliver outside Cavite?",
+    "answer": "Yes. Metro Manila and Laguna are next-day delivery. Other covered provinces take 2–5 business days through our partner courier. The delivery fee and estimated arrival are shown at checkout."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "How does store pick-up work?",
+    "answer": "Choose Store Pick-Up at checkout. Pick-up is always free and orders are usually ready in 1–3 hours during store hours (9:00 AM – 8:00 PM daily). Orders placed after 6:00 PM are ready the next morning. Bring your order number and a valid ID. We hold pick-up orders for 7 days."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "Can someone else pick up my order?",
+    "answer": "Yes. Your representative must bring your order number, an authorization letter signed by you, and a copy of your valid ID together with their own valid ID."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "How can I track my order?",
+    "answer": "Open My Account → Orders and click Track Order. The timeline shows each step: Order placed → Preparing → Ready for delivery / pick-up → Delivered → Completed. When your items arrive, click “Order received” to complete the order and unlock product reviews."
+  },
+  {
+    "category": "Delivery & Pick-Up",
+    "question": "How are fragile items like graphics cards and monitors packed?",
+    "answer": "Every order is checked, sealed and packed with protective padding. Graphics cards and monitors are boxed with extra cushioning. Please inspect the parcel on arrival and take photos right away if anything looks damaged."
+  },
+  {
+    "category": "Warranty & Returns",
+    "question": "Are your products brand-new and covered by warranty?",
+    "answer": "Every item we sell is brand-new, sealed and sourced from authorized distributors. Products carry the official brand warranty, typically 1–3 years for graphics cards, processors, monitors and peripherals, and limited lifetime for many memory kits. The warranty period is listed on the box and invoice."
+  },
+  {
+    "category": "Warranty & Returns",
+    "question": "What is your return and replacement policy?",
+    "answer": "Within 7 days of receiving your order you can request a return, replacement or refund for items that are defective, damaged on arrival, incorrect or missing parts. Change-of-mind returns are accepted within 7 days only if the item is unopened and still sealed. Submit a request from My Account → Support → Returns & refunds."
+  },
+  {
+    "category": "Warranty & Returns",
+    "question": "My item arrived damaged or wrong. What should I do?",
+    "answer": "Don't use the item. Take clear photos of the parcel, the box and the item, then submit a return request in My Account → Support → Returns & refunds within 7 days, attaching a photo. We'll arrange a replacement or refund once we verify it."
+  },
+  {
+    "category": "Warranty & Returns",
+    "question": "How long do refunds take?",
+    "answer": "Once the returned item passes inspection (1–2 business days), refunds are sent within 3–5 business days to your original payment method. COD orders are refunded through GCash, Maya or bank transfer."
+  },
+  {
+    "category": "Warranty & Returns",
+    "question": "My item stopped working after 7 days. What should I do?",
+    "answer": "That's covered by the brand warranty. Submit a support ticket with the category “Warranty Claim”, your order number and a short description or video of the issue. We'll help you process the claim with the brand's service center, so you don't have to deal with it alone."
+  },
+  {
+    "category": "Warranty & Returns",
+    "question": "What voids the warranty?",
+    "answer": "Physical damage, liquid damage, burnt components, removed or tampered warranty stickers, and unauthorized repairs or modifications usually void the brand warranty. Overclocking within the manufacturer's tools is generally fine, but check the brand's terms for your product."
+  },
+  {
+    "category": "Products & Compatibility",
+    "question": "How do I know if a part is compatible with my PC?",
+    "answer": "Check the specs on each product page (socket, memory type, power and size). If you're unsure, send us your current build through Live Chat or a support ticket. Our team will confirm compatibility before you buy, at no charge."
+  },
+  {
+    "category": "Products & Compatibility",
+    "question": "What power supply do I need for a new graphics card?",
+    "answer": "Each graphics card page lists the recommended PSU wattage. As a guide, an RTX 4060-class card runs well on a quality 550W unit, while RTX 5080/5090-class cards need 850W–1000W and the right power connector. Ask us in Live Chat if you're not sure."
+  },
+  {
+    "category": "Products & Compatibility",
+    "question": "Will DDR5 memory work on my motherboard?",
+    "answer": "Only if your motherboard supports DDR5. DDR4 and DDR5 are not interchangeable. Check your motherboard's specs or tell us its model, and we'll recommend compatible memory kits."
+  },
+  {
+    "category": "Products & Compatibility",
+    "question": "Do you build or install PCs?",
+    "answer": "We focus on components and peripherals, but our technicians can install parts you buy from us when you choose Store Pick-Up. Ask in Live Chat to schedule it."
+  },
+  {
+    "category": "Products & Compatibility",
+    "question": "An item is out of stock. When will it be back?",
+    "answer": "Stock is updated in real time on each product page. For restock dates or to reserve an incoming unit, message us through Live Chat or call 0912-365-4789."
+  },
+  {
+    "category": "Account & Support",
+    "question": "How do I contact customer support?",
+    "answer": "Call or text 0912-365-4789, email support@hexoratech.ph, or use Live Chat. Our specialists are available daily from 9:00 AM to 8:00 PM. Logged-in customers can also submit tickets and track every request in My Account → Support."
+  },
+  {
+    "category": "Account & Support",
+    "question": "How do I change my password or profile picture?",
+    "answer": "Go to My Account → Profile. You can update your name, email and mobile number, upload a profile picture, and change your password (at least 8 characters with uppercase, lowercase, a number and a special character)."
+  }
 ]

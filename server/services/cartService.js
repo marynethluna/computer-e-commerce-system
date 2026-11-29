@@ -132,7 +132,7 @@ export async function buildCartIndex(session, repo) {
   const selectedCount = cartItems.filter((c) => c.selected).length;
   const allSelected = selectedCount > 0 && selectedCount === cartItems.length;
 
-  // Free-delivery zone: customer's DEFAULT address contains "Nostalji" (configurable).
+  // Free-delivery zone: customer's DEFAULT address contains "Paragon Village" (configurable).
   let isFreeDeliveryZone = false;
   const userId = session.user_id;
   if (userId) {

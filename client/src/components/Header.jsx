@@ -121,7 +121,6 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
               <div className="pt-1.5">
                 <Link role="menuitem" to="/account" onClick={() => setOpen(false)} className={item}><GridIcon className="h-4 w-4 text-muted" /> My Account</Link>
                 <Link role="menuitem" to="/account/orders" onClick={() => setOpen(false)} className={item}><OrdersIcon className="h-4 w-4 text-muted" /> My Orders</Link>
-                <Link role="menuitem" to="/cart" onClick={() => setOpen(false)} className={item}><CartIcon className="h-4 w-4 text-muted" /> My Cart</Link>
                 <button role="menuitem" type="button" onClick={() => { setOpen(false); onLogout(); }} className={`${item} text-danger hover:bg-danger-soft`}>
                   <LogoutIcon className="h-4 w-4" /> Log out
                 </button>
@@ -143,7 +142,7 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
   );
 }
 
-/** Sticky store header (JanShop layout + HEXORA tools): logo · Home/Shop/GPUs/CPUs/FAQ/Contact/About · search · theme · account · cart. */
+/** Sticky store header (JanShop layout + HEXORA tools): logo · Home/Shop/FAQ/Contact/About · search (not on the home page) · theme · account · cart. */
 export default function Header() {
   const { isLoggedIn, user, cartCount, refresh } = useSession();
   const [drawer, setDrawer] = useState(false);
@@ -173,8 +172,9 @@ export default function Header() {
     navigate('/');
   };
 
+  const onHome = pathname === '/'; // the home page has no search bar
   const catActive = (slug) => pathname === `/category/${slug}`;
-  const shopActive = pathname === '/products' || (pathname.startsWith('/category/') && !catActive('gpu') && !catActive('cpu')) || pathname.startsWith('/product/');
+  const shopActive = pathname === '/products' || pathname.startsWith('/category/') || pathname.startsWith('/product/');
   const navCls = (active) =>
     `inline-flex h-10 items-center whitespace-nowrap text-[15px] font-medium transition-colors ${active ? 'text-primary-ink' : 'text-fg hover:text-primary-ink'}`;
 
@@ -191,17 +191,16 @@ export default function Header() {
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex xl:gap-7">
           <NavLink to="/" end className={({ isActive }) => navCls(isActive)}>Home</NavLink>
           <ShopMenu active={shopActive} navCls={navCls} />
-          <NavLink to="/category/gpu" className={() => navCls(catActive('gpu'))}>GPUs</NavLink>
-          <NavLink to="/category/cpu" className={() => navCls(catActive('cpu'))}>CPUs</NavLink>
           {PAGES.map((p) => (
             <NavLink key={p.to} to={p.to} className={({ isActive }) => navCls(isActive)}>{p.label}</NavLink>
           ))}
         </nav>
 
         {/* Search (HEXORA): inline on md–lg and xl+, icon toggle between lg and xl where the nav needs the room */}
-        <SearchForm key={search} className="mx-auto hidden w-full max-w-xl md:block lg:hidden xl:ml-auto xl:mr-0 xl:block xl:max-w-sm 2xl:max-w-md" />
+        {!onHome && <SearchForm key={search} className="mx-auto hidden w-full max-w-xl md:block lg:hidden xl:ml-auto xl:mr-0 xl:block xl:max-w-sm 2xl:max-w-md" />}
 
-        <div className="ml-auto flex items-center gap-0.5 md:ml-0 lg:ml-auto xl:ml-0">
+        <div className={`ml-auto flex items-center gap-0.5 ${onHome ? '' : 'md:ml-0 lg:ml-auto xl:ml-0'}`}>
+          {!onHome && (
           <button
             type="button"
             onClick={() => setSearchOpen((o) => !o)}
@@ -211,6 +210,7 @@ export default function Header() {
           >
             {searchOpen ? <CloseIcon className="h-5 w-5" /> : <SearchIcon className="h-5 w-5" />}
           </button>
+          )}
           <ThemeToggle />
           <AccountMenu isLoggedIn={isLoggedIn} user={user} onLogout={logout} />
           <Link to="/cart" className="relative flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg" aria-label={`Shopping cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`} title="Shopping cart">
@@ -225,16 +225,18 @@ export default function Header() {
       </div>
 
       {/* lg–xl search row (opened from the search icon) */}
-      {searchOpen && (
+      {searchOpen && !onHome && (
         <div className="hidden border-t border-line-soft py-3 lg:block xl:hidden">
           <div className="container-page"><SearchForm key={search} autoFocus /></div>
         </div>
       )}
 
       {/* Mobile search row */}
-      <div className="container-page pb-3 md:hidden">
-        <SearchForm key={search} />
-      </div>
+      {!onHome && (
+        <div className="container-page pb-3 md:hidden">
+          <SearchForm key={search} />
+        </div>
+      )}
 
       {/* Mobile drawer */}
       {drawer && (

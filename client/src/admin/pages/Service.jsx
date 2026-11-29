@@ -409,7 +409,7 @@ export function Returns() {
               </div>
             </fieldset>
             <Field label="Note to customer" htmlFor="rr-note" help={decision.status === 'denied' ? 'Required when denying (shown in their request history).' : 'E.g. drop-off instructions or refund reference.'} required={decision.status === 'denied'}>
-              <textarea id="rr-note" rows={3} maxLength={1000} className="field min-h-[90px] py-2.5" placeholder={decision.status === 'denied' ? 'The unit shows physical damage not covered by our return policy…' : 'Please bring the item with its box to our Dasmariñas store or book a courier pick-up…'} value={decision.note} onChange={(e) => setDecision((d) => ({ ...d, note: e.target.value }))} />
+              <textarea id="rr-note" rows={3} maxLength={1000} className="field min-h-[90px] py-2.5" placeholder={decision.status === 'denied' ? 'The unit shows physical damage not covered by our return policy…' : 'Please bring the item with its box to our Trece Martires store or book a courier pick-up…'} value={decision.note} onChange={(e) => setDecision((d) => ({ ...d, note: e.target.value }))} />
             </Field>
           </div>
         )}

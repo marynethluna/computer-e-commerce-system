@@ -4,18 +4,17 @@ export const site = {
   shortName: 'Hexora',
   tagline: 'Power Your Setup. Elevate Your Game.',
   description: 'Premium computer hardware and peripherals retailer.',
-  announcement: ['Same-day delivery on orders before 2 PM', 'Free store pick-up', 'Official warranty on every product'],
-  phone: '0998-572-1327',
-  phoneHref: 'tel:+639985721327',
+  phone: '0912-365-4789',
+  phoneHref: 'tel:+639123654789',
   email: 'support@hexoratech.ph', // replace with the store's real support inbox
-  address: 'Nostalji Subd., Paliparan I, Dasmariñas, Cavite',
-  mapsUrl: 'https://maps.app.goo.gl/mZ2NZzbCeGwh2M27A',
-  hours: 'Open everyday',
+  address: 'Paragon Village, Brgy. Cabuco, Trece Martires City, Cavite',
+  mapsUrl: 'https://maps.app.goo.gl/JnJHTQZuSWmaJBfe8',
+  hours: 'Daily, 9:00 AM – 8:00 PM',
   year: 2026,
   // Replace with the store's real pages
   social: [
     { label: 'Facebook', href: 'https://www.facebook.com/', icon: 'facebook' },
-    { label: 'Find us on Google Maps', href: 'https://maps.app.goo.gl/mZ2NZzbCeGwh2M27A', icon: 'map' },
+    { label: 'Find us on Google Maps', href: 'https://maps.app.goo.gl/JnJHTQZuSWmaJBfe8', icon: 'map' },
   ],
 };
 

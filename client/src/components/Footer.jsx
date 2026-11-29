@@ -1,19 +1,27 @@
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
-import { site, CATEGORIES } from '../config/site';
+import { site } from '../config/site';
 import { SocialIcon, PhoneIcon, PinIcon, ClockIcon } from './Icons';
 
-const SUPPORT = [
-  { to: '/contact', label: 'Contact Support' },
-  { to: '/faq', label: 'FAQ' },
-  { to: '/account/orders', label: 'Track My Orders' },
-  { to: '/account/support?new=return', label: 'Returns & Refunds' },
-  { to: '/account', label: 'My Account' },
-];
-const COMPANY = [
-  { to: '/about', label: 'About Us' },
-  { to: '/privacy', label: 'Privacy Policy' },
-  { to: '/terms', label: 'Terms of Service' },
+// Only the essentials: where to shop, where to get help, and the legal pages.
+const GROUPS = [
+  { title: 'Shop', links: [
+    { to: '/products', label: 'All Products' },
+    { to: '/category/gpu', label: 'Graphics Cards' },
+    { to: '/category/cpu', label: 'Processors' },
+    { to: '/category/monitor', label: 'Monitors' },
+  ] },
+  { title: 'Help', links: [
+    { to: '/contact', label: 'Contact Us' },
+    { to: '/faq', label: 'FAQ' },
+    { to: '/account/orders', label: 'Track My Order' },
+    { to: '/account/support?section=returns', label: 'Returns & Refunds' },
+  ] },
+  { title: 'Company', links: [
+    { to: '/about', label: 'About Us' },
+    { to: '/privacy', label: 'Privacy Policy' },
+    { to: '/terms', label: 'Terms of Service' },
+  ] },
 ];
 
 const linkCls = 'text-sm text-silver/80 transition-colors hover:text-white';
@@ -21,9 +29,9 @@ const linkCls = 'text-sm text-silver/80 transition-colors hover:text-white';
 /** Footer is Midnight Black in both themes (brand anchor), with silver text and electric-blue accents. */
 export default function Footer({ reserveChatSpace = false }) {
   return (
-    <footer className="mt-20 bg-footer text-silver">
+    <footer className="mt-16 bg-footer text-silver">
       <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="lg:col-span-4">
+        <div className="sm:col-span-2 lg:col-span-3">
           <Logo tone="dark" className="h-10" />
           <p className="mt-4 font-display text-lg font-medium text-white">{site.tagline}</p>
           <p className="mt-2 max-w-xs text-sm leading-relaxed text-silver/70">
@@ -46,31 +54,21 @@ export default function Footer({ reserveChatSpace = false }) {
           </div>
         </div>
 
-        <div className="lg:col-span-2">
-          <h2 className="mb-4 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-white">Shop</h2>
-          <ul className="space-y-2.5">
-            <li><Link to="/products" className={linkCls}>All Products</Link></li>
-            {CATEGORIES.map((c) => (
-              <li key={c.slug}><Link to={`/category/${c.slug}`} className={linkCls}>{c.title}</Link></li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="lg:col-span-2">
-          <h2 className="mb-4 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-white">Support</h2>
-          <ul className="space-y-2.5">
-            {SUPPORT.map((l) => <li key={l.to}><Link to={l.to} className={linkCls}>{l.label}</Link></li>)}
-          </ul>
-          <h2 className="mb-4 mt-8 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-white">Company</h2>
-          <ul className="space-y-2.5">
-            {COMPANY.map((l) => <li key={l.to}><Link to={l.to} className={linkCls}>{l.label}</Link></li>)}
-          </ul>
+        <div className="grid grid-cols-2 gap-8 sm:col-span-2 sm:grid-cols-3 lg:col-span-5">
+          {GROUPS.map((g) => (
+            <div key={g.title}>
+              <h2 className="mb-4 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-white">{g.title}</h2>
+              <ul className="space-y-2.5">
+                {g.links.map((l) => <li key={l.to}><Link to={l.to} className={linkCls}>{l.label}</Link></li>)}
+              </ul>
+            </div>
+          ))}
         </div>
 
         <div className="sm:col-span-2 lg:col-span-4">
           <h2 className="mb-4 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-white">Visit or call us</h2>
           <ul className="space-y-3 text-sm text-silver/80">
-            <li className="flex gap-3"><PhoneIcon className="mt-0.5 h-4 w-4 shrink-0 text-electric" /><a href={`tel:${site.phone.replace(/\D/g, '')}`} className="hover:text-white">{site.phone}</a></li>
+            <li className="flex gap-3"><PhoneIcon className="mt-0.5 h-4 w-4 shrink-0 text-electric" /><a href={site.phoneHref} className="hover:text-white">{site.phone}</a></li>
             <li className="flex gap-3"><PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-electric" /><a href={site.mapsUrl} target="_blank" rel="noreferrer" className="hover:text-white">{site.address}</a></li>
             <li className="flex gap-3"><ClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-electric" />{site.hours}</li>
           </ul>
@@ -87,7 +85,6 @@ export default function Footer({ reserveChatSpace = false }) {
       <div className="border-t border-white/10">
         <div className={`container-page flex flex-col gap-2 py-5 text-xs text-silver/60 sm:flex-row sm:items-center sm:justify-between ${reserveChatSpace ? 'pb-24 sm:pb-5 md:pr-48' : ''}`}>
           <span>© {site.year} {site.name}. All rights reserved.</span>
-          <span>Prices in Philippine Peso (₱), VAT inclusive.</span>
         </div>
       </div>
     </footer>
