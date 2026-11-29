@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import OrderTimeline, { StatusBadge } from '../components/OrderTimeline';
+import { canReceive, useCancelOrder } from '../lib/orderActions';
 import { api, OrdersAPI } from '../lib/api';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { peso, imgSrc } from '../lib/format';
 import { Spinner, Breadcrumb, EmptyState } from '../components/PageHeader';
-import { OrdersIcon, ChevronRight, CheckIcon, StoreIcon, TruckIcon, CreditCardIcon, BoxIcon, StarIcon, CheckBadgeIcon } from '../components/Icons';
+import { OrdersIcon, CheckIcon, StoreIcon, TruckIcon, CreditCardIcon, BoxIcon, StarIcon, CheckBadgeIcon, ClockIcon, TagIcon } from '../components/Icons';
 
 const PAY = { cod: 'Cash on Delivery', gcash: 'GCash', maya: 'Maya', bank_transfer: 'Bank Transfer' };
 const date = (d) => new Date(d).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -22,10 +24,9 @@ function useAuthed(url) {
   return [data, setData];
 }
 
-const isOpen = (status) => !['completed', 'cancelled'].includes(String(status).toLowerCase());
 
 /** JanShop receive_order.php → POST /api/orders/:orderNumber/receive (status → completed, unlocks reviews). */
-function useReceive(onDone) {
+export function useReceive(onDone) {
   const confirm = useConfirm();
   const { showToast } = useToast();
   const [busy, setBusy] = useState(null);
@@ -50,89 +51,52 @@ function useReceive(onDone) {
   return { receive, busy };
 }
 
-const STATUS_TONE = {
-  active: 'bg-primary-soft text-primary-ink',
-  pending: 'bg-primary-soft text-primary-ink',
-  processing: 'bg-primary-soft text-primary-ink',
-  completed: 'bg-success-soft text-success',
-  delivered: 'bg-success-soft text-success',
-  cancelled: 'bg-danger-soft text-danger',
-};
-const StatusBadge = ({ status }) => (
-  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${STATUS_TONE[status] || 'bg-raised text-muted'}`}>{status}</span>
-);
-
-/** Customer "My Orders" (login required). */
+/** Old /orders URL → the Orders tab of the customer dashboard. */
 export default function Orders() {
-  const [orders, setOrders] = useAuthed('/orders');
-  const { receive, busy } = useReceive((updated) => setOrders((list) => list.map((o) => (o.order_number === updated.order_number ? updated : o))));
-  if (orders === undefined) return <Spinner label="Loading your orders…" />;
-  return (
-    <div className="container-page max-w-5xl py-8">
-      <Breadcrumb items={[{ to: '/', label: 'Home' }, { label: 'My orders' }]} />
-      <h1 className="mb-8 text-3xl font-semibold sm:text-4xl">My orders</h1>
-      {!orders?.length ? (
-        <EmptyState icon={OrdersIcon} title="No orders yet" text="When you place an order, it will appear here with its status and receipt." action={{ to: '/products', label: 'Start shopping' }} />
-      ) : (
-        <ul className="card divide-y divide-line overflow-hidden">
-          {orders.map((o) => (
-            <li key={o.id} className="flex flex-col sm:flex-row sm:items-center">
-              <Link to={`/orders/${o.order_number}`} className="flex flex-1 flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-subtle">
-                <div>
-                  <p className="font-mono text-sm font-semibold text-fg">{o.order_number}</p>
-                  <p className="mt-0.5 text-xs text-muted">{date(o.created_at)} · {o.items.length} item{o.items.length > 1 ? 's' : ''} · {PAY[o.payment_method]}</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  <StatusBadge status={o.status} />
-                  <span className="font-display font-semibold">{peso(o.total)}</span>
-                  <ChevronRight className="h-4 w-4 text-faint" />
-                </div>
-              </Link>
-              {isOpen(o.status) && (
-                <div className="px-5 pb-4 sm:py-4 sm:pl-0">
-                  <button type="button" onClick={() => receive(o.order_number)} disabled={busy === o.order_number} className="btn btn-secondary h-9 w-full px-4 text-[13px] sm:w-auto">
-                    <BoxIcon className="h-4 w-4" /> {busy === o.order_number ? 'Updating…' : 'Order received'}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return <Navigate to="/account/orders" replace />;
 }
 
 export function OrderDetail() {
   const { orderNumber } = useParams();
   const [o, setOrder] = useAuthed(`/orders/${encodeURIComponent(orderNumber)}`);
   const { receive, busy } = useReceive(setOrder);
+  const { cancel, cancelling } = useCancelOrder(setOrder);
+  const { state } = useLocation();
   if (o === undefined) return <Spinner label="Loading order…" />;
   if (o === null)
     return (
       <div className="container-page max-w-5xl py-12">
-        <EmptyState icon={OrdersIcon} title="Order not found" text="We couldn't find that order on your account." action={{ to: '/orders', label: 'Back to my orders' }} />
+        <EmptyState icon={OrdersIcon} title="Order not found" text="We couldn't find that order on your account." action={{ to: '/account/orders', label: 'Back to my orders' }} />
       </div>
     );
   return (
     <div className="container-page max-w-5xl py-8">
-      <Breadcrumb items={[{ to: '/orders', label: 'My orders' }, { label: o.order_number }]} />
+      <Breadcrumb items={[{ to: '/account/orders', label: 'My orders' }, { label: o.order_number }]} />
       <div className="mb-8 flex flex-col items-center rounded-2xl border border-line bg-subtle px-6 py-10 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success-soft text-success"><CheckIcon className="h-7 w-7" /></span>
-        <h1 className="mt-4 text-2xl font-semibold sm:text-3xl">Thank you for your order</h1>
+        <h1 className="mt-4 text-2xl font-semibold sm:text-3xl">{state?.justPlaced ? 'Thank you for your order!' : o.status === 'cancelled' ? 'Order cancelled' : 'Order details'}</h1>
         <p className="mt-2 text-sm text-muted">Order <span className="font-mono font-semibold text-fg">{o.order_number}</span> · placed {date(o.created_at)}</p>
         <div className="mt-3"><StatusBadge status={o.status} /></div>
-        {isOpen(o.status) ? (
+        {state?.justPlaced && <p className="mt-2 max-w-md text-sm text-muted">We've received your order and sent the details to {o.email || 'your email'}. {o.delivery_method === 'pickup' ? "We'll let you know when it's ready for pick-up (usually 1–3 hours)." : 'Orders confirmed before 2:00 PM are delivered the same day within Cavite.'}</p>}
+        {canReceive(o.status) ? (
           <div className="mt-5 flex flex-col items-center gap-2">
             <button type="button" onClick={() => receive(o.order_number)} disabled={busy === o.order_number} className="btn btn-primary h-10 px-5 text-sm">
               <BoxIcon className="h-4 w-4" /> {busy === o.order_number ? 'Updating…' : 'Order received'}
             </button>
             <p className="text-xs text-muted">Got your items? Confirm to complete the order and leave reviews.</p>
           </div>
+        ) : o.status === 'active' ? (
+          <button type="button" onClick={() => cancel(o.order_number)} disabled={cancelling === o.order_number} className="btn btn-danger-outline mt-5 h-10 px-5 text-sm">
+            {cancelling === o.order_number ? 'Cancelling…' : 'Cancel order'}
+          </button>
         ) : String(o.status).toLowerCase() === 'completed' && (
           <p className="mt-4 text-sm text-muted">Order completed. Share your thoughts on the items below.</p>
         )}
       </div>
+      <section id="tracking" className="card mb-6 p-6" aria-labelledby="track-h">
+        <h2 id="track-h" className="mb-5 text-lg font-semibold">Order tracking</h2>
+        <OrderTimeline order={o} />
+      </section>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="card p-6 md:col-span-2">
           <h2 className="mb-2 text-lg font-semibold">Items</h2>
@@ -165,6 +129,12 @@ export function OrderDetail() {
           <div className="space-y-2 border-t border-line pt-3 text-xs text-muted">
             <p className="flex gap-2">{o.delivery_method === 'pickup' ? <><StoreIcon className="h-4 w-4 shrink-0" /> Store pick-up</> : <><TruckIcon className="h-4 w-4 shrink-0" /> {[o.delivery_address, o.delivery_city, o.delivery_province].filter(Boolean).join(', ')}</>}</p>
             <p className="flex gap-2"><CreditCardIcon className="h-4 w-4 shrink-0" /> {PAY[o.payment_method]}</p>
+            {o.preferred_delivery_time && o.delivery_method !== 'pickup' && <p className="flex gap-2"><ClockIcon className="h-4 w-4 shrink-0" /> Preferred time: {o.preferred_delivery_time}</p>}
+            {o.gift_note && <p className="flex gap-2"><TagIcon className="h-4 w-4 shrink-0" /> Gift note: “{o.gift_note}”</p>}
+          </div>
+          <div className="grid grid-cols-1 gap-2 border-t border-line pt-4">
+            <Link to={`/account/orders?order=${encodeURIComponent(o.order_number)}`} className="btn btn-primary h-11 text-sm"><TruckIcon className="h-4 w-4" /> Track order</Link>
+            <Link to="/products" className="btn btn-secondary h-11 text-sm">Continue shopping</Link>
           </div>
         </div>
       </div>

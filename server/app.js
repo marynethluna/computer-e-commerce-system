@@ -4,6 +4,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import apiRoutes from './routes/api.js';
+import adminRoutes from './routes/admin.js';
+import { UPLOAD_ROOT } from './helpers/uploads.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,13 +30,13 @@ export function createApp({ sessionStore } = {}) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Access-Control-Allow-Credentials', 'true');
       res.set('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
-      res.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       if (req.method === 'OPTIONS') return res.sendStatus(204);
     }
     next();
   });
 
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '5mb' })); // images arrive as data URLs (helpers/uploads.js)
   app.use(express.urlencoded({ extended: true }));
 
   app.use(
@@ -54,6 +56,11 @@ export function createApp({ sessionStore } = {}) {
     })
   );
 
+  // Uploaded images (avatars, product photos, ticket/return attachments)
+  fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
+  app.use('/uploads', express.static(UPLOAD_ROOT, { maxAge: '7d', fallthrough: false }));
+
+  app.use('/api/admin', adminRoutes);
   app.use('/api', apiRoutes);
   app.use('/api', notFound);
 

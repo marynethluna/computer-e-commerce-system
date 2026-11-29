@@ -140,3 +140,32 @@ export const StarIcon = (p) => (
     <path d="M10 1.6l2.47 5.2 5.66.7-4.17 3.9 1.08 5.6L10 14.25 4.96 17l1.08-5.6L1.87 7.5l5.66-.7L10 1.6z" />
   </svg>
 );
+
+/* Admin panel icons */
+export const ChartIcon = (p) => (
+  <svg {...base} {...p}><path d="M4 20V4M4 20h16" /><path d="m7.5 15 3.5-4 3 2.5L19 8" /></svg>
+);
+export const BellIcon = (p) => (
+  <svg {...base} {...p}><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></svg>
+);
+export const UsersIcon = (p) => (
+  <svg {...base} {...p}><circle cx="9" cy="8.5" r="3.25" /><path d="M3 19.5c.9-3.2 3.2-4.8 6-4.8s5.1 1.6 6 4.8" /><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17.5 14.9c1.8.5 3 1.9 3.5 4.6" /></svg>
+);
+export const ReturnIcon = (p) => (
+  <svg {...base} {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+);
+export const QuestionIcon = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2" /></svg>
+);
+export const MailIcon = (p) => (
+  <svg {...base} {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></svg>
+);
+export const EditIcon = (p) => (
+  <svg {...base} {...p}><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>
+);
+export const PowerIcon = (p) => (
+  <svg {...base} {...p}><path d="M12 3.5v8" /><path d="M7 6.5a7 7 0 1 0 10 0" /></svg>
+);
+export const ExternalIcon = (p) => (
+  <svg {...base} {...p}><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+);

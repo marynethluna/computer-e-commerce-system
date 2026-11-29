@@ -15,6 +15,8 @@ const reviewSchema = new mongoose.Schema(
     order_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true },
     rating: { type: Number, required: true, min: 1, max: 5 },
     review: { type: String, required: true, trim: true, maxlength: 1000 },
+    admin_reply: { type: String, default: '', maxlength: 1000 }, // Admin → Reviews: store reply shown under the review
+    replied_at: { type: Date, default: null },
     reviewer_name: { type: String, default: 'Verified buyer' },
   },
   {

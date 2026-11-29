@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation, Link } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
 import { ChatIcon, CheckBadgeIcon, AlertIcon, CloseIcon } from './Icons';
 import { site } from '../config/site';
+import { useChat } from '../context/ChatContext';
 
 /** App shell: announcement bar → sticky header → flash message → page → footer. */
 export default function Layout() {
   const location = useLocation();
   const [flash, setFlash] = useState(null);
+  const chat = useChat();
 
   // Equivalent of Laravel's session('success') / session('error') flash messages
   useEffect(() => {
@@ -54,14 +56,15 @@ export default function Layout() {
       </main>
       <Footer reserveChatSpace={location.pathname === '/'} />
       {location.pathname === '/' && (
-        <Link
-          to="/contact"
+        <button
+          type="button"
+          onClick={chat.open}
           className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full border border-line bg-surface px-4 py-3 text-sm font-medium text-fg shadow-float transition-colors hover:border-primary-soft-line hover:text-primary-ink"
           aria-label="Chat with us"
         >
           <ChatIcon className="h-5 w-5 text-primary" />
           <span className="hidden md:inline">Chat with us</span>
-        </Link>
+        </button>
       )}
     </div>
   );

@@ -180,12 +180,17 @@ npm run seed
 #   → 🌱 Seeded 46 products into Atlas: { Monitor: 6, GPU: 6, CPU: 6, RAM: 6, Mouse: 6, Keyboard: 8, Headset: 8 }
 #   (re-run any time; reviews are never deleted, and ratings are recalculated from them)
 #   → 🎟  Upserted 3 claimable coupons: GEAR10, SAVE500, FREESHIP
+#   → 🔐 Admin created → admin@hexoratech.ph / Hexora@2026  (log in at /admin/login and change it)
+#   → ❓ 16 FAQs available
+#   (optional: set ADMIN_EMAIL / ADMIN_PASSWORD in server/.env before the first seed to choose your own)
 
 # 3) start API (http://localhost:5000) + React (http://localhost:5173) together
 npm run dev
 ```
 
-Open **http://localhost:5173**.
+Open **http://localhost:5173** for the store and **http://localhost:5173/admin/login** for the admin panel.
+
+**Admin login (created by `npm run seed`):** `admin@hexoratech.ph` / `Hexora@2026`. Change the password under *Admin → My profile* after your first login.
 
 Running them separately also works:
 ```bash
@@ -204,7 +209,7 @@ Set `NODE_ENV=production` and `COOKIE_SECURE=true` when you deploy behind HTTPS.
 
 ### Tests
 ```bash
-npm test           # 14 unit tests that pin the cart behaviour to Project A's controller (no DB required)
+npm test           # 25 unit tests: cart rules (Project A), review eligibility and password rules (no DB required)
 ```
 
 ---
@@ -254,6 +259,43 @@ npm test           # 14 unit tests that pin the cart behaviour to Project A's co
 
 **Customer flow:** My orders → **Order received** → the order becomes *Completed* → each item shows **Write a review** (opens the product's review form) → after posting it shows **Reviewed**.
 
+### Customer account & support (🔒 = logged-in customer)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/orders/:orderNumber/cancel` | 🔒 `{ reason }`. Only while the order is *Order placed* |
+| GET | `/api/account/overview` | 🔒 Order counts by status, current order, support summary |
+| GET/PUT | `/api/account/profile` | 🔒 Name, email, mobile |
+| POST | `/api/account/password` | 🔒 `{ current_password, new_password, confirm_password }` |
+| POST/DELETE | `/api/account/avatar` | 🔒 `{ image: dataURL }` (JPG/PNG/WebP, max 3 MB) |
+| GET | `/api/account/coupons` | 🔒 Claimed coupons with their expiry |
+| GET/POST/PUT/DELETE | `/api/addresses[/:id]`, POST `/api/addresses/:id/default` | 🔒 Address book |
+| GET | `/api/faqs` | Public FAQ list (managed in the admin panel) |
+| GET/POST | `/api/feedback/options`, `/api/feedback` | Store feedback (guests allowed) |
+| GET/POST | `/api/chat` | Live chat. The first message gets an automatic reply; staff answer from *Admin → Live Chat* |
+| GET | `/api/tickets/options` | Ticket categories and priorities |
+| GET/POST | `/api/tickets`, GET `/api/tickets/:id` | 🔒 Support tickets (optional `attachment` data URL) |
+| POST | `/api/tickets/:id/reply`, `/close`, `/reopen` | 🔒 |
+| GET | `/api/returns/eligible` | 🔒 Orders still inside the 7-day return window, with their items |
+| GET/POST | `/api/returns` | 🔒 Return / refund / replacement requests (`{ order_number, product_id, request_type, reason_category, reason, product_condition, damage_photo? }`) |
+| GET | `/api/support/history` | 🔒 Tickets, returns and feedback in one timeline |
+
+### Admin API (`/api/admin`, admin session required except login)
+| Area | Endpoints |
+|---|---|
+| Auth & profile | POST `/login` `{ email, password }` · POST `/logout` · GET `/me` · PUT `/profile` · POST/DELETE `/profile/avatar` |
+| Overview | GET `/dashboard` · GET `/reports?from=&to=` (revenue series, best sellers, category sales, delivery vs pick-up, low sellers) |
+| Products | GET/POST `/products` · PUT/DELETE `/products/:id` · POST `/products/:id/toggle` (a new product needs an `image` data URL) |
+| Orders | GET `/orders?status=&method=&search=&page=` · PUT `/orders/:id/status` `{ status, reason? }` |
+| Customers | GET `/customers` · GET `/customers/:id` · POST `/customers/:id/toggle` |
+| Promo codes | GET/POST `/promotions` · PUT/DELETE `/promotions/:id` |
+| Reviews | GET `/reviews?rating=&replied=yes\|no&search=` · PUT `/reviews/:id` (reply) · DELETE `/reviews/:id` |
+| Notifications | GET `/notifications?filter=unread\|order\|ticket\|return\|chat\|feedback` · POST `/notifications/:id/read` · POST `/notifications/read-all` · DELETE `/notifications/:id` |
+| Tickets | GET `/tickets` · GET `/tickets/:id` · POST `/tickets/:id/reply` `{ message, status? }` · PUT `/tickets/:id/status` |
+| Returns | GET `/returns` · PUT `/returns/:id` `{ status, admin_note }` (denying needs a note) |
+| Live chat | GET `/live-chat` · GET/POST/DELETE `/live-chat/:key` |
+| Feedback | GET `/feedback?rating=&subject=&search=` · DELETE `/feedback/:id` |
+| FAQs | GET/POST `/faqs` · PUT/DELETE `/faqs/:id` |
+
 ### Brands
 Every product has an explicit `brand` field (for the 30 originals it is set in `seed.js`, for the additions it is in `catalog_additions.json`). Brands power the home "Brands we carry" strip, the brand filter on `/products?brand=…`, the "Shop by brand" chips on category pages, and search.
 
@@ -262,6 +304,10 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 ## 6. Front-end routes
 
 `/` · `/products` · `/category/:cat` (`monitor`, `gpu`, `cpu`, `ram`, `keyboard`, `mouse`, `headset`; the old `/cpu.php` URLs redirect here) · `/product/:slug` (`#reviews` jumps to reviews) · `/products?brand=Redragon&sort=rating` · `/cart` · `/checkout` · `/login` · `/register` · `/orders` · `/orders/:orderNumber` · `/about` · `/faq` · `/contact` · `/privacy` · `/terms`
+
+**My account:** `/account` (overview) · `/account/orders` · `/account/addresses` · `/account/coupons` · `/account/support` (`?section=returns|chat|feedback|history`) · `/account/profile`
+
+**Admin panel** (loaded on demand, separate from the store bundle): `/admin/login` · `/admin/dashboard` · `/admin/analytics` · `/admin/products` · `/admin/orders` · `/admin/customers` · `/admin/promotions` · `/admin/tickets` · `/admin/returns` · `/admin/live-chat` · `/admin/reviews` · `/admin/feedback` · `/admin/faqs` · `/admin/notifications` · `/admin/profile`
 
 ---
 
@@ -275,4 +321,7 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 | Cart empties on every request | The browser isn't sending the session cookie: use the Vite proxy (`/api`) rather than calling `http://localhost:5000` directly from the browser. |
 | Windows: `An Application Control policy has blocked this file … rollup.win32-x64-msvc.node` (`ERR_DLOPEN_FAILED`) | Windows **Smart App Control** (or a school/work security policy) blocks unsigned native `.node` binaries. The client now uses **WebAssembly builds** of Rollup, esbuild and LightningCSS (`overrides` in `client/package.json`), and Tailwind falls back to `@tailwindcss/oxide-wasm32-wasi`, so no native binary is needed. If you installed before this fix, delete `client/node_modules` **and** `client/package-lock.json`, then run `npm install --prefix client` again. The line `ExperimentalWarning: WASI is an experimental feature` is harmless. |
 | Windows: `error:1C8000BA:Provider routines::entropy source strength too weak` (`ERR_OSSL_ENTROPY_SOURCE_STRENGTH_TOO_WEAK`) at `esbuild\wasm_exec.js`, then `failed to load config` | On some Windows setups a freshly started Node process can't seed OpenSSL's random generator, and esbuild's WebAssembly build needs random bytes immediately. `client/scripts/vite.cjs` (used by `npm run dev/build/preview`) preloads `client/scripts/random-fallback.cjs` into Vite and esbuild. If `crypto.getRandomValues()` throws this error, it fills **bundler hash seeds** with `Math.random()`. The Express server never loads it, so sessions and passwords keep using secure randomness. Always start the client with `npm run dev`, not `npx vite`. Using Node **24 LTS** instead of Node 26 is another way around it. |
+| Checkout fails with `Transaction numbers are only allowed on a replica set member or mongos` | Checkout saves the order, stock and coupon in one **transaction**, which needs a replica set. **Atlas clusters (including the free M0) are replica sets**, so this only happens if you point `MONGODB_URI` at a plain local `mongod`. Use Atlas, or start your local server as a single-node replica set (`mongod --replSet rs0`, then `rs.initiate()`). |
+| `MONGODB_URI must be a mongodb+srv:// Atlas URI` | The app expects Atlas. `ALLOW_LOCAL_MONGO=1` skips this check, but it is meant **only for automated testing** against a local replica set. Don't set it in normal use. |
+| Can't log in to `/admin` | Run `npm run seed` once to create the admin account (`admin@hexoratech.ph` / `Hexora@2026`). Re-running the seed never overwrites an admin password you changed. |
 | Subtotal shows ₱0.00 in the cart | This is expected (Project A behaviour): tick items or **Select All**; only selected items are totalled and checked out. |

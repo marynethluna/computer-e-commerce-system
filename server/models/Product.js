@@ -54,7 +54,7 @@ const productSchema = new mongoose.Schema(
       transform(_doc, ret) {
         ret.id = ret._id;
         delete ret._id;
-        ret.image_url = `/images/products/${ret.image}`;
+        ret.image_url = String(ret.image).startsWith('/uploads/') ? ret.image : `/images/products/${ret.image}`;
         return ret;
       },
     },

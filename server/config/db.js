@@ -11,7 +11,8 @@ export async function connectDB() {
       'MONGODB_URI is missing or still contains placeholders. Copy your Atlas connection string into server/.env (see README.md → "MongoDB Atlas setup").'
     );
   }
-  if (!uri.startsWith('mongodb+srv://')) {
+  // ALLOW_LOCAL_MONGO=1 is only for automated tests (in-memory MongoDB); production always uses Atlas.
+  if (!uri.startsWith('mongodb+srv://') && process.env.ALLOW_LOCAL_MONGO !== '1') {
     throw new Error('MONGODB_URI must be a MongoDB Atlas "mongodb+srv://" connection string (local MongoDB is not used by this project).');
   }
 

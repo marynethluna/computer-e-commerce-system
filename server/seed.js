@@ -19,6 +19,9 @@ import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
 import Product, { slugify } from './models/Product.js';
 import Promotion from './models/Promotion.js';
+import Admin from './models/Admin.js';
+import Faq from './models/Faq.js';
+import bcrypt from 'bcryptjs';
 import Review from './models/Review.js';
 import { summarize } from './services/reviewService.js';
 
@@ -39,7 +42,7 @@ const JANSHOP_BRANDS = {
 
 // Storefront merchandising flags needed by Project A's home page ("featured") & badges.
 // These do NOT alter Project B's data – they only decide what appears on the home grid.
-const FEATURED = [1, 19, 22, 25, 26, 27, 20, 32, 43, 37, 51, 4];
+const FEATURED = [19, 25, 22, 27, 1, 43, 37, 51]; // 8 hand-picked (home shows the first row)
 const BEST_SELLERS = [19, 25, 27, 37, 32, 43, 51];
 const NEW_ARRIVALS = [22, 26, 50, 56, 58];
 
@@ -77,7 +80,8 @@ async function run() {
     is_new: NEW_ARRIVALS.includes(p.id),
   }));
 
-  await Product.deleteMany({});
+  // Only the catalogue's own ids are replaced – products added in the Admin panel (ids 59+) are kept.
+  await Product.deleteMany({ _id: { $in: docs.map((d) => d._id) } });
   // insertMany with timestamps:false keeps the original Project B created_at values
   await Product.insertMany(docs, { timestamps: false });
   await Product.syncIndexes();
@@ -96,9 +100,28 @@ async function run() {
     await Promotion.updateOne({ code: promo.code }, { $set: { is_active: true, ...promo } }, { upsert: true });
   }
 
+  // Default admin account (created once – an existing admin's password is never reset)
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@hexoratech.ph').toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || 'Hexora@2026';
+  const adminRes = await Admin.updateOne(
+    { email: adminEmail },
+    { $setOnInsert: { first_name: 'Store', last_name: 'Admin', email: adminEmail, role: 'admin', password: await bcrypt.hash(adminPassword, 12) } },
+    { upsert: true }
+  );
+
+  // Starter FAQs (only when the collection is empty, so edits made in Admin → FAQs are kept)
+  let faqCount = await Faq.countDocuments();
+  if (faqCount === 0) {
+    const faqs = readJson('faqs.json');
+    await Faq.insertMany(faqs.map((f, i) => ({ ...f, sort_order: i })));
+    faqCount = faqs.length;
+  }
+
   const byCat = docs.reduce((acc, d) => ((acc[d.category] = (acc[d.category] || 0) + 1), acc), {});
   console.log(`🌱 Seeded ${docs.length} products into Atlas:`, byCat);
   console.log(`⭐ Ratings recomputed from ${reviews.length} customer review(s) – ${rated} product(s) rated.`);
+  console.log(adminRes.upsertedCount ? `🔐 Admin created → ${adminEmail} / ${adminPassword}  (log in at /admin/login and change it)` : `🔐 Admin ${adminEmail} already exists (password unchanged)`);
+  console.log(`❓ ${faqCount} FAQs available`);
   console.log(`🎟  Upserted ${PROMOTIONS.length} claimable coupons: ${PROMOTIONS.map((p) => p.code).join(', ')}`);
 }
 

@@ -22,7 +22,7 @@ export function ConfirmProvider({ children }) {
       {children}
       {dlg && (
         <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-overlay px-6" onClick={() => close(false)} onKeyDown={(e) => e.key === 'Escape' && close(false)}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-float" onClick={(e) => e.stopPropagation()}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-float" onClick={(e) => e.stopPropagation()}>
             <p id="confirm-title" className="font-display text-lg font-semibold text-fg">{dlg.title || 'Are you sure?'}</p>
             <p className="mt-1.5 text-sm text-muted">{dlg.message}</p>
             <div className="mt-6 grid grid-cols-2 gap-3">
@@ -31,7 +31,7 @@ export function ConfirmProvider({ children }) {
                 type="button"
                 autoFocus
                 onClick={() => close(true)}
-                className={`btn ${dlg.danger ? 'bg-danger text-white hover:opacity-90 dark:text-midnight' : 'btn-primary'}`}
+                className={`btn whitespace-nowrap px-3 ${dlg.danger ? 'bg-danger text-white hover:opacity-90 dark:text-midnight' : 'btn-primary'}`}
               >
                 {dlg.confirmText || 'Confirm'}
               </button>

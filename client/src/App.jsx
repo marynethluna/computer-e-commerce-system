@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import Layout from './components/Layout';
 import Home from './pages/Home';
@@ -11,6 +12,17 @@ import Register from './pages/Register';
 import Orders, { OrderDetail } from './pages/Orders';
 import { About, Faq, Contact, Privacy, Terms } from './pages/Static';
 import NotFound from './pages/NotFound';
+import AccountLayout from './pages/account/AccountLayout';
+import Overview from './pages/account/Overview';
+import OrdersTab from './pages/account/OrdersTab';
+import AddressesTab from './pages/account/AddressesTab';
+import CouponsTab from './pages/account/CouponsTab';
+import SupportTab from './pages/account/SupportTab';
+import ProfileTab from './pages/account/ProfileTab';
+
+// Admin panel is code-split so shoppers never download it
+const AdminApp = lazy(() => import('./admin/AdminApp'));
+const AdminFallback = () => <div className="min-h-screen bg-canvas" />;
 
 // Legacy Project B URLs (cpu.php, gpu.php …) → new category routes
 const LegacyCategory = () => <Navigate to={`/category/${useParams().page.replace('.php', '')}`} replace />;
@@ -19,6 +31,7 @@ const LegacyCategory = () => <Navigate to={`/category/${useParams().page.replace
 export default function App() {
   return (
     <Routes>
+      <Route path="admin/*" element={<Suspense fallback={<AdminFallback />}><AdminApp /></Suspense>} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="products" element={<Products />} />
@@ -28,6 +41,14 @@ export default function App() {
         <Route path="checkout" element={<Checkout />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="account" element={<AccountLayout />}>
+          <Route index element={<Overview />} />
+          <Route path="orders" element={<OrdersTab />} />
+          <Route path="addresses" element={<AddressesTab />} />
+          <Route path="coupons" element={<CouponsTab />} />
+          <Route path="support" element={<SupportTab />} />
+          <Route path="profile" element={<ProfileTab />} />
+        </Route>
         <Route path="orders" element={<Orders />} />
         <Route path="orders/:orderNumber" element={<OrderDetail />} />
         <Route path="about" element={<About />} />

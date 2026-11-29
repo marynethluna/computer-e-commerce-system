@@ -23,7 +23,8 @@ export default function Login() {
     try {
       const d = await api.post('/auth/login', { ...form, redirect: params.get('redirect') || undefined });
       await refresh();
-      navigate(d.redirect || '/products', { replace: true, state: { flash: { type: 'success', message: `Welcome back, ${d.user.first_name}!` } } });
+      const next = params.get('next');
+      navigate(next && next.startsWith('/') && !next.startsWith('//') ? next : d.redirect || '/products', { replace: true, state: { flash: { type: 'success', message: `Welcome back, ${d.user.first_name}!` } } });
     } catch (err) {
       setAlert({ type: 'error', message: err.message, title: 'Login Failed' });
     } finally {

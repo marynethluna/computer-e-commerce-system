@@ -7,6 +7,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { SessionProvider } from './context/SessionContext';
 import { ConfirmProvider } from './context/ConfirmContext';
+import { ChatProvider } from './context/ChatContext';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -15,7 +16,9 @@ createRoot(document.getElementById('root')).render(
         <ToastProvider>
           <ConfirmProvider>
             <SessionProvider>
-              <App />
+              <ChatProvider>
+                <App />
+              </ChatProvider>
             </SessionProvider>
           </ConfirmProvider>
         </ToastProvider>

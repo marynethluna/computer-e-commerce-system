@@ -16,7 +16,7 @@ const SORTS = [
   ['name', 'Name A-Z'],
 ];
 
-/** Product listing: category filter, search, sort, stock filter, recent searches, grid (GET /api/products). */
+/** Product listing: category filter, search, brand, sort, recent searches, grid (GET /api/products). */
 export default function Products() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') || '';
@@ -30,7 +30,9 @@ export default function Products() {
   const [brands, setBrands] = useState([]);
   const { recentSearches, refresh } = useSession();
 
-  useEffect(() => setQ(search), [search]);
+  useEffect(() => {
+    setQ(search);
+  }, [search]);
 
   useEffect(() => {
     setProducts(null);
@@ -92,17 +94,13 @@ export default function Products() {
         </div>
       </div>
 
-      {/* Search, sort, stock filter */}
+      {/* Search, brand, sort */}
       <div className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-subtle p-3 sm:flex-row sm:items-center">
         <form onSubmit={(e) => { e.preventDefault(); update({ search: q.trim() }); }} className="relative flex-1" role="search">
           <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search within products…" aria-label="Search products" className="field h-10 pl-10" />
         </form>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-medium text-fg">
-            <input type="checkbox" checked={filter === 'available'} onChange={(e) => update({ filter: e.target.checked ? 'available' : '' })} className="h-4 w-4" />
-            In stock only
-          </label>
           <select aria-label="Filter by brand" value={brand} onChange={(e) => update({ brand: e.target.value })} className="field h-10 w-auto! flex-1 cursor-pointer py-0! pr-8 font-medium sm:flex-none">
             <option value="">All brands</option>
             {brands.map((b) => <option key={b.name} value={b.name}>{b.name} ({b.count})</option>)}

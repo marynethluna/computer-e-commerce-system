@@ -1,0 +1,73 @@
+import { Router } from 'express';
+import * as auth from '../controllers/admin/authController.js';
+import * as dash from '../controllers/admin/dashboardController.js';
+import * as catalog from '../controllers/admin/catalogController.js';
+import * as ops from '../controllers/admin/ordersController.js';
+import * as svc from '../controllers/admin/serviceController.js';
+import { adminAuth } from '../middleware/adminAuth.js';
+
+/** /api/admin/* – port of Project A's routes/web.php admin group (middleware 'admin.auth'). */
+const r = Router();
+
+r.post('/login', auth.login);
+r.post('/logout', auth.logout);
+r.get('/me', auth.me);
+
+r.use(adminAuth);
+
+r.put('/profile', auth.updateProfile);
+r.post('/profile/avatar', auth.uploadAvatar);
+r.delete('/profile/avatar', auth.removeAvatar);
+
+r.get('/dashboard', dash.dashboard);
+r.get('/reports', dash.reports);
+
+r.get('/products', catalog.listProducts);
+r.post('/products', catalog.createProduct);
+r.put('/products/:id', catalog.updateProduct);
+r.post('/products/:id/toggle', catalog.toggleProduct);
+r.delete('/products/:id', catalog.deleteProduct);
+
+r.get('/orders', ops.listOrders);
+r.put('/orders/:id/status', ops.updateOrderStatus);
+
+r.get('/customers', ops.listCustomers);
+r.get('/customers/:id', ops.showCustomer);
+r.post('/customers/:id/toggle', ops.toggleCustomer);
+
+r.get('/promotions', catalog.listPromotions);
+r.post('/promotions', catalog.createPromotion);
+r.put('/promotions/:id', catalog.updatePromotion);
+r.delete('/promotions/:id', catalog.deletePromotion);
+
+r.get('/reviews', svc.listReviews);
+r.put('/reviews/:id', svc.replyReview);
+r.delete('/reviews/:id', svc.deleteReview);
+
+r.get('/notifications', svc.listNotifications);
+r.post('/notifications/read-all', svc.readAllNotifications);
+r.post('/notifications/:id/read', svc.readNotification);
+r.delete('/notifications/:id', svc.deleteNotification);
+
+r.get('/tickets', svc.listTickets);
+r.get('/tickets/:id', svc.showTicket);
+r.post('/tickets/:id/reply', svc.replyTicket);
+r.put('/tickets/:id/status', svc.ticketStatus);
+
+r.get('/returns', svc.listReturns);
+r.put('/returns/:id', svc.updateReturn);
+
+r.get('/live-chat', svc.chatConversations);
+r.get('/live-chat/:key', svc.chatThread);
+r.post('/live-chat/:key', svc.chatReply);
+r.delete('/live-chat/:key', svc.chatDelete);
+
+r.get('/feedback', svc.listFeedback);
+r.delete('/feedback/:id', svc.deleteFeedback);
+
+r.get('/faqs', svc.listFaqs);
+r.post('/faqs', svc.createFaq);
+r.put('/faqs/:id', svc.updateFaq);
+r.delete('/faqs/:id', svc.deleteFaq);
+
+export default r;

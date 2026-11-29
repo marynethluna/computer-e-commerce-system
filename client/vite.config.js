@@ -12,6 +12,8 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       '/api': { target: process.env.VITE_API_PROXY || 'http://localhost:5000', changeOrigin: true },
+      // product photos, avatars and support attachments uploaded through the API
+      '/uploads': { target: process.env.VITE_API_PROXY || 'http://localhost:5000', changeOrigin: true },
     },
   },
   preview: { host: '0.0.0.0', port: 4173, allowedHosts: true },

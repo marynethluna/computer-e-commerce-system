@@ -200,6 +200,12 @@ export default function ProductReviews({ productId, onChange }) {
                     <span className="text-xs font-medium text-muted">{LABELS[r.rating]}</span>
                   </div>
                   <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-fg">{r.review}</p>
+                  {r.admin_reply && (
+                    <div className="mt-3 rounded-lg border-l-2 border-primary bg-subtle px-4 py-3 text-sm">
+                      <p className="text-xs font-semibold text-primary-ink">Response from HEXORA TECH</p>
+                      <p className="mt-1 whitespace-pre-line text-muted">{r.admin_reply}</p>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

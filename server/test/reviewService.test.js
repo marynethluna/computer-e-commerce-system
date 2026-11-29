@@ -63,7 +63,10 @@ test('summarize: AVG rounded to 1 decimal, count and breakdown', () => {
 test('displayName and canMarkReceived', () => {
   assert.equal(displayName('Maryneth', 'santos'), 'Maryneth S.');
   assert.equal(displayName('', ''), 'Verified buyer');
-  assert.equal(canMarkReceived('active'), true);
+  assert.equal(canMarkReceived('active'), false);
+  assert.equal(canMarkReceived('preparing'), false);
+  assert.equal(canMarkReceived('ready'), true);
+  assert.equal(canMarkReceived('Delivered'), true);
   assert.equal(canMarkReceived('completed'), false);
   assert.equal(canMarkReceived('Cancelled'), false);
 });

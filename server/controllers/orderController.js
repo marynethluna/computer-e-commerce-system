@@ -31,10 +31,12 @@ export const receiveOrder = asyncHandler(async (req, res) => {
   const order = await Order.findOne({ user_id: req.session.user_id, order_number: req.params.orderNumber });
   if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
   if (!canMarkReceived(order.status)) {
-    return res.status(422).json({ success: false, message: `This order is already ${order.status}.` });
+    const msg = ['completed', 'cancelled'].includes(order.status) ? `This order is already ${order.status}.` : 'You can confirm receipt once your order is out for delivery or ready for pick-up.';
+    return res.status(422).json({ success: false, message: msg });
   }
   order.status = 'completed';
   order.completed_at = new Date();
+  order.status_history = [...(order.status_history || []), { status: 'completed', at: new Date() }];
   await order.save();
   res.json({ success: true, message: 'Order marked as received. You can now review its items.', order: (await withReviewFlags(req.session.user_id, order))[0] });
 });

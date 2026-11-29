@@ -9,6 +9,8 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, required: true, unique: true, trim: true },
     address: { type: String, default: '' },
     password: { type: String, required: true, select: false },
+    profile_picture: { type: String, default: '' },
+    is_active: { type: Boolean, default: true }, // Admin → Customers: account status
   },
   {
     collection: 'users',

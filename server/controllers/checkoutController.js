@@ -6,6 +6,7 @@ import Order from '../models/Order.js';
 import Promotion from '../models/Promotion.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
 import CustomerAddress from '../models/CustomerAddress.js';
+import { notifyAdmin } from '../helpers/notify.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
 import { mongoRepo } from '../services/mongoRepo.js';
 import { toInt } from '../services/cartService.js';
@@ -103,11 +104,16 @@ export const store = asyncHandler(async (req, res) => {
   let deliveryNotes = b.delivery_notes || '';
 
   if (!['cod', 'gcash', 'maya', 'bank_transfer'].includes(paymentMethod)) return fail(res, 'Please select a valid payment method.');
-  if (['gcash', 'maya'].includes(paymentMethod) && !/^\d{11}$/.test(paymentReference))
-    return fail(res, `Please enter a valid 11-digit mobile number for ${paymentMethod.toUpperCase()}.`);
+  if (['gcash', 'maya'].includes(paymentMethod) && !/^09\d{9}$/.test(paymentReference))
+    return fail(res, `Please enter the 11-digit ${paymentMethod === 'gcash' ? 'GCash' : 'Maya'} mobile number (e.g. 09123456789).`);
   if (paymentMethod === 'bank_transfer' && !/^\d{6,30}$/.test(paymentReference)) return fail(res, 'Please enter a valid bank account number.');
-  if (deliveryMethod === 'delivery' && (!String(address).trim() || !String(city).trim()))
-    return fail(res, 'Please enter your delivery address and city.');
+  if (deliveryMethod === 'delivery' && (!String(address).trim() || !String(city).trim() || !String(province).trim()))
+    return fail(res, 'Please enter your delivery address, city and province.');
+  if (deliveryMethod === 'delivery' && zip && !/^\d{4}$/.test(String(zip).trim())) return fail(res, 'ZIP code must be 4 digits.');
+  const PREFERRED = ['', 'Anytime', '9:00 AM – 12:00 NN', '12:00 NN – 3:00 PM', '3:00 PM – 6:00 PM', '6:00 PM – 8:00 PM'];
+  if (!PREFERRED.includes(String(b.preferred_time || ''))) return fail(res, 'Please choose a valid preferred delivery time.');
+  if (String(b.delivery_notes || '').length > 300 || String(b.gift_note || '').length > 200) return fail(res, 'Notes are too long.');
+  const saveAsDefault = deliveryMethod === 'delivery' && Boolean(b.set_default);
 
   if (paymentMethod !== 'cod' && paymentReference) {
     const label = { gcash: 'GCash', maya: 'Maya', bank_transfer: 'Bank Transfer' }[paymentMethod];
@@ -129,7 +135,7 @@ export const store = asyncHandler(async (req, res) => {
   }
   const { deliveryFee, discount, total } = promoTotals(promo, subtotal, isFreeZone ? 0 : settings.deliveryFee);
 
-  const prefix = process.env.ORDER_PREFIX || 'JS';
+  const prefix = process.env.ORDER_PREFIX || 'HX';
   let orderNumber;
   do orderNumber = `${prefix}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
   while (await Order.exists({ order_number: orderNumber }));
@@ -145,6 +151,7 @@ export const store = asyncHandler(async (req, res) => {
             user_id: userId,
             order_number: orderNumber,
             status: 'active',
+            status_history: [{ status: 'active', at: new Date() }],
             items: items.map((ci) => ({ product_id: ci.id, product_name: ci.name, image: ci.image, price: ci.price, quantity: ci.qty })),
             subtotal,
             delivery_fee: deliveryFee,
@@ -198,6 +205,20 @@ export const store = asyncHandler(async (req, res) => {
   delete req.session.applied_promo;
   delete req.session.selected_cart;
   await mongoRepo.syncToDb(userId, req.session.cart);
+
+  // "Set as default delivery address"
+  if (saveAsDefault) {
+    const fields = { address: String(address).trim(), city: String(city).trim(), province: String(province).trim(), zip: String(zip || '').trim() };
+    await CustomerAddress.updateMany({ user_id: userId }, { is_default: false });
+    const same = await CustomerAddress.findOne({ user_id: userId, address: fields.address, city: fields.city });
+    if (same) await CustomerAddress.updateOne({ _id: same._id }, { ...fields, is_default: true });
+    else await CustomerAddress.create({ ...fields, user_id: userId, label: 'Home', is_default: true });
+  }
+
+  await notifyAdmin('order', `New order ${order.order_number}`, `${order.items.length} item(s) · ₱${Number(order.total).toLocaleString('en-PH')} · ${deliveryMethod === 'pickup' ? 'Store pick-up' : 'Delivery'}`, {
+    customer_name: order.customer_name,
+    link: `/admin/orders?search=${order.order_number}`,
+  });
 
   res.status(201).json({ success: true, order_number: order.order_number, redirect: `/orders/${order.order_number}` });
 });

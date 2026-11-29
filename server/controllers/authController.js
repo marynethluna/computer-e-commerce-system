@@ -6,6 +6,7 @@ import { asyncHandler } from '../helpers/asyncHandler.js';
 import { regenerateKeep, destroySession } from '../helpers/session.js';
 import { mongoRepo } from '../services/mongoRepo.js';
 import { mergeGuestCart, countUnique } from '../services/cartService.js';
+import { passwordProblem } from '../services/passwordRules.js';
 
 const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
 
@@ -23,12 +24,14 @@ export const login = asyncHandler(async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.password))) {
     return fail(res, 'Invalid email/mobile number or password.', 401);
   }
+  if (user.is_active === false) return fail(res, 'This account has been deactivated. Please contact HEXORA TECH support.', 403);
 
   const userId = String(user._id);
   req.session.user_id = userId;
   req.session.first_name = user.first_name;
   req.session.last_name = user.last_name;
   req.session.email = user.email;
+  req.session.profile_picture = user.profile_picture || '';
 
   const guestCart = req.session.cart || [];
   await mergeGuestCart(req.session, userId, guestCart, mongoRepo); // CartHelper::mergeGuestCart
@@ -73,12 +76,12 @@ export const register = asyncHandler(async (req, res) => {
   if (/^[.\-]|[.\-]$/.test(local) || local.includes('..'))
     return fail(res, 'Email cannot start/end with dot or hyphen, nor have consecutive dots. Example: john.doe@example.com');
   if (/^[.\-]|[.\-]$|\.\./.test(domain) || !domain.includes('.')) return fail(res, 'Email domain must be valid, e.g., example.com');
-  if (!/^[A-Za-z\s\-.]{1,50}$/.test(first_name)) return fail(res, 'First name must contain letters only.');
-  if (!/^[A-Za-z\s\-.]{1,50}$/.test(last_name)) return fail(res, 'Last name must contain letters only.');
-  if (!/^\d{11}$/.test(phone)) return fail(res, 'Please enter a valid 11-digit phone number.');
+  if (!/^[\p{L}\s\-.']{1,50}$/u.test(first_name)) return fail(res, 'First name must contain letters only.');
+  if (!/^[\p{L}\s\-.']{1,50}$/u.test(last_name)) return fail(res, 'Last name must contain letters only.');
+  if (!/^09\d{9}$/.test(phone)) return fail(res, 'Mobile number must be exactly 11 digits and start with 09 (e.g. 09123456789).');
   if (!/^\d{4}$/.test(zip)) return fail(res, 'Please enter a valid 4-digit ZIP Code.');
   if (password !== confirm) return fail(res, 'Passwords do not match.');
-  if (password.length < 8) return fail(res, 'Password must be at least 8 characters.');
+  if (passwordProblem(password)) return fail(res, passwordProblem(password));
   if (await User.exists({ email: email.toLowerCase() })) return fail(res, 'Email already registered.');
   if (await User.exists({ phone })) return fail(res, 'Phone number already registered.');
 

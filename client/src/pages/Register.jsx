@@ -1,35 +1,68 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
-import AuthCard, { Alert, inputCls } from './AuthCard';
+import AuthCard, { Alert } from './AuthCard';
+import { Field, PasswordInput, PasswordChecklist, ProvinceCitySelect } from '../components/form/Fields';
+import { emailProblem, mobileProblem, nameProblem, passwordOk, digitsOnly } from '../lib/validators';
+import { UserIcon, PinIcon, ShieldIcon } from '../components/Icons';
 
-const FIELDS = [
-  ['first_name', 'First Name', 'Juan', 'text', 1],
-  ['last_name', 'Last Name', 'Dela Cruz', 'text', 1],
-  ['email', 'Email', 'name@example.com', 'email', 1],
-  ['phone', 'Mobile Number', '09123456789', 'tel', 1],
-  ['street', 'Street Address', 'Blk 1 Lot 2, Nostalji Subd.', 'text', 2],
-  ['city', 'City', 'Dasmariñas', 'text', 1],
-  ['province', 'Province', 'Cavite', 'text', 1],
-  ['zip', 'ZIP Code', '4114', 'text', 1],
-  ['password', 'Password', 'At least 8 characters', 'password', 1],
-  ['confirm_password', 'Confirm Password', 'Repeat password', 'password', 1],
-];
+const EMPTY = { first_name: '', last_name: '', email: '', phone: '', street: '', city: '', province: '', zip: '', password: '', confirm_password: '' };
 
-/** Register → POST /api/auth/register. */
+function validate(f) {
+  const e = {};
+  e.first_name = nameProblem(f.first_name, 'First name');
+  e.last_name = nameProblem(f.last_name, 'Last name');
+  e.email = emailProblem(f.email);
+  e.phone = mobileProblem(f.phone);
+  if (!f.street.trim()) e.street = 'Enter your house number, street and barangay.';
+  if (!f.province) e.province = 'Select your province.';
+  if (!f.city) e.city = 'Select your city or municipality.';
+  if (!/^\d{4}$/.test(f.zip)) e.zip = 'ZIP code must be 4 digits.';
+  if (!passwordOk(f.password)) e.password = 'Password does not meet all the requirements below.';
+  if (!f.confirm_password) e.confirm_password = 'Please confirm your password.';
+  else if (f.confirm_password !== f.password) e.confirm_password = 'Passwords do not match.';
+  return Object.fromEntries(Object.entries(e).filter(([, v]) => v));
+}
+
+function Section({ icon: Icon, title, children }) {
+  return (
+    <fieldset className="space-y-4">
+      <legend className="mb-4 flex w-full items-center gap-2 border-b border-line pb-2.5 text-sm font-semibold uppercase tracking-wider text-muted">
+        <Icon className="h-4 w-4 text-primary" /> {title}
+      </legend>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+/** Register → POST /api/auth/register (server re-validates every rule). */
 export default function Register() {
   const navigate = useNavigate();
-  const [form, setForm] = useState(Object.fromEntries(FIELDS.map(([k]) => [k, ''])));
+  const [form, setForm] = useState(EMPTY);
+  const [touched, setTouched] = useState({});
   const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  const errors = validate(form);
+  const show = (k) => (touched[k] || touched.__all ? errors[k] : '');
+  const set = (k, transform) => (e) => setForm((f) => ({ ...f, [k]: transform ? transform(e.target.value) : e.target.value }));
+  const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }));
+  const inv = (k) => (show(k) ? 'border-danger' : '');
+
   const submit = async (e) => {
     e.preventDefault();
+    setTouched({ __all: true });
+    if (Object.keys(errors).length) {
+      setError('Please correct the highlighted fields.');
+      document.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    if (!accept) return setError('Please agree to the Terms of Service and Privacy Policy.');
     setBusy(true);
     setError(null);
     try {
-      const d = await api.post('/auth/register', { ...form, accept_terms: accept });
+      const d = await api.post('/auth/register', { ...form, email: form.email.trim(), accept_terms: accept });
       navigate('/login', { state: { flash: { type: 'success', message: d.message } } });
     } catch (err) {
       setError(err.message);
@@ -39,22 +72,66 @@ export default function Register() {
     }
   };
 
+  const input = (k, props = {}) => (
+    <input id={k} className={`field h-11 ${inv(k)}`} value={form[k]} onChange={set(k)} onBlur={blur(k)} aria-invalid={Boolean(show(k)) || undefined} {...props} />
+  );
+
   return (
-    <AuthCard wide pill="Create account" title="Join HEXORA TECH" subtitle="Create an account for faster checkout and order tracking. Addresses inside Nostalji Subdivision get free delivery.">
-      <Alert message={error} title="Registration Failed" onClose={() => setError(null)} />
-      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        {FIELDS.map(([k, label, ph, type, span]) => (
-          <div key={k} className={span === 2 ? 'sm:col-span-2' : ''}>
-            <label htmlFor={k} className="mb-1.5 block text-sm font-medium">{label}</label>
-            <input id={k} type={type} className={inputCls} placeholder={ph} required value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+    <AuthCard wide pill="Create account" title="Join HEXORA TECH" subtitle="Create an account for faster checkout, order tracking and exclusive coupons on PC components and gaming gear.">
+      <Alert message={error} title="Registration failed" onClose={() => setError(null)} />
+      <form onSubmit={submit} noValidate className="space-y-8">
+        <Section icon={UserIcon} title="Personal information">
+          <Field label="First name" htmlFor="first_name" error={show('first_name')} required>{input('first_name', { placeholder: 'Juan', autoComplete: 'given-name', maxLength: 50 })}</Field>
+          <Field label="Last name" htmlFor="last_name" error={show('last_name')} required>{input('last_name', { placeholder: 'Dela Cruz', autoComplete: 'family-name', maxLength: 50 })}</Field>
+          <Field label="Email address" htmlFor="email" error={show('email')} help="We'll send order updates here." required>
+            {input('email', { type: 'email', placeholder: 'juan.delacruz@gmail.com', autoComplete: 'email', maxLength: 100 })}
+          </Field>
+          <Field label="Mobile number" htmlFor="phone" error={show('phone')} help="11 digits, e.g. 09123456789" required>
+            <input id="phone" className={`field h-11 ${inv('phone')}`} type="tel" inputMode="numeric" placeholder="09123456789" autoComplete="tel" maxLength={11} value={form.phone} onChange={set('phone', (v) => digitsOnly(v, 11))} onBlur={blur('phone')} aria-invalid={Boolean(show('phone')) || undefined} />
+          </Field>
+        </Section>
+
+        <Section icon={PinIcon} title="Delivery address">
+          <Field label="House no., street & barangay" htmlFor="street" error={show('street')} className="sm:col-span-2" required>
+            {input('street', { placeholder: 'Blk 1 Lot 2, Nostalji Subd., Brgy. Paliparan I', autoComplete: 'street-address', maxLength: 150 })}
+          </Field>
+          <ProvinceCitySelect
+            idPrefix="reg"
+            province={form.province}
+            city={form.city}
+            errors={{ province: show('province'), city: show('city') }}
+            onChange={({ province, city }) => {
+              setForm((f) => ({ ...f, province, city }));
+              setTouched((t) => ({ ...t, province: true, ...(city ? { city: true } : {}) }));
+            }}
+          />
+          <Field label="ZIP code" htmlFor="zip" error={show('zip')} required>
+            <input id="zip" className={`field h-11 ${inv('zip')}`} inputMode="numeric" placeholder="4114" maxLength={4} autoComplete="postal-code" value={form.zip} onChange={set('zip', (v) => digitsOnly(v, 4))} onBlur={blur('zip')} aria-invalid={Boolean(show('zip')) || undefined} />
+          </Field>
+          <p className="self-end pb-2 text-xs text-muted">Addresses inside Nostalji Subdivision get free delivery.</p>
+        </Section>
+
+        <Section icon={ShieldIcon} title="Account security">
+          <Field label="Password" htmlFor="password" error={show('password')} required>
+            <PasswordInput id="password" placeholder="Create a strong password" value={form.password} onChange={set('password')} onBlur={blur('password')} invalid={Boolean(show('password'))} />
+          </Field>
+          <Field label="Confirm password" htmlFor="confirm_password" error={show('confirm_password')} required>
+            <PasswordInput id="confirm_password" placeholder="Re-enter your password" value={form.confirm_password} onChange={set('confirm_password')} onBlur={blur('confirm_password')} invalid={Boolean(show('confirm_password'))} />
+          </Field>
+          <div className="rounded-xl border border-line bg-subtle p-3.5 sm:col-span-2">
+            <p className="text-xs font-semibold text-fg">Your password must have:</p>
+            <PasswordChecklist value={form.password} />
           </div>
-        ))}
-        <label className="flex items-start gap-2 text-sm text-muted sm:col-span-2">
-          <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-4 w-4" />
-          <span>I agree to the <Link to="/terms" className="font-medium text-primary-ink hover:text-primary-hover">Terms of Service</Link> and <Link to="/privacy" className="font-medium text-primary-ink hover:text-primary-hover">Privacy Policy</Link>.</span>
-        </label>
-        <button disabled={busy} className="btn btn-primary h-12 text-[15px] sm:col-span-2">{busy ? 'Creating account…' : 'Create Account'}</button>
-        <p className="text-center text-sm text-muted sm:col-span-2">Already have an account? <Link to="/login" className="font-medium text-primary-ink hover:text-primary-hover">Login</Link></p>
+        </Section>
+
+        <div className="space-y-4">
+          <label className="flex items-start gap-2.5 text-sm text-muted">
+            <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
+            <span>I agree to the <Link to="/terms" className="font-medium text-primary-ink hover:text-primary-hover">Terms of Service</Link> and <Link to="/privacy" className="font-medium text-primary-ink hover:text-primary-hover">Privacy Policy</Link>.</span>
+          </label>
+          <button disabled={busy} className="btn btn-primary h-12 w-full text-[15px]">{busy ? 'Creating account…' : 'Create account'}</button>
+          <p className="text-center text-sm text-muted">Already have an account? <Link to="/login" className="font-medium text-primary-ink hover:text-primary-hover">Log in</Link></p>
+        </div>
       </form>
     </AuthCard>
   );

@@ -8,6 +8,8 @@ import * as coupons from '../controllers/couponController.js';
 import * as reviews from '../controllers/reviewController.js';
 import { getHome } from '../controllers/homeController.js';
 import { getSession } from '../controllers/sessionController.js';
+import * as account from '../controllers/accountController.js';
+import * as support from '../controllers/supportController.js';
 import { customerAuth } from '../middleware/customerAuth.js';
 
 const r = Router();
@@ -49,6 +51,39 @@ r.post('/checkout', customerAuth, checkout.store);
 r.get('/orders', customerAuth, orders.myOrders);
 r.get('/orders/:orderNumber', customerAuth, orders.showOrder);
 r.post('/orders/:orderNumber/receive', customerAuth, orders.receiveOrder);
+r.post('/orders/:orderNumber/cancel', customerAuth, account.cancelOrder);
 r.post('/coupons/claim', customerAuth, coupons.claim);
+
+/* ── Customer dashboard (Project A ProfileController & friends) ── */
+r.get('/account/overview', customerAuth, account.overview);
+r.get('/account/profile', customerAuth, account.getProfile);
+r.put('/account/profile', customerAuth, account.updateProfile);
+r.post('/account/password', customerAuth, account.changePassword);
+r.post('/account/avatar', customerAuth, account.uploadAvatar);
+r.delete('/account/avatar', customerAuth, account.removeAvatar);
+r.get('/account/coupons', customerAuth, account.myCoupons);
+r.get('/addresses', customerAuth, account.listAddresses);
+r.post('/addresses', customerAuth, account.createAddress);
+r.put('/addresses/:id', customerAuth, account.updateAddress);
+r.post('/addresses/:id/default', customerAuth, account.setDefaultAddress);
+r.delete('/addresses/:id', customerAuth, account.deleteAddress);
+
+/* ── Support (tickets, returns, feedback, live chat, FAQs) ── */
+r.get('/faqs', support.listFaqs);
+r.get('/feedback/options', support.feedbackOptions);
+r.post('/feedback', support.createFeedback);
+r.get('/chat', support.chatMessages);
+r.post('/chat', support.chatSend);
+r.get('/tickets/options', support.ticketOptions);
+r.get('/tickets', customerAuth, support.listTickets);
+r.post('/tickets', customerAuth, support.createTicket);
+r.get('/tickets/:id', customerAuth, support.showTicket);
+r.post('/tickets/:id/reply', customerAuth, support.replyTicket);
+r.post('/tickets/:id/close', customerAuth, support.setTicketOpen(false));
+r.post('/tickets/:id/reopen', customerAuth, support.setTicketOpen(true));
+r.get('/returns/eligible', customerAuth, support.returnEligible);
+r.get('/returns', customerAuth, support.listReturns);
+r.post('/returns', customerAuth, support.createReturn);
+r.get('/support/history', customerAuth, support.supportHistory);
 
 export default r;

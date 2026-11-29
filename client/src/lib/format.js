@@ -4,7 +4,8 @@ export const money = (n) =>
 export const peso = (n) => `₱${money(n)}`;
 
 export const FALLBACK_IMG = '/brand/hexora-mark-light.png';
-export const imgSrc = (p) => p?.image_url || (p?.image ? `/images/products/${p.image}` : FALLBACK_IMG);
+export const imgSrc = (p) =>
+  p?.image_url || (p?.image ? (/^(\/uploads\/|https?:|data:)/.test(p.image) ? p.image : `/images/products/${p.image}`) : FALLBACK_IMG);
 
 /** Brand shown on product cards: explicit `brand` field if the product has one, otherwise the first word of its name. */
 export const brandOf = (p) => p?.brand || String(p?.name || '').trim().split(/\s+/)[0] || '';

@@ -7,7 +7,9 @@ export const REVIEWABLE_STATUS = 'completed';
 export const FINAL_STATUSES = ['completed', 'cancelled'];
 
 /** JanShop receive_order.php: any order that isn't Completed/Cancelled can be marked as received. */
-export const canMarkReceived = (status) => !FINAL_STATUSES.includes(String(status || '').toLowerCase());
+/** “Order received” is available once the order is out for delivery / ready for pick-up, or delivered. */
+export const RECEIVABLE_STATUSES = ['ready', 'delivered'];
+export const canMarkReceived = (status) => RECEIVABLE_STATUSES.includes(String(status || '').toLowerCase());
 
 const sameId = (a, b) => String(a) === String(b);
 

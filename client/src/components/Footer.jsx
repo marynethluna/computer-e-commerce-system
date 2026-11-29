@@ -6,8 +6,9 @@ import { SocialIcon, PhoneIcon, PinIcon, ClockIcon } from './Icons';
 const SUPPORT = [
   { to: '/contact', label: 'Contact Support' },
   { to: '/faq', label: 'FAQ' },
-  { to: '/orders', label: 'Track My Orders' },
-  { to: '/cart', label: 'Shopping Cart' },
+  { to: '/account/orders', label: 'Track My Orders' },
+  { to: '/account/support?new=return', label: 'Returns & Refunds' },
+  { to: '/account', label: 'My Account' },
 ];
 const COMPANY = [
   { to: '/about', label: 'About Us' },

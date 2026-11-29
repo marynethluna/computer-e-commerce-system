@@ -6,6 +6,8 @@ export const site = {
   description: 'Premium computer hardware and peripherals retailer.',
   announcement: ['Same-day delivery on orders before 2 PM', 'Free store pick-up', 'Official warranty on every product'],
   phone: '0998-572-1327',
+  phoneHref: 'tel:+639985721327',
+  email: 'support@hexoratech.ph', // replace with the store's real support inbox
   address: 'Nostalji Subd., Paliparan I, Dasmariñas, Cavite',
   mapsUrl: 'https://maps.app.goo.gl/mZ2NZzbCeGwh2M27A',
   hours: 'Open everyday',

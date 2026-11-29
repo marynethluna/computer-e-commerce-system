@@ -4,14 +4,63 @@ import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import { CartIcon, MenuIcon, CloseIcon, SearchIcon, UserIcon, ChevronDown, OrdersIcon, LogoutIcon, CategoryIcon, GridIcon } from './Icons';
 import { useSession } from '../context/SessionContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { api } from '../lib/api';
 import { CATEGORIES } from '../config/site';
 
 const PAGES = [
-  { to: '/about', label: 'About' },
   { to: '/faq', label: 'FAQ' },
-  { to: '/contact', label: 'Support' },
+  { to: '/contact', label: 'Contact' },
+  { to: '/about', label: 'About' },
 ];
+
+/** Shared click-outside / Escape handling for header dropdowns. */
+function useDismiss(open, setOpen, ref) {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, search, setOpen]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, setOpen, ref]);
+}
+
+/** "Shop" nav item (JanShop layout) with a dropdown of every category, so Keyboards/Mice/Headsets etc. stay one click away. */
+function ShopMenu({ active, navCls }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useDismiss(open, setOpen, ref);
+  return (
+    <div ref={ref} className="relative" onMouseLeave={() => setOpen(false)}>
+      <button type="button" onClick={() => setOpen((o) => !o)} onMouseEnter={() => setOpen(true)} aria-haspopup="menu" aria-expanded={open} className={`${navCls(active)} gap-1`}>
+        Shop <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-2">
+          <div role="menu" className="w-64 rounded-xl border border-line bg-surface p-1.5 shadow-float">
+            <Link role="menuitem" to="/products" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-fg hover:bg-raised">
+              <GridIcon className="h-[18px] w-[18px] text-primary" /> All Products
+            </Link>
+            <div className="my-1 h-px bg-line-soft" />
+            {CATEGORIES.map((c) => (
+              <Link key={c.slug} role="menuitem" to={`/category/${c.slug}`} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg hover:bg-raised">
+                <CategoryIcon name={c.icon} className="h-[18px] w-[18px] text-muted" /> {c.title}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Search box shared by the desktop bar and the mobile drawer (GET /products?search=…). */
 function SearchForm({ onDone, className = '', autoFocus = false }) {
@@ -31,7 +80,7 @@ function SearchForm({ onDone, className = '', autoFocus = false }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         autoFocus={autoFocus}
-        placeholder="Search processors, graphics cards, monitors…"
+        placeholder="Search products or brands…"
         aria-label="Search products"
         className="h-11 w-full rounded-full border border-line bg-subtle pl-11 pr-4 text-sm text-fg placeholder:text-faint transition-colors focus:border-primary focus:bg-surface focus:outline-none focus:ring-3 focus:ring-primary-soft"
       />
@@ -43,19 +92,7 @@ function SearchForm({ onDone, className = '', autoFocus = false }) {
 function AccountMenu({ isLoggedIn, user, onLogout }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const { pathname } = useLocation();
-  useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e) => !ref.current?.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  useDismiss(open, setOpen, ref);
 
   const item = 'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-fg transition-colors hover:bg-raised';
   return (
@@ -68,7 +105,7 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
         aria-label="Account"
         className="flex h-10 items-center gap-1.5 rounded-full px-2.5 text-muted transition-colors hover:bg-raised hover:text-fg"
       >
-        <UserIcon className="h-[21px] w-[21px]" />
+        {isLoggedIn && user?.profile_picture ? <img src={user.profile_picture} alt="" className="h-7 w-7 rounded-full object-cover ring-1 ring-line" /> : <UserIcon className="h-[21px] w-[21px]" />}
         {isLoggedIn && <span className="hidden max-w-[110px] truncate text-sm font-medium text-fg xl:inline">{user?.first_name}</span>}
         <ChevronDown className={`hidden h-3.5 w-3.5 transition-transform md:block ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -82,9 +119,10 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
                 {user?.email && <p className="truncate text-xs text-muted">{user.email}</p>}
               </div>
               <div className="pt-1.5">
-                <Link role="menuitem" to="/orders" className={item}><OrdersIcon className="h-4 w-4 text-muted" /> My Orders</Link>
-                <Link role="menuitem" to="/cart" className={item}><CartIcon className="h-4 w-4 text-muted" /> My Cart</Link>
-                <button role="menuitem" type="button" onClick={onLogout} className={`${item} text-danger hover:bg-danger-soft`}>
+                <Link role="menuitem" to="/account" onClick={() => setOpen(false)} className={item}><GridIcon className="h-4 w-4 text-muted" /> My Account</Link>
+                <Link role="menuitem" to="/account/orders" onClick={() => setOpen(false)} className={item}><OrdersIcon className="h-4 w-4 text-muted" /> My Orders</Link>
+                <Link role="menuitem" to="/cart" onClick={() => setOpen(false)} className={item}><CartIcon className="h-4 w-4 text-muted" /> My Cart</Link>
+                <button role="menuitem" type="button" onClick={() => { setOpen(false); onLogout(); }} className={`${item} text-danger hover:bg-danger-soft`}>
                   <LogoutIcon className="h-4 w-4" /> Log out
                 </button>
               </div>
@@ -105,15 +143,17 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
   );
 }
 
-/** Sticky store header: logo · search · theme · account · cart, with category navigation below. */
+/** Sticky store header (JanShop layout + HEXORA tools): logo · Home/Shop/GPUs/CPUs/FAQ/Contact/About · search · theme · account · cart. */
 export default function Header() {
   const { isLoggedIn, user, cartCount, refresh } = useSession();
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false); // lg–xl: search collapses to an icon
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const { pathname, search } = useLocation();
 
-  useEffect(() => setDrawer(false), [pathname, search]);
+  useEffect(() => { setDrawer(false); setSearchOpen(false); }, [pathname, search]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
@@ -126,29 +166,51 @@ export default function Header() {
   }, [drawer]);
 
   const logout = async () => {
+    const ok = await confirm({ title: 'Log out of HEXORA TECH?', message: 'Your cart is saved to your account. You can log back in anytime.', confirmText: 'Log out', danger: true });
+    if (!ok) return;
     await api.get('/auth/logout');
     await refresh();
     navigate('/');
   };
 
   const catActive = (slug) => pathname === `/category/${slug}`;
+  const shopActive = pathname === '/products' || (pathname.startsWith('/category/') && !catActive('gpu') && !catActive('cpu')) || pathname.startsWith('/product/');
   const navCls = (active) =>
-    `relative inline-flex h-11 items-center text-sm font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors ${
-      active ? 'text-fg after:bg-primary' : 'text-muted after:bg-transparent hover:text-fg'
-    }`;
+    `inline-flex h-10 items-center whitespace-nowrap text-[15px] font-medium transition-colors ${active ? 'text-primary-ink' : 'text-fg hover:text-primary-ink'}`;
 
   return (
     <header className={`sticky top-0 z-50 border-b border-line bg-canvas ${scrolled ? 'shadow-card' : ''}`}>
-      <div className="container-page flex h-[68px] items-center gap-3 lg:gap-6">
+      <div className="container-page flex h-[72px] items-center gap-3 lg:gap-6 xl:gap-8">
         <button type="button" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-fg hover:bg-raised lg:hidden" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
           <MenuIcon className="h-6 w-6" />
         </button>
 
         <Logo className="h-8 sm:h-9" />
 
-        <SearchForm key={search} className="mx-auto hidden w-full max-w-xl md:block" />
+        {/* Main navigation (JanShop) */}
+        <nav aria-label="Main" className="hidden items-center gap-6 lg:flex xl:gap-7">
+          <NavLink to="/" end className={({ isActive }) => navCls(isActive)}>Home</NavLink>
+          <ShopMenu active={shopActive} navCls={navCls} />
+          <NavLink to="/category/gpu" className={() => navCls(catActive('gpu'))}>GPUs</NavLink>
+          <NavLink to="/category/cpu" className={() => navCls(catActive('cpu'))}>CPUs</NavLink>
+          {PAGES.map((p) => (
+            <NavLink key={p.to} to={p.to} className={({ isActive }) => navCls(isActive)}>{p.label}</NavLink>
+          ))}
+        </nav>
 
-        <div className="ml-auto flex items-center gap-0.5 md:ml-0">
+        {/* Search (HEXORA): inline on md–lg and xl+, icon toggle between lg and xl where the nav needs the room */}
+        <SearchForm key={search} className="mx-auto hidden w-full max-w-xl md:block lg:hidden xl:ml-auto xl:mr-0 xl:block xl:max-w-sm 2xl:max-w-md" />
+
+        <div className="ml-auto flex items-center gap-0.5 md:ml-0 lg:ml-auto xl:ml-0">
+          <button
+            type="button"
+            onClick={() => setSearchOpen((o) => !o)}
+            aria-label="Search"
+            aria-expanded={searchOpen}
+            className={`hidden h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-raised hover:text-fg lg:flex xl:hidden ${searchOpen ? 'bg-raised text-fg' : 'text-muted'}`}
+          >
+            {searchOpen ? <CloseIcon className="h-5 w-5" /> : <SearchIcon className="h-5 w-5" />}
+          </button>
           <ThemeToggle />
           <AccountMenu isLoggedIn={isLoggedIn} user={user} onLogout={logout} />
           <Link to="/cart" className="relative flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg" aria-label={`Shopping cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`} title="Shopping cart">
@@ -162,20 +224,12 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Category navigation (desktop) */}
-      <div className="hidden border-t border-line-soft lg:block">
-        <nav aria-label="Product categories" className="container-page flex items-center gap-5 xl:gap-7">
-          <NavLink to="/products" end className={() => navCls(pathname === '/products')}>All Products</NavLink>
-          {CATEGORIES.map((c) => (
-            <NavLink key={c.slug} to={`/category/${c.slug}`} className={() => navCls(catActive(c.slug))}>{c.short}</NavLink>
-          ))}
-          <div className="ml-auto hidden items-center gap-7 xl:flex">
-            {PAGES.map((p) => (
-              <NavLink key={p.to} to={p.to} className={({ isActive }) => navCls(isActive)}>{p.label}</NavLink>
-            ))}
-          </div>
-        </nav>
-      </div>
+      {/* lg–xl search row (opened from the search icon) */}
+      {searchOpen && (
+        <div className="hidden border-t border-line-soft py-3 lg:block xl:hidden">
+          <div className="container-page"><SearchForm key={search} autoFocus /></div>
+        </div>
+      )}
 
       {/* Mobile search row */}
       <div className="container-page pb-3 md:hidden">
@@ -220,7 +274,7 @@ export default function Header() {
                   <>
                     <p className="mb-3 px-1 text-sm text-muted">Signed in as <span className="font-semibold text-fg">{user?.first_name}</span></p>
                     <div className="grid grid-cols-2 gap-2">
-                      <Link to="/orders" className="btn btn-secondary">My Orders</Link>
+                      <Link to="/account" className="btn btn-secondary">My Account</Link>
                       <button type="button" onClick={logout} className="btn btn-danger-outline">Log out</button>
                     </div>
                   </>

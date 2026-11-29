@@ -19,7 +19,7 @@ export function ToastProvider({ children }) {
 
   const showToast = useCallback((message, ok = true, title) => {
     clearTimeout(timer.current);
-    setToast({ id: Date.now(), message, ok, title: title ?? (ok ? 'Added to Cart' : 'Something went wrong') });
+    setToast({ id: Date.now(), message, ok, title: title ?? (ok ? 'Done' : 'Something went wrong') });
     requestAnimationFrame(() => setVisible(true));
     timer.current = setTimeout(() => setVisible(false), DURATION);
   }, []);

@@ -50,7 +50,9 @@ export function ThemeProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const setTheme = useCallback((next) => {
     setPreference(next);

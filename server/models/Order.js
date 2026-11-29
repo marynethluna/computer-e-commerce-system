@@ -16,8 +16,12 @@ const orderSchema = new mongoose.Schema(
   {
     user_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     order_number: { type: String, required: true, unique: true },
-    status: { type: String, default: 'active' }, // active → completed ("Order received") | cancelled
+    // active → preparing → ready → delivered (admin) → completed ("Order received" by the customer) | cancelled
+    status: { type: String, enum: ['active', 'preparing', 'ready', 'delivered', 'completed', 'cancelled'], default: 'active', index: true },
+    status_history: [{ _id: false, status: String, at: { type: Date, default: Date.now } }],
     completed_at: { type: Date, default: null },
+    cancelled_at: { type: Date, default: null },
+    cancellation_reason: { type: String, default: '' },
     items: [orderItemSchema],
     subtotal: Number,
     delivery_fee: Number,
