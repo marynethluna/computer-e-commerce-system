@@ -7,6 +7,7 @@ import { peso, imgSrc } from '../lib/format';
 import { Spinner, Breadcrumb, EmptyState } from '../components/PageHeader';
 import { STATUS_META, PAY_LABEL, TAB_LABEL, stepLabel, fmtDate, timeLeft } from '../lib/orderStatus';
 import { PaymentRecords, RefundRecords } from '../components/MoneyRecords';
+import { orderEta } from '../lib/orderEta';
 import { OrdersIcon, StoreIcon, TruckIcon, CreditCardIcon, ClockIcon, TagIcon, CheckBadgeIcon, PinIcon, AlertIcon } from '../components/Icons';
 
 /** Old /orders URL → My Purchases. */
@@ -19,7 +20,7 @@ function useOrder(orderNumber) {
   const [data, setData] = useState(undefined);
   useEffect(() => {
     OrdersAPI.show(orderNumber).then(setData).catch((e) => {
-      if (e.status === 401) navigate('/login', { replace: true, state: { flash: { type: 'error', message: 'Please log in first.' } } });
+      if (e.status === 401) navigate('/login', { replace: true, state: { flash: { type: 'info', title: 'Log in to continue', message: 'Please log in first.' } } });
       else setData(null);
     });
   }, [orderNumber, navigate]);
@@ -40,6 +41,13 @@ function headline(o) {
   if (o.cancel_request?.status === 'pending') return ['Cancellation requested', 'The seller will approve or decline your request shortly.'];
   if (o.status === 'pending') return ['Waiting for seller confirmation', o.payment_method === 'cod' ? 'Cash on Delivery – you pay when the order arrives.' : 'Payment received. The seller will confirm your order shortly.'];
   if (o.status === 'preparing') return ['The seller is preparing your order', o.preparation?.packed_at ? 'Your items are packed.' : o.preparation?.inventory_verified_at ? 'Stock checked – packing your items now.' : 'Order accepted. Checking stock and packing.'];
+  if (o.status === 'delivered')
+    return [stepLabel(o.status, o.delivery_method), o.delivery_method === 'pickup' && o.payment_status === 'cod_pending' ? `Picked up ${fmtDate(o.delivered_at)}. The order is completed as soon as the store confirms your payment.` : `${o.delivery_method === 'pickup' ? 'Picked up' : 'Delivered'} ${fmtDate(o.delivered_at)}. Tap “Order received” once you have checked your items${o.auto_confirm_at ? ` – otherwise it is confirmed automatically on ${fmtDate(o.auto_confirm_at)}` : ''}. Return/refund requests open after confirmation.`];
+  if (o.status === 'completed') {
+    const until = o.return_deadline || o.return_until;
+    const open = until && new Date(until) > new Date();
+    return [o.received_by === 'store' ? 'Picked up & paid' : 'Order received', `${o.received_by === 'store' ? 'Completed by the store' : `Confirmed ${o.received_by === 'auto' ? 'automatically ' : ''}`} on ${fmtDate(o.received_at || o.completed_at)}.${until ? (open ? ` Return/refund requests are open until ${fmtDate(until)} (${timeLeft(until)}).` : ` The return/refund period ended ${fmtDate(until)}.`) : ''}`];
+  }
   return [stepLabel(o.status, o.delivery_method), STATUS_META[o.status]?.desc];
 }
 
@@ -55,6 +63,7 @@ export function OrderDetail() {
       </div>
     );
   const [title, text] = headline(o);
+  const eta = orderEta(o);
   const showTracking = o.delivery_method !== 'pickup' && (['shipped', 'in_transit', 'out_for_delivery', 'delivered', 'completed'].includes(o.status) || o.shipment?.tracking_number);
   return (
     <div className="container-page py-8">
@@ -103,17 +112,14 @@ export function OrderDetail() {
           <section className="card p-5 sm:p-6">
             <h2 className="mb-2 text-lg font-semibold">Items</h2>
             <ul className="divide-y divide-line">
-              {o.items.map((it) => {
-                const ret = (o.returns || []).find((r) => r.product_id === it.product_id && (r.sku || '') === (it.sku || ''));
+              {o.items.map((it, idx) => {
+                const ret = (o.returns || []).find((r) => r.product_id === it.product_id);
                 return (
-                  <li key={`${it.product_id}:${it.sku || ''}`} className="flex items-center gap-4 py-4">
+                  <li key={`${it.product_id}:${idx}`} className="flex items-center gap-4 py-4">
                     <span className="media-thumb h-16 w-16 p-1"><img src={imgSrc(it)} alt="" /></span>
                     <div className="min-w-0 flex-1">
                       <Link to={`/product/${it.product_id}`} className="text-sm font-medium hover:text-accent-ink">{it.product_name}</Link>
-                      {it.attributes?.length > 0 ? (
-                        <p className="text-xs text-fg">{it.attributes.map((a) => <span key={a.name} className="mr-2"><span className="text-muted">{a.name}:</span> {a.value}</span>)}</p>
-                      ) : it.variation ? <p className="text-xs text-fg"><span className="text-muted">Option:</span> {it.variation}</p> : null}
-                      <p className="text-xs text-muted">{it.quantity} × {peso(it.price)}{it.sku ? <span className="ml-1.5 font-mono text-faint">SKU {it.sku}</span> : null}</p>
+                      <p className="text-xs text-muted">{it.quantity} × {peso(it.price)}</p>
                       <div className="mt-1 flex flex-wrap gap-2">
                         {(o.reviewed_product_ids || []).includes(it.product_id) && <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><CheckBadgeIcon className="h-3.5 w-3.5" /> Rated</span>}
                         {ret && <Link to="/account/orders?tab=returns" className="inline-flex items-center gap-1 text-xs">{ret.request_number} <ReturnBadge status={ret.status} /></Link>}
@@ -165,6 +171,17 @@ export function OrderDetail() {
               <p className="flex gap-2 text-muted"><PinIcon className="mt-0.5 h-4 w-4 shrink-0" /> {[o.delivery_address, o.delivery_city, o.delivery_province, o.delivery_zip].filter(Boolean).join(', ')}</p>
             )}
             {o.preferred_delivery_time && o.delivery_method !== 'pickup' && <p className="flex gap-2 text-xs text-muted"><ClockIcon className="h-4 w-4 shrink-0" /> Preferred time: {o.preferred_delivery_time}</p>}
+            {eta && (
+              <p className={`flex gap-2 rounded-lg px-2.5 py-2 text-xs ${eta.same_day ? 'bg-primary-soft text-primary-ink' : 'bg-subtle text-fg'}`}>
+                {o.delivery_method === 'pickup' ? <StoreIcon className="h-4 w-4 shrink-0" /> : <TruckIcon className="h-4 w-4 shrink-0" />}
+                <span>
+                  {eta.preview ? 'Pay now for ' : o.delivery_method === 'pickup' ? 'Pick-up: ' : 'Estimated delivery: '}
+                  <b>{eta.preview ? `${eta.service.toLowerCase()} – ${eta.text}` : eta.courier ? `${eta.text} (courier ETA)` : `${eta.text} · ${eta.service}`}</b>
+                  {eta.preview && <span className="block text-muted">GCash, Maya and bank transfer orders are timed from payment – same-day needs payment before 2:00 PM.</span>}
+                  {eta.late && <span className="block text-muted">Running a little late – we’ll update you as soon as it’s on the way.</span>}
+                </span>
+              </p>
+            )}
             {o.delivery_notes && <p className="flex gap-2 text-xs text-muted"><TruckIcon className="h-4 w-4 shrink-0" /> {o.delivery_notes}</p>}
             {o.gift_note && <p className="flex gap-2 text-xs text-muted"><TagIcon className="h-4 w-4 shrink-0" /> Gift note: “{o.gift_note}”</p>}
             <p className="border-t border-line pt-2 text-xs text-muted">Order <span className="font-mono">{o.order_number}</span> · placed {fmtDate(o.created_at)}</p>

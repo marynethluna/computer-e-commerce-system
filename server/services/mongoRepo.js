@@ -21,7 +21,7 @@ export const mongoRepo = {
   /** Product::where('id',$id)->where('is_active',1)->first() */
   async findActiveProduct(id) {
     if (!Number.isFinite(id)) return null;
-    return Product.findOne({ _id: id, is_active: true }).lean();
+    return Product.findOne({ _id: id, is_active: true, discontinued_at: null }).lean(); // discontinued → not sellable
   },
 
   /** Product::find($id) */
@@ -77,7 +77,7 @@ export const mongoRepo = {
     if (!isObjectId(userId)) return;
     await CartItem.deleteMany({ user_id: userId });
     const byProduct = new Map();
-    for (const item of cart) byProduct.set(`${Number(item.id)}|${item.sku || ''}`, { product_id: Number(item.id), sku: item.sku || '', quantity: Number(item.qty) }); // updateOrCreate → last wins
+    for (const item of cart) byProduct.set(Number(item.id), { product_id: Number(item.id), quantity: Number(item.qty) }); // updateOrCreate → last wins
     const docs = [...byProduct.values()].map((r) => ({ user_id: userId, ...r }));
     if (docs.length) await CartItem.insertMany(docs);
   },
@@ -86,6 +86,6 @@ export const mongoRepo = {
   async loadFromDb(userId) {
     if (!isObjectId(userId)) return [];
     const rows = await CartItem.find({ user_id: userId }).sort({ _id: 1 }).lean();
-    return rows.map((r) => (r.sku ? { id: Number(r.product_id), sku: r.sku, qty: Number(r.quantity) } : { id: Number(r.product_id), qty: Number(r.quantity) }));
+    return rows.map((r) => ({ id: Number(r.product_id), qty: Number(r.quantity) }));
   },
 };

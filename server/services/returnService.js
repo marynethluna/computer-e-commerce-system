@@ -38,8 +38,8 @@ export async function returnAction(id, actor, action, b = {}, { userId } = {}) {
   if (action === 'request_info' && note.length < 5) throw new OrderError('Tell the customer what information or photos you need.');
   if (action === 'respond' && note.length < 5) throw new OrderError('Please describe the additional information (at least 5 characters).');
   const courier = clean(b.courier, 40);
-  const tracking = String(b.tracking_number ?? '').trim().toUpperCase();
-  if (action === 'ship' && (courier.length < 2 || !/^[A-Z0-9-]{4,40}$/.test(tracking))) throw new OrderError('Enter the courier and a valid tracking number.');
+  const tracking = String(b.tracking_number ?? '').trim();
+  if (action === 'ship' && (courier.length < 2 || !/^\d{4,12}$/.test(tracking))) throw new OrderError('Enter the courier and the tracking number (numbers only, up to 12 digits).');
   const reference = String(b.reference ?? '').trim().toUpperCase();
   if (action === 'refund_complete' && !/^[A-Z0-9-]{4,60}$/.test(reference)) throw new OrderError('Enter the refund transaction reference (4–60 letters or digits).');
   const photos = action === 'respond' ? await savePhotos(b.photos, 4) : [];
@@ -55,7 +55,7 @@ export async function returnAction(id, actor, action, b = {}, { userId } = {}) {
     const at = new Date();
     const order = r.order_id ? await Order.findById(r.order_id).session(session) : await Order.findOne({ order_number: r.order_number, user_id: r.user_id }).session(session);
     const lineTotal = (() => {
-      const it = order?.items.find((i) => i.product_id === r.product_id && (i.sku || '') === (r.sku || ''));
+      const it = order?.items.find((i) => i.product_id === r.product_id);
       return it ? it.price * Math.min(r.quantity || 1, it.quantity) : 0;
     })();
     let msg = '';
@@ -125,6 +125,10 @@ export async function returnAction(id, actor, action, b = {}, { userId } = {}) {
       default:
         break;
     }
+    if (action === 'review' && !r.reviewed_at) r.reviewed_at = at;
+    if (action === 'approve') r.approved_at = at;
+    if (action === 'reject') r.rejected_at = at;
+    if (chk.to === 'completed') r.completed_at = at;
     if (action === 'approve') r.history.push({ status: 'approved', action, note: note || 'Approved', at, actor_type: actor.type, actor_name: actor.name });
     r.status = chk.to;
     r.history.push({ status: chk.to, action, note: msg, at, actor_type: actor.type, actor_name: actor.name });

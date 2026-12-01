@@ -14,8 +14,6 @@ const returnSchema = new mongoose.Schema(
     order_number: { type: String, required: true },
     product_id: { type: Number, default: null },
     product_name: { type: String, required: true },
-    sku: { type: String, default: '' }, // purchased variation (order item snapshot)
-    variation: { type: String, default: '' },
     purchase_date: { type: Date, default: null },
     request_type: { type: String, enum: ['return', 'refund', 'replacement'], default: 'return' },
     reason_category: { type: String, enum: RETURN_REASONS, required: true },
@@ -32,6 +30,14 @@ const returnSchema = new mongoose.Schema(
     info_request: { message: { type: String, default: '' }, requested_at: Date, response: { type: String, default: '' }, response_photos: { type: [String], default: [] }, responded_at: Date },
     return_shipment: { courier: { type: String, default: '' }, tracking_number: { type: String, default: '' }, shipped_at: Date },
     received_at: { type: Date, default: null },
+    // request timestamps (the order's own status/timestamps are kept separately on the Order)
+    submitted_at: { type: Date, default: null },
+    order_received_at: { type: Date, default: null }, // when the order was confirmed – start of the return period
+    return_deadline: { type: Date, default: null }, // deadline that applied when the request was filed
+    reviewed_at: { type: Date, default: null },
+    approved_at: { type: Date, default: null },
+    rejected_at: { type: Date, default: null },
+    completed_at: { type: Date, default: null },
     restocked_qty: { type: Number, default: 0 }, // units put back into inventory on receipt (once)
     refund_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Refund', default: null }, // the Refund record (amount, method, reference, status)
     history: [{ _id: false, status: String, action: String, note: { type: String, default: '' }, at: { type: Date, default: Date.now }, actor_type: { type: String, default: 'system' }, actor_name: { type: String, default: '' } }],

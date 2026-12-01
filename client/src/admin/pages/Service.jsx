@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AdminAPI } from '../../lib/api';
 import { useLoad } from '../../lib/useLoad';
 import { useToast } from '../../context/ToastContext';
@@ -12,8 +12,9 @@ import { ReturnBadge } from '../../components/OrderTimeline';
 import { OPEN_RETURN, RETURN_META, PAY_LABEL, REFUND_METHODS } from '../../lib/orderStatus';
 import { RefundRecords } from '../../components/MoneyRecords';
 import {
-  StarIcon, ChatIcon, TrashIcon, EditIcon, PlusIcon, OrdersIcon, WrenchIcon, ReturnIcon, MailIcon, BellIcon, CheckIcon, ArrowRight, UserIcon, ChevronDown,
+  StarIcon, ChatIcon, TrashIcon, EditIcon, PlusIcon, OrdersIcon, WrenchIcon, ReturnIcon, MailIcon, BellIcon, CheckIcon, ArrowRight, ChevronDown,
 } from '../../components/Icons';
+import { useChatFiles, AttachButton, PendingFiles, MessageFiles } from '../../components/ChatAttachments';
 
 const useDebounced = (v, ms = 300) => {
   const [d, setD] = useState(v);
@@ -180,9 +181,9 @@ export function Notifications() {
 
   return (
     <>
-      <PageTitle title="Notifications" text="New orders, tickets, return requests, feedback and chat messages." actions={data?.unread > 0 && <button type="button" onClick={readAll} className="btn btn-secondary h-10 px-4 text-sm"><CheckIcon className="h-4 w-4" /> Mark all as read</button>} />
+      <PageTitle title="Notifications" text="New orders, payments, return requests, feedback and chat messages." actions={data?.unread > 0 && <button type="button" onClick={readAll} className="btn btn-secondary h-10 px-4 text-sm"><CheckIcon className="h-4 w-4" /> Mark all as read</button>} />
       <div className="card mb-4 p-2">
-        <Tabs value={filter} onChange={setFilter} items={[['', 'All'], ['unread', 'Unread', data?.unread], ['order', 'Orders'], ['ticket', 'Tickets'], ['return', 'Returns'], ['chat', 'Live chat'], ['feedback', 'Feedback']]} />
+        <Tabs value={filter} onChange={setFilter} items={[['', 'All'], ['unread', 'Unread', data?.unread], ['order', 'Orders'], ['return', 'Returns'], ['chat', 'Live chat'], ['feedback', 'Feedback']]} />
       </div>
       {error && !data ? <ErrorBox error={error} /> : !data ? <Loading /> : data.notifications.length === 0 ? (
         <div className="card px-6 py-16 text-center text-sm text-muted"><BellIcon className="mx-auto mb-3 h-8 w-8 text-faint" />You're all caught up.</div>
@@ -206,127 +207,6 @@ export function Notifications() {
         </ul>
       )}
     </>
-  );
-}
-
-/* ═════════════════════════ Support tickets ═════════════════════════ */
-const T_STATUSES = [['open', 'Open'], ['in_progress', 'In progress'], ['resolved', 'Resolved'], ['closed', 'Closed']];
-export function Tickets() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const status = params.get('status') || '';
-  const [search, setSearch] = useState('');
-  const q = useDebounced(search);
-  const { data, error, reload } = useLoad(() => AdminAPI.tickets({ status, search: q }), [status, q], { admin: true });
-
-  return (
-    <>
-      <PageTitle title="Support tickets" text="Order issues, warranty claims and technical questions from customers." />
-      <div className="card mb-4 p-2">
-        <Tabs value={status} onChange={(v) => setParams(v ? { status: v } : {}, { replace: true })} items={[['', 'All', data && Object.values(data.counts).reduce((a, b) => a + b, 0)], ...T_STATUSES.map(([k, l]) => [k, l, data?.counts[k]])]} />
-      </div>
-      <Toolbar><SearchBox value={search} onChange={setSearch} placeholder="Ticket no., subject, customer or order no." /></Toolbar>
-      {error && !data ? <ErrorBox error={error} /> : !data ? <Loading /> : (
-        <Table head={['Ticket', 'Subject', 'Customer', 'Category', 'Priority', 'Updated', 'Status']} empty={data.tickets.length === 0 && 'No tickets found.'}>
-          {data.tickets.map((t) => (
-            <tr key={t.id} className="cursor-pointer hover:bg-raised" onClick={() => navigate(`/admin/tickets/${t.id}`)}>
-              <td className={`${td} whitespace-nowrap font-mono text-xs font-semibold`}>{t.ticket_number}</td>
-              <td className={td}><p className="max-w-[260px] truncate font-medium">{t.subject}</p>{t.order_number && <p className="text-xs text-muted">Order {t.order_number}</p>}</td>
-              <td className={td}><p className="truncate">{t.customer_name}</p><p className="truncate text-xs text-muted">{t.customer_email}</p></td>
-              <td className={`${td} text-muted`}>{t.category}</td>
-              <td className={td}><Badge tone={t.priority === 'high' ? 'danger' : t.priority === 'medium' ? 'warning' : 'neutral'}><span className="capitalize">{t.priority}</span></Badge></td>
-              <td className={`${td} whitespace-nowrap text-muted`}>{ago(t.updated_at)}</td>
-              <td className={td}><Badge status={t.status} /></td>
-            </tr>
-          ))}
-        </Table>
-      )}
-      {id && <TicketThread id={id} onClose={() => navigate(`/admin/tickets${status ? `?status=${status}` : ''}`)} onChanged={reload} />}
-    </>
-  );
-}
-
-function TicketThread({ id, onClose, onChanged }) {
-  const { showToast } = useToast();
-  const { data: t, setData, error } = useLoad(() => AdminAPI.ticket(id), [id], { admin: true });
-  const [msg, setMsg] = useState('');
-  const [after, setAfter] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const reply = async () => {
-    setBusy(true);
-    try {
-      const d = await AdminAPI.replyTicket(id, msg.trim(), after || undefined);
-      setData(d.ticket);
-      setMsg('');
-      setAfter('');
-      showToast(d.message, true);
-      onChanged();
-    } catch (e) {
-      showToast(e.message, false);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const setStatus = async (s) => {
-    try {
-      const d = await AdminAPI.setTicketStatus(id, s);
-      setData(d.ticket);
-      showToast(d.message, true);
-      onChanged();
-    } catch (e) {
-      showToast(e.message, false);
-    }
-  };
-
-  return (
-    <Modal open onClose={onClose} size="max-w-2xl" title={t ? `${t.ticket_number} · ${t.subject}` : 'Ticket'}>
-      {error && !t ? <p className="text-sm text-danger">{error}</p> : !t ? <Loading /> : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Badge status={t.status} />
-            <Badge tone={t.priority === 'high' ? 'danger' : t.priority === 'medium' ? 'warning' : 'neutral'}><span className="capitalize">{t.priority} priority</span></Badge>
-            <span className="text-muted">{t.category}</span>
-            {t.order_number && <Link to={`/admin/orders?search=${t.order_number}`} className="font-mono text-xs text-primary-ink hover:underline">{t.order_number}</Link>}
-            <select aria-label="Ticket status" className="field ml-auto h-9 w-auto py-0 text-sm" value={t.status} onChange={(e) => setStatus(e.target.value)}>
-              {T_STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
-          </div>
-          <div className="rounded-xl bg-subtle p-4 text-sm">
-            <p className="flex items-center gap-2 font-semibold"><UserIcon className="h-4 w-4" />{t.customer_name} <span className="font-normal text-muted">· {t.customer_email}</span></p>
-            <p className="mt-2 whitespace-pre-line">{t.issue_description}</p>
-            {t.attachment_path && <a href={t.attachment_path} target="_blank" rel="noreferrer"><img src={t.attachment_path} alt="Customer attachment" className="mt-3 max-h-48 rounded-lg border border-line" /></a>}
-            <p className="mt-2 text-xs text-faint">{dt(t.created_at)}</p>
-          </div>
-          <ul className="space-y-3">
-            {t.replies.map((r, i) => (
-              <li key={i} className={`flex ${r.sender_type === 'admin' ? 'justify-end' : ''}`}>
-                <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${r.sender_type === 'admin' ? 'rounded-br-sm bg-primary text-on-primary' : 'rounded-bl-sm border border-line bg-surface'}`}>
-                  <p className="whitespace-pre-line">{r.message}</p>
-                  <p className={`mt-1 text-[11px] ${r.sender_type === 'admin' ? 'opacity-75' : 'text-faint'}`}>{r.sender_type === 'admin' ? 'HEXORA Support' : t.customer_name} · {dt(r.created_at)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {t.status !== 'closed' ? (
-            <div className="rounded-xl border border-line p-3">
-              <label htmlFor="tk-reply" className="sr-only">Reply</label>
-              <textarea id="tk-reply" rows={3} maxLength={2000} className="field min-h-[90px] border-0 py-2 shadow-none focus:ring-0" placeholder="Write a reply to the customer…" value={msg} onChange={(e) => setMsg(e.target.value)} />
-              <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-                <select aria-label="Status after reply" className="field h-9 w-auto py-0 text-sm" value={after} onChange={(e) => setAfter(e.target.value)}>
-                  <option value="">Keep status</option><option value="in_progress">Mark in progress</option><option value="resolved">Mark resolved</option>
-                </select>
-                <button type="button" disabled={busy || msg.trim().length < 2} onClick={reply} className="btn btn-primary h-9 px-4 text-sm">{busy ? 'Sending…' : 'Send reply'}</button>
-              </div>
-            </div>
-          ) : <p className="text-center text-sm text-muted">This ticket is closed. Reopen it to reply.</p>}
-          {t.status !== 'resolved' && t.status !== 'closed' && (
-            <button type="button" onClick={() => setStatus('resolved')} className="btn btn-secondary h-10 w-full text-sm"><CheckIcon className="h-4 w-4" /> Mark as resolved</button>
-          )}
-        </div>
-      )}
-    </Modal>
   );
 }
 
@@ -467,7 +347,7 @@ function ReturnDetail({ r, onClose, onChanged }) {
         <div className="flex items-start gap-3 rounded-xl border border-line p-3">
           <span className="media-thumb h-14 w-14 shrink-0 p-1"><img src={imgSrc(r)} alt="" /></span>
           <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
-            {[['Product', r.product_name], ...(r.variation ? [['Variation', `${r.variation}${r.sku ? ` · ${r.sku}` : ''}`]] : []), ['Quantity', r.quantity || 1], ['Line value', money(r.line_total)], ['Customer', `${r.customer_name}`], ['Order', <Link key="o" to={`/admin/orders?search=${r.order_number}`} className="font-mono hover:text-accent-ink">{r.order_number}</Link>], ['Paid with', PAY_LABEL[r.payment_method] || '—'], ['Delivered', dt(r.delivered_at || r.purchase_date, false)], ['Reason', r.reason_category], ['Condition', r.product_condition]].map(([k, v]) => (
+            {[['Product', r.product_name], ['Quantity', r.quantity || 1], ['Line value', money(r.line_total)], ['Customer', `${r.customer_name}`], ['Order', <Link key="o" to={`/admin/orders?search=${r.order_number}`} className="font-mono hover:text-accent-ink">{r.order_number}</Link>], ['Paid with', PAY_LABEL[r.payment_method] || '—'], ['Delivered', dt(r.delivered_at || r.purchase_date, false)], ['Order received', r.order_received_at ? dt(r.order_received_at) : '—'], ['Filed', dt(r.submitted_at || r.created_at)], ['Return deadline', r.return_deadline ? <span key="dl">{dt(r.return_deadline, false)}{new Date(r.submitted_at || r.created_at) <= new Date(r.return_deadline) && <span className="block text-[11px] font-normal text-success">Filed within the period</span>}</span> : '—'], ['Reason', r.reason_category], ['Condition', r.product_condition]].map(([k, v]) => (
               <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>
             ))}
           </dl>
@@ -556,6 +436,7 @@ export function LiveChat() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
   const lastAt = useRef('');
+  const picker = useChatFiles();
 
   const loadConvos = useCallback(() => AdminAPI.chats().then(setConvos).catch(() => setConvos((c) => c || [])), []);
   useEffect(() => {
@@ -595,13 +476,14 @@ export function LiveChat() {
 
   const send = async (e) => {
     e.preventDefault();
-    if (!msg.trim()) return;
+    if ((!msg.trim() && !picker.files.length) || picker.busy) return;
     setBusy(true);
     try {
-      const d = await AdminAPI.chatReply(active, msg.trim());
+      const d = await AdminAPI.chatReply(active, msg.trim(), picker.files.length ? picker.payload() : undefined);
       lastAt.current = d.message.created_at;
       setMessages((m) => [...m, d.message]);
       setMsg('');
+      picker.clear();
       loadConvos();
     } catch (e2) {
       showToast(e2.message, false);
@@ -654,7 +536,8 @@ export function LiveChat() {
                 ) : (
                   <div key={m.id} className={`flex ${m.sender === 'admin' ? 'justify-end' : ''}`}>
                     <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${m.sender === 'admin' ? 'rounded-br-sm bg-primary text-on-primary' : 'rounded-bl-sm border border-line bg-surface'}`}>
-                      <p className="whitespace-pre-line break-words">{m.message}</p>
+                      {m.message && <p className="whitespace-pre-line break-words">{m.message}</p>}
+                      <MessageFiles files={m.attachments} mine={m.sender === 'admin'} />
                       <p className={`mt-0.5 text-[10px] ${m.sender === 'admin' ? 'opacity-75' : 'text-faint'}`}>{new Date(m.created_at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</p>
                     </div>
                   </div>
@@ -664,10 +547,12 @@ export function LiveChat() {
               <div className="scrollbar-none flex gap-2 overflow-x-auto border-t border-line px-3 pt-2">
                 {QUICK.map((qk) => <button key={qk} type="button" onClick={() => setMsg(qk)} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-muted hover:bg-raised hover:text-fg">{qk.length > 38 ? `${qk.slice(0, 38)}…` : qk}</button>)}
               </div>
+              <div className="px-3 pt-2 empty:hidden"><PendingFiles picker={picker} /></div>
               <form onSubmit={send} className="flex gap-2 p-3">
+                <AttachButton picker={picker} disabled={busy} />
                 <label htmlFor="lc-msg" className="sr-only">Message</label>
                 <input id="lc-msg" className="field h-11 flex-1" maxLength={1000} placeholder="Type your reply…" value={msg} onChange={(e) => setMsg(e.target.value)} autoComplete="off" />
-                <button disabled={busy || !msg.trim()} className="btn btn-primary h-11 px-4" aria-label="Send"><ArrowRight className="h-4 w-4" /></button>
+                <button disabled={busy || picker.busy || (!msg.trim() && !picker.files.length)} className="btn btn-primary h-11 px-4" aria-label="Send"><ArrowRight className="h-4 w-4" /></button>
               </form>
             </>
           )}

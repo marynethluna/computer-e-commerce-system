@@ -2,37 +2,37 @@
   {
     "category": "Orders & Payment",
     "question": "How do I place an order?",
-    "answer": "Add items to your cart, tick the items you want to buy, then click Checkout. Choose Delivery or Store Pick-Up, confirm your address, pick a payment method and place the order. You'll get an order number (e.g. HX-0421) that you can track from My Account → Orders."
+    "answer": "Add items to your cart, tick the items you want to buy, then click Checkout. Choose Delivery or Store Pick-Up, confirm your address (and a preferred delivery time if you like), pick a payment method and place the order. You'll get an order number that you can follow in My Account → My Purchases."
   },
   {
     "category": "Orders & Payment",
     "question": "Do I need an account to buy?",
-    "answer": "Yes. Creating a free account lets us send order updates, save your delivery address and keep your order history, coupons and warranty records in one place. You can browse and add items to your cart without logging in; we'll keep your cart when you sign in."
+    "answer": "You can browse and add items to your cart without an account, but you need to log in (or create a free account) to check out. Your cart is kept when you sign in, and your account stores your orders, addresses and coupons."
   },
   {
     "category": "Orders & Payment",
     "question": "What payment methods do you accept?",
-    "answer": "Cash on Delivery (COD), GCash, Maya and Bank Transfer (BDO and BPI). For GCash and Maya we ask for the 11-digit mobile number you'll pay from so we can match your payment. COD is available for both delivery and store pick-up."
+    "answer": "Cash on Delivery (COD), GCash, Maya and Bank Transfer (BDO / BPI). For GCash and Maya, enter the 11-digit mobile number you'll pay from. Online payments are verified by our team before your order is prepared, and an online order that isn't paid within 24 hours is cancelled automatically. For store pick-up, COD means you pay at the store."
   },
   {
     "category": "Orders & Payment",
     "question": "Is Cash on Delivery available for expensive items like graphics cards?",
-    "answer": "Yes, COD is available for every product. For high-value orders our rider may ask you to show a valid ID that matches the name on the order before handing over the parcel."
+    "answer": "Yes, COD is available for every product, for both delivery and store pick-up. Please prepare the exact amount when you receive or pick up your order."
   },
   {
     "category": "Orders & Payment",
     "question": "Can I cancel my order?",
-    "answer": "Yes, while the order status is still “Order placed”. Go to My Account → Orders and click Cancel Order. Once we start preparing your items (status “Preparing”), the order can no longer be cancelled online; please contact us right away and we'll do our best to help."
+    "answer": "Yes. While the order is still “Pending confirmation”, open My Account → My Purchases and cancel it right away. Once it is “Preparing” or “Ready to ship”, you can send a cancellation request instead, and the store approves or declines it. Shipped orders can't be cancelled. If you already paid online, a refund is opened automatically."
   },
   {
     "category": "Orders & Payment",
     "question": "How do I use a coupon code?",
-    "answer": "Claim a coupon on the home page while logged in, then select it in your cart before checkout. Only one coupon applies per order. Some coupons have a minimum spend or expire a few days after you claim them; you can see all of yours in My Account → Coupons."
+    "answer": "Claim a coupon on the home page while logged in. It's saved in My Account → Coupons, and you apply it from your cart before checkout. Only one coupon applies per order, and some coupons have a minimum spend or an expiry date."
   },
   {
     "category": "Orders & Payment",
     "question": "Do you issue official receipts?",
-    "answer": "Yes. Every order comes with an official receipt and the product's warranty card inside the box. Keep both, since they're needed for warranty claims."
+    "answer": "Yes. Every order comes with an official receipt and the product's warranty card inside the box. Keep both, since they're needed for returns and warranty claims."
   },
   {
     "category": "Delivery & Pick-Up",
@@ -42,22 +42,22 @@
   {
     "category": "Delivery & Pick-Up",
     "question": "Do you offer same-day delivery?",
-    "answer": "Yes. Orders confirmed before 2:00 PM are delivered the same day (until 8:00 PM) within our Cavite service area: Trece Martires, General Trias, Tanza, Naic, Indang, Amadeo and Dasmariñas. Orders after 2:00 PM, and deliveries to Metro Manila, Laguna and the rest of Cavite, arrive the next day."
+    "answer": "Yes. Orders placed before 2:00 PM are delivered the same day (by 8:00 PM) in Trece Martires, General Trias, Tanza, Naic, Indang, Amadeo and Dasmariñas. Orders after 2:00 PM, and deliveries to the rest of Cavite, Metro Manila and Laguna, arrive the next day by 8:00 PM. For GCash, Maya or bank transfer, the time counts from when you submit your payment. Your exact estimate is shown on the product page and at checkout."
   },
   {
     "category": "Delivery & Pick-Up",
     "question": "How much is the delivery fee?",
-    "answer": "A flat ₱50 per order. Delivery is free inside Paragon Village, for store pick-up, and whenever you use a free-delivery coupon such as FREESHIP."
+    "answer": "A flat ₱50 per order. Delivery is free when your default address is inside Paragon Village, for store pick-up, and when you apply a free-delivery coupon."
   },
   {
     "category": "Delivery & Pick-Up",
     "question": "Do you deliver outside Cavite?",
-    "answer": "Yes. Metro Manila and Laguna are next-day delivery. Other covered provinces take 2–5 business days through our partner courier. The delivery fee and estimated arrival are shown at checkout."
+    "answer": "Yes. Metro Manila and Laguna get next-day delivery (by 8:00 PM). Other provinces take 2–5 business days through our partner courier. The same ₱50 delivery fee applies, and the estimated arrival is shown at checkout."
   },
   {
     "category": "Delivery & Pick-Up",
     "question": "How does store pick-up work?",
-    "answer": "Choose Store Pick-Up at checkout. Pick-up is always free and orders are usually ready in 1–3 hours during store hours (9:00 AM – 8:00 PM daily). Orders placed after 6:00 PM are ready the next morning. Bring your order number and a valid ID. We hold pick-up orders for 7 days."
+    "answer": "Choose Store Pick-Up at checkout. Pick-up is free, and orders placed by 6:00 PM are usually ready within 3 hours; later orders are ready the next day by 12:00 noon. You'll be notified when your order is “Ready for pick-up”. Bring your order number and a valid ID to our store in Paragon Village, Brgy. Cabuco, Trece Martires City (daily 9:00 AM – 8:00 PM)."
   },
   {
     "category": "Delivery & Pick-Up",
@@ -67,7 +67,7 @@
   {
     "category": "Delivery & Pick-Up",
     "question": "How can I track my order?",
-    "answer": "Open My Account → Orders and click Track Order. The timeline shows each step: Order placed → Preparing → Ready for delivery / pick-up → Delivered → Completed. When your items arrive, click “Order received” to complete the order and unlock product reviews."
+    "answer": "Open My Account → My Purchases. Each order shows its status: Pending confirmation → Preparing → Ready to ship → Shipped → In transit → Out for delivery → Delivered → Completed (pick-up orders show Ready for pick-up → Picked up). Shipped orders have a Track order button with every update. When your items arrive, tap “Order received”; if you don't, the order is completed automatically after 3 days. Completed orders can be reviewed."
   },
   {
     "category": "Delivery & Pick-Up",
@@ -82,22 +82,22 @@
   {
     "category": "Warranty & Returns",
     "question": "What is your return and replacement policy?",
-    "answer": "Within 7 days of receiving your order you can request a return, replacement or refund for items that are defective, damaged on arrival, incorrect or missing parts. Change-of-mind returns are accepted within 7 days only if the item is unopened and still sealed. Submit a request from My Account → Support → Returns & refunds."
+    "answer": "You can request a return or refund within 7 days after your order is completed (received). It covers items that are defective, damaged on arrival, wrong or missing parts; change-of-mind returns are only accepted if the item is unopened and sealed. Open My Account → My Purchases → Returns, choose the order and attach photos. You can follow every step of the request there."
   },
   {
     "category": "Warranty & Returns",
     "question": "My item arrived damaged or wrong. What should I do?",
-    "answer": "Don't use the item. Take clear photos of the parcel, the box and the item, then submit a return request in My Account → Support → Returns & refunds within 7 days, attaching a photo. We'll arrange a replacement or refund once we verify it."
+    "answer": "Don't use the item. Take clear photos of the parcel, the box and the item, then request a return in My Account → My Purchases → Returns within 7 days, attaching the photos. We'll arrange a replacement or refund once we verify it."
   },
   {
     "category": "Warranty & Returns",
     "question": "How long do refunds take?",
-    "answer": "Once the returned item passes inspection (1–2 business days), refunds are sent within 3–5 business days to your original payment method. COD orders are refunded through GCash, Maya or bank transfer."
+    "answer": "Once the request is approved (and a returned item passes inspection), the refund is sent to your original payment method, usually within 3–5 business days. COD orders are refunded through GCash, Maya or bank transfer. You can follow the refund status in My Account → My Purchases → Returns."
   },
   {
     "category": "Warranty & Returns",
     "question": "My item stopped working after 7 days. What should I do?",
-    "answer": "That's covered by the brand warranty. Submit a support ticket with the category “Warranty Claim”, your order number and a short description or video of the issue. We'll help you process the claim with the brand's service center, so you don't have to deal with it alone."
+    "answer": "That's covered by the brand warranty. Message us through Live Chat with your order number and a short description, photo or video of the issue, and we'll help you process the claim with the brand's service center."
   },
   {
     "category": "Warranty & Returns",
@@ -107,12 +107,12 @@
   {
     "category": "Products & Compatibility",
     "question": "How do I know if a part is compatible with my PC?",
-    "answer": "Check the specs on each product page (socket, memory type, power and size). If you're unsure, send us your current build through Live Chat or a support ticket. Our team will confirm compatibility before you buy, at no charge."
+    "answer": "Check the specs on each product page (socket, memory type, power and size). If you're unsure, ask the HEXORA AI assistant or send us your current build through Live Chat, and we'll check compatibility before you buy, at no charge."
   },
   {
     "category": "Products & Compatibility",
     "question": "What power supply do I need for a new graphics card?",
-    "answer": "Each graphics card page lists the recommended PSU wattage. As a guide, an RTX 4060-class card runs well on a quality 550W unit, while RTX 5080/5090-class cards need 850W–1000W and the right power connector. Ask us in Live Chat if you're not sure."
+    "answer": "Check the graphics card's specs for power requirements. As a general guide, an RTX 4060-class card runs well on a quality 550W unit, while high-end cards such as the RTX 5080/5090 class need 850W–1000W and the right power connector. Ask us in Live Chat if you're not sure."
   },
   {
     "category": "Products & Compatibility",
@@ -122,21 +122,21 @@
   {
     "category": "Products & Compatibility",
     "question": "Do you build or install PCs?",
-    "answer": "We focus on components and peripherals, but our technicians can install parts you buy from us when you choose Store Pick-Up. Ask in Live Chat to schedule it."
+    "answer": "We sell components and peripherals; PC building and installation aren't offered through the website. For help picking compatible parts for a build, ask the HEXORA AI assistant or our team in Live Chat."
   },
   {
     "category": "Products & Compatibility",
     "question": "An item is out of stock. When will it be back?",
-    "answer": "Stock is updated in real time on each product page. For restock dates or to reserve an incoming unit, message us through Live Chat or call 0912-365-4789."
+    "answer": "Stock is updated in real time on each product page. On an out-of-stock product, use “Notify me when available” and we'll send you one message when it's back in stock. You can also ask us in Live Chat."
   },
   {
     "category": "Account & Support",
     "question": "How do I contact customer support?",
-    "answer": "Call or text 0912-365-4789, email support@hexoratech.ph, or use Live Chat. Our specialists are available daily from 9:00 AM to 8:00 PM. Logged-in customers can also submit tickets and track every request in My Account → Support."
+    "answer": "Use Live Chat (the “Chat with us” button → Talk to a person), call or text 0912-365-4789, or email support@hexoratech.ph. Our team is available daily from 9:00 AM to 8:00 PM."
   },
   {
     "category": "Account & Support",
     "question": "How do I change my password or profile picture?",
-    "answer": "Go to My Account → Profile. You can update your name, email and mobile number, upload a profile picture, and change your password (at least 8 characters with uppercase, lowercase, a number and a special character)."
+    "answer": "Go to My Account → Profile. You can update your name, email and mobile number, upload a profile picture, and change your password."
   }
 ]

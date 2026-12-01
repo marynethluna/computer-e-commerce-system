@@ -5,18 +5,19 @@
 
 import { REVIEWABLE, canConfirmReceived } from './orderLifecycle.js';
 
-/** Delivered (by the courier/store) or completed (customer confirmed) orders can be rated. */
+/** Only completed orders (receipt confirmed by the customer, or automatically 3 days after delivery) can be rated. */
 export const REVIEWABLE_STATUSES = REVIEWABLE;
 export const isReviewable = (status) => REVIEWABLE_STATUSES.includes(String(status || '').toLowerCase());
 export const FINAL_STATUSES = ['completed', 'cancelled'];
 
-/** “Order received” is available once the order has shipped / is ready for pick-up, or was delivered. */
+/** “Order received” is available once the order is out for delivery / ready for pick-up, or was delivered. */
 export const canMarkReceived = (status, method = 'delivery') => canConfirmReceived({ status: String(status || '').toLowerCase(), delivery_method: method });
 
 const sameId = (a, b) => String(a) === String(b);
 
 /**
  * JanShop: SELECT id FROM orders WHERE user_id=? AND product_id=? AND status IN ('Delivered','Completed')
+ *          (here: status 'completed' only – see REVIEWABLE)
  *          AND id NOT IN (SELECT order_id FROM reviews) LIMIT 1
  * Here `reviews` are the user's existing reviews ({order_id, product_id}).
  * Returns the first eligible order, or null.

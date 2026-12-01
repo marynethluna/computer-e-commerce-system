@@ -10,14 +10,15 @@ import ReturnsPanel from '../../components/ReturnsPanel';
 import { PURCHASE_TABS, PAY_LABEL, OPEN_RETURN, REFUND_META, stepLabel, fmtDate, timeLeft } from '../../lib/orderStatus';
 import { TabHeader, ErrorBox } from './AccountLayout';
 import { OrdersIcon, SearchIcon, StoreIcon, TruckIcon, ClockIcon, CheckBadgeIcon, AlertIcon, BoxIcon } from '../../components/Icons';
+import { orderEta } from '../../lib/orderEta';
 
 const TAB_KEYS = PURCHASE_TABS.map(([k]) => k);
 const EMPTY = {
   all: ['No orders yet', 'When you place an order, you can follow every step here.'],
   to_pay: ['Nothing to pay', 'Orders paid with GCash, Maya or bank transfer wait here until the payment is verified.'],
   to_ship: ['Nothing to ship', 'Paid and Cash on Delivery orders appear here while the seller confirms and packs them.'],
-  to_receive: ['Nothing on the way', 'Shipped orders and orders ready for pick-up appear here.'],
-  to_review: ['Nothing to rate', 'Delivered orders you have not rated yet appear here.'],
+  to_receive: ['Nothing on the way', 'Shipped and delivered orders stay here until you confirm you received them.'],
+  to_review: ['Nothing to rate', 'Orders you confirmed as received (and have not rated yet) appear here.'],
 };
 
 /** Live "5h 12m left" for To Pay. */
@@ -33,13 +34,14 @@ function useNow(ms = 30000) {
 /** One line under the items that explains where the order is, per tab (seller progress, courier, deadline…). */
 function StatusLine({ o, now }) {
   const box = 'flex items-start gap-2 rounded-lg px-3 py-2 text-sm';
+  const eta = orderEta(o, now);
   if (o.tab === 'to_pay')
     return o.payment_status === 'verifying' ? (
       <p className={`${box} bg-primary-soft text-primary-ink`}><ClockIcon className="mt-0.5 h-4 w-4 shrink-0" /> Payment submitted (ref {o.payment_reference}) – the seller is verifying it.</p>
     ) : (
       <p className={`${box} bg-accent-soft text-accent-ink`}>
         <ClockIcon className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>Pay {peso(o.total)} via {PAY_LABEL[o.payment_method]} by <b>{fmtDate(o.payment_deadline)}</b> · {timeLeft(o.payment_deadline, now)}{o.payment_note ? ` · Previous payment rejected: ${o.payment_note}` : ''}</span>
+        <span>Pay {peso(o.total)} via {PAY_LABEL[o.payment_method]} by <b>{fmtDate(o.payment_deadline)}</b> · {timeLeft(o.payment_deadline, now)}{o.payment_note ? ` · Previous payment rejected: ${o.payment_note}` : ''}{eta ? <> · Pay now for <b>{eta.service.toLowerCase()}</b>: {eta.text}</> : null}</span>
       </p>
     );
   if (o.tab === 'to_ship') {
@@ -53,11 +55,21 @@ function StatusLine({ o, now }) {
           : 'Packed and ready – waiting for courier pick-up.';
     return (
       <div className="space-y-1.5">
-        <p className={`${box} ${o.status === 'pending' ? 'bg-raised text-muted' : 'bg-accent-soft text-accent-ink'}`}><BoxIcon className="mt-0.5 h-4 w-4 shrink-0" /> {msg}</p>
+        <p className={`${box} ${o.status === 'pending' ? 'bg-raised text-muted' : 'bg-accent-soft text-accent-ink'}`}><BoxIcon className="mt-0.5 h-4 w-4 shrink-0" /> <span>{msg}{eta ? <> · <b>{eta.service}: {eta.text}</b>{eta.late ? ' (running late – we’ll update you)' : ''}</> : null}</span></p>
         {o.cancel_request?.status === 'rejected' && <p className="px-1 text-xs text-muted">Cancellation declined: {o.cancel_request.response}</p>}
       </div>
     );
   }
+  if (o.tab === 'to_receive' && o.status === 'delivered')
+    return (
+      <p className={`${box} bg-success-soft text-success`}>
+        <CheckBadgeIcon className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>
+          <b>{o.delivery_method === 'pickup' ? 'Picked up' : 'Delivered'} {fmtDate(o.delivered_at)}</b> – tap <b>Order received</b> once you have checked your items.
+          {o.auto_confirm_at && <span className="block text-xs">If you don’t, the order is confirmed automatically on {fmtDate(o.auto_confirm_at)}. Return/refund requests open after confirmation ({o.return_window_days || 7} days).</span>}
+        </span>
+      </p>
+    );
   if (o.tab === 'to_receive') {
     if (o.delivery_method === 'pickup') return <p className={`${box} bg-accent-soft text-accent-ink`}><StoreIcon className="mt-0.5 h-4 w-4 shrink-0" /> Ready for pick-up at our Trece Martires store (daily 9 AM – 8 PM). Bring your order number.</p>;
     const sh = o.shipment || {};
@@ -67,13 +79,23 @@ function StatusLine({ o, now }) {
         <TruckIcon className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
           <b>{stepLabel(o.status)}</b> · {sh.courier} <span className="font-mono">{sh.tracking_number}</span>
-          {sh.estimated_delivery ? ` · Est. delivery ${fmtDate(sh.estimated_delivery, false)}` : ''}
+          {sh.estimated_delivery ? ` · Est. delivery ${fmtDate(sh.estimated_delivery, false)}` : eta ? ` · Est. delivery ${eta.text}` : ''}
           {last?.location ? ` · ${last.location}` : ''}
         </span>
       </p>
     );
   }
-  if (o.tab === 'to_review') return <p className={`${box} bg-success-soft text-success`}><CheckBadgeIcon className="mt-0.5 h-4 w-4 shrink-0" /> {o.delivery_method === 'pickup' ? 'Picked up' : 'Delivered'} {fmtDate(o.delivered_at, false)} – rate your items to help other builders.</p>;
+  if (o.tab === 'to_review' || (o.status === 'completed' && o.return_deadline))
+    return (
+      <p className={`${box} bg-success-soft text-success`}>
+        <CheckBadgeIcon className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>
+          {o.received_by === 'store' ? 'Picked up & paid' : 'Received'} {fmtDate(o.received_at || o.completed_at, false)}{o.received_by === 'auto' ? ' (confirmed automatically)' : ''}
+          {o.tab === 'to_review' ? ' – rate your items to help other builders.' : '.'}
+          <ReturnDeadline o={o} now={now} />
+        </span>
+      </p>
+    );
   if (o.status === 'cancelled')
     return (
       <p className={`${box} bg-danger-soft text-danger`}>
@@ -82,6 +104,18 @@ function StatusLine({ o, now }) {
       </p>
     );
   return null;
+}
+
+/** "Return/refund until Dec 8, 5:00 PM · 3d left" – or "Return period ended …" (the button is hidden then). */
+function ReturnDeadline({ o, now = Date.now(), block = true }) {
+  const until = o.return_deadline || o.return_until;
+  if (!until) return null;
+  const open = new Date(until).getTime() > now;
+  return (
+    <span className={`${block ? 'block' : ''} text-xs ${open ? '' : 'text-muted'}`}>
+      {open ? <>Return/refund requests until <b>{fmtDate(until)}</b> · {timeLeft(until, now)}</> : <>Return/refund period ended {fmtDate(until)}.</>}
+    </span>
+  );
 }
 
 /** Latest refund of a cancelled order, e.g. " · Refund approved ₱1,234". */
@@ -106,12 +140,11 @@ function OrderCard({ o, onChange, onReturnCreated, now }) {
         </span>
       </div>
       <ul className="divide-y divide-line-soft px-5">
-        {items.map((it) => (
-          <li key={`${it.product_id}:${it.sku || ''}`} className="flex items-center gap-4 py-3">
+        {items.map((it, idx) => (
+          <li key={`${it.product_id}:${idx}`} className="flex items-center gap-4 py-3">
             <span className="media-thumb h-16 w-16 p-1"><img src={imgSrc(it)} alt="" /></span>
             <div className="min-w-0 flex-1">
               <Link to={`/product/${it.product_id}`} className="line-clamp-1 text-sm font-medium hover:text-accent-ink">{it.product_name}</Link>
-              {it.variation && <p className="text-xs text-muted">Variation: <span className="text-fg">{it.variation}</span></p>}
               <p className="text-xs text-muted">x{it.quantity}</p>
               {(o.reviewed_product_ids || []).includes(it.product_id) && <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-success"><CheckBadgeIcon className="h-3.5 w-3.5" /> Rated</p>}
             </div>

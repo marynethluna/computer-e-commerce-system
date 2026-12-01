@@ -3,8 +3,8 @@ import { ORDER_STATUSES, PAYMENT_STATUSES } from '../services/orderLifecycle.js'
 
 /**
  * Port of Project A App\Models\Order + OrderItem (order items embedded).
- * Each item is a SNAPSHOT taken at checkout – later edits to the product's name, price, image or
- * variations never change it.
+ * Each item is a SNAPSHOT taken at checkout – later edits to the product's name, price or image never
+ * change it.
  */
 const orderItemSchema = new mongoose.Schema(
   {
@@ -13,9 +13,6 @@ const orderItemSchema = new mongoose.Schema(
     image: { type: String, default: '' },
     price: { type: Number, required: true }, // unit price at the time of purchase
     quantity: { type: Number, required: true, min: 1 },
-    variation: { type: String, default: '' }, // label of the chosen variation, e.g. "64GB (2×32GB) · Black" ('' = no variations)
-    sku: { type: String, default: '' },
-    attributes: { type: [{ _id: false, name: String, value: String }], default: [] },
     line_total: { type: Number, default: null }, // price × quantity
   },
   { _id: false }
@@ -62,6 +59,11 @@ const orderSchema = new mongoose.Schema(
     delivered_at: { type: Date, default: null },
     delivered_by: { type: String, enum: ['', 'courier', 'customer', 'pickup'], default: '' },
     completed_at: { type: Date, default: null },
+    // Official receipt confirmation (starts the return/refund period): the customer's "Order received", or automatic
+    received_at: { type: Date, default: null },
+    received_by: { type: String, enum: ['', 'customer', 'auto', 'store'], default: '' }, // store = pick-up handed over & paid at the counter
+    auto_confirm_at: { type: Date, default: null }, // delivered_at + AUTO_COMPLETE_DAYS (set when marked delivered)
+    return_deadline: { type: Date, default: null }, // received_at + RETURN_WINDOW_DAYS
 
     // Cancellation + refund
     cancelled_at: { type: Date, default: null },
@@ -80,7 +82,7 @@ const orderSchema = new mongoose.Schema(
 
     // Inventory bookkeeping – guarantees stock is deducted once and restored once (services/inventoryService.js)
     inventory_status: { type: String, enum: ['none', 'reserved', 'committed', 'released'], default: 'none' },
-    inventory_moves: [{ _id: false, product_id: Number, sku: { type: String, default: '' }, qty: Number }],
+    inventory_moves: [{ _id: false, product_id: Number, qty: Number }],
     items: [orderItemSchema],
     subtotal: Number,
     delivery_fee: Number,
@@ -97,6 +99,15 @@ const orderSchema = new mongoose.Schema(
     delivery_notes: String,
     gift_note: String,
     preferred_delivery_time: String,
+    /** Delivery promise (services/deliveryEta.js) – "same-day for orders before 2 PM". Set when the order is placed;
+     *  online payments re-time it when the payment is submitted. The admin's shipment ETA overrides it once shipped. */
+    eta: {
+      type: new mongoose.Schema(
+        { method: String, zone: String, same_day: Boolean, cutoff_met: Boolean, days: Number, from: Date, by: Date, basis_at: Date, awaiting_payment: { type: Boolean, default: false } },
+        { _id: false }
+      ),
+      default: null,
+    },
     is_free_delivery: { type: Boolean, default: false },
     customer_name: String,
     customer_email: String,

@@ -221,9 +221,8 @@ export function Contact() {
     { icon: ChatIcon, title: 'Live chat', value: 'Chat with a PC specialist', hours: 'Daily, 9:00 AM – 8:00 PM', note: 'Average first reply under 5 minutes', action: <button type="button" onClick={chat.open} className="btn btn-primary h-10 w-full text-sm">Start chat</button> },
   ];
   const TOPICS = [
-    { icon: WrenchIcon, label: 'Submit a support ticket', text: 'Order issues, warranty claims, technical help', to: acct('/account/support?new=ticket') },
-    { icon: BoxIcon, label: 'Return & refund request', text: `Within ${POLICIES.returnDays} days of delivery`, to: acct('/account/orders?tab=returns') },
-    { icon: OrdersIcon, label: 'Track existing requests', text: 'Tickets, returns and feedback history', to: acct('/account/support?section=history') },
+    { icon: BoxIcon, label: 'Return & refund request', text: `Within ${POLICIES.returnDays} days after you confirm the order was received`, to: acct('/account/orders?tab=returns') },
+    { icon: OrdersIcon, label: 'Track your orders', text: 'Delivery status, returns and refunds', to: acct('/account/orders') },
     { icon: QuestionIcon, label: 'FAQ', text: 'Delivery, warranty, payments', to: '/faq' },
     { icon: ChatIcon, label: 'Live chat', text: 'Talk to us right now', onClick: chat.open },
   ];
@@ -340,7 +339,7 @@ export function Terms() {
         ['Delivery & pick-up', <>
           <ul>
             <li>Flat delivery fee of ₱{d.fee}; free inside {d.freeZone}, for store pick-up, or with a free-delivery coupon.</li>
-            <li>Same-day delivery for orders confirmed before {d.sameDayCutoff} within {d.sameDayArea.join(', ')}; next-day for {d.nextDayArea}. Delivery times are estimates and may be affected by weather, holidays or courier delays.</li>
+            <li>Same-day delivery (by 8:00 PM) for orders placed before {d.sameDayCutoff} – or paid before {d.sameDayCutoff} for GCash, Maya and bank transfer – within {d.sameDayArea.join(', ')}; next-day for {d.nextDayArea}; {d.provincial}. Orders after the cut-off add one day. The estimated delivery shown at checkout and on your order uses these rules. Delivery times are estimates and may be affected by weather, holidays or courier delays.</li>
             <li>Store pick-up orders are usually ready in {p.prepTime}; bring your order number and a valid ID. Unclaimed pick-ups are cancelled after {p.holdDays} days.</li>
             <li>Inspect the package seal on delivery. Report visible damage to the rider and to us within 24 hours.</li>
           </ul>
@@ -350,11 +349,11 @@ export function Terms() {
         </>],
         ['Warranty', <>
           <p>Every product carries its <strong>official manufacturer warranty</strong> (typically 1–3 years for GPUs, CPUs, monitors and peripherals; limited lifetime for many memory kits). Keep your official receipt and original box. Warranty doesn't cover physical damage, liquid damage, burnt components, removed or tampered serial stickers, overclocking/BIOS modifications beyond manufacturer specs, or normal wear.</p>
-          <p>For defects after the return window, submit a <em>Warranty Claim</em> ticket. We'll coordinate with the brand's service center on your behalf.</p>
+          <p>For defects after the return window, message us on <em>live chat</em> with your order number and photos (you can attach them in the chat). We'll coordinate with the brand's service center on your behalf.</p>
         </>],
         ['Returns, replacements & refunds', <>
           <ul>
-            <li>Within <strong>{POLICIES.returnDays} days of delivery or pick-up</strong>, request a replacement, return or refund for items that are defective (DOA), damaged on arrival, wrong, or missing parts.</li>
+            <li>Within <strong>{POLICIES.returnDays} days after the order is confirmed as received</strong> (you tap “Order received”, or it is confirmed automatically 3 days after delivery), request a replacement, return or refund for items that are defective (DOA), damaged on arrival, wrong, or missing parts.</li>
             <li>Change-of-mind returns are accepted within {POLICIES.returnDays} days only if the item is unopened with the factory seal intact.</li>
             <li>Items must include all accessories, manuals and packaging. Defects are verified in-store (1–2 business days).</li>
             <li>Approved refunds are sent within {POLICIES.refundDays} to your original payment method. COD orders are refunded via GCash, Maya or bank transfer.</li>
@@ -385,7 +384,7 @@ export function Privacy() {
           <ul>
             <li><strong>Account details:</strong> name, email, mobile number, password (stored only as a secure hash) and optional profile picture.</li>
             <li><strong>Order details:</strong> delivery addresses, items purchased, delivery preferences and notes, gift notes, and payment method. For GCash/Maya we store the mobile number you paid from; we never store card numbers or e-wallet PINs.</li>
-            <li><strong>Support data:</strong> tickets, return requests and photos you upload, live chat messages, feedback and product reviews.</li>
+            <li><strong>Support data:</strong> return requests and photos you upload, live chat messages and attachments, feedback and product reviews.</li>
             <li><strong>Technical data:</strong> a session cookie to keep you logged in and remember your cart, recent searches and theme preference.</li>
           </ul>
         </>],
@@ -393,7 +392,7 @@ export function Privacy() {
           <ul>
             <li>To process, deliver and support your orders, including sending updates by email or SMS.</li>
             <li>To verify payments, prevent fraud and handle returns, refunds and warranty claims.</li>
-            <li>To answer tickets and live chat, and to improve our catalogue and service from your feedback.</li>
+            <li>To answer live chat messages, and to improve our catalogue and service from your feedback.</li>
             <li>To send promotions, but only if you opt in. You can opt out anytime.</li>
           </ul>
         </>],

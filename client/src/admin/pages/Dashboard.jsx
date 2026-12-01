@@ -5,7 +5,7 @@ import { useAdmin } from '../AdminContext';
 import { imgSrc } from '../../lib/format';
 import Chart from '../charts';
 import { PageTitle, StatCard, Card, Badge, Loading, Stars, money, ago } from '../ui';
-import { CashIcon, OrdersIcon, UsersIcon, WrenchIcon, ReturnIcon, TruckIcon, StoreIcon, ArrowRight } from '../../components/Icons';
+import { CashIcon, OrdersIcon, UsersIcon, ClockIcon, ReturnIcon, TruckIcon, StoreIcon, ArrowRight } from '../../components/Icons';
 import { STATUS_META } from '../../lib/orderStatus';
 
 /** Order status → admin Orders section (7-section workflow). */
@@ -32,10 +32,10 @@ export default function Dashboard() {
         actions={<Link to="/admin/analytics" className="btn btn-secondary h-10 px-4 text-sm">Sales analytics <ArrowRight className="h-4 w-4" /></Link>}
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard label="Today's revenue" value={money(k.todayRevenue)} icon={CashIcon} tone="success" hint="Excl. cancelled" />
-        <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} />
+        <StatCard label="Today's revenue" value={money(k.todayRevenue)} icon={CashIcon} tone="success" hint={`Received & paid only · ${money(k.pendingRevenue || 0)} still pending`} />
+        <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} hint={`${k.receivedToday || 0} received today`} />
         <StatCard label="Customers" value={k.customers} icon={UsersIcon} tone="neutral" hint="Accounts" />
-        <Link to="/admin/tickets?status=open" className="contents"><StatCard label="Open tickets" value={k.openTickets} icon={WrenchIcon} tone={k.openTickets ? 'warning' : 'neutral'} hint="Incl. in progress" /></Link>
+        <Link to="/admin/orders?section=delivered" className="contents"><StatCard label="Pending revenue" value={money(k.pendingRevenue || 0)} icon={ClockIcon} tone="warning" hint={`${k.pendingOrders || 0} orders not yet received & paid`} /></Link>
         <Link to="/admin/returns?status=open" className="contents"><StatCard label="Pending returns" value={k.pendingReturns} icon={ReturnIcon} tone={k.pendingReturns ? 'danger' : 'neutral'} hint="Open requests" /></Link>
       </div>
 

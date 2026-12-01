@@ -278,6 +278,11 @@
   color: var(--hx-on-inverse);
   &:hover:not(:disabled) { opacity: 0.88; }
 }
+@utility btn-danger {
+  background-color: var(--hx-danger);
+  color: #fff;
+  &:hover:not(:disabled) { opacity: 0.9; }
+}
 @utility btn-danger-outline {
   border: 1px solid var(--hx-danger-line);
   color: var(--hx-danger);
@@ -432,3 +437,56 @@
 /* Sidebar nav scrolls on short screens; the scrollbar stays hidden until the list is hovered. */
 .hx-sidebar__scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .hx-sidebar__scroll:hover { scrollbar-color: var(--hx-line) transparent; }
+
+/* ───────── HEXORA AI Shopping Assistant (components/ChatWidget.jsx) ─────────
+ * Widget-scoped palette. Light accent #168DCE is used for fills/icons; text on an accent fill uses the
+ * AA-deepened brand blue (#0b79b8, the same value as --hx-primary) so white message text stays readable. */
+.hx-ai {
+  --ai-bg: #ffffff;
+  --ai-card: #f4f6f8;
+  --ai-text: #17212b;
+  --ai-muted: #65717d;
+  --ai-accent: #168dce;
+  --ai-accent-fill: #0b79b8;
+  --ai-on-accent: #ffffff;
+  --ai-line: rgb(23 33 43 / 0.09);
+  --ai-line-strong: rgb(23 33 43 / 0.18);
+  --ai-shadow: 0 18px 48px -12px rgb(16 24 32 / 0.28), 0 2px 8px rgb(16 24 32 / 0.08);
+}
+.dark .hx-ai {
+  --ai-bg: #101820;
+  --ai-card: #263442;
+  --ai-text: #ffffff;
+  --ai-muted: #b8c5d1;
+  --ai-accent: #60c5ff;
+  --ai-accent-fill: #60c5ff;
+  --ai-on-accent: #101820;
+  --ai-line: rgb(255 255 255 / 0.08);
+  --ai-line-strong: rgb(255 255 255 / 0.16);
+  --ai-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.3);
+}
+.hx-ai__feed { overscroll-behavior: contain; }
+/* slim scrollbar without the Windows arrow buttons */
+.hx-ai__feed::-webkit-scrollbar { width: 6px; }
+.hx-ai__feed::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.hx-ai__feed::-webkit-scrollbar-track { background: transparent; }
+.hx-ai__feed::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ai-muted) 35%, transparent); border-radius: 9999px; }
+.hx-ai__feed:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ai-muted) 60%, transparent); }
+@supports not selector(::-webkit-scrollbar) { .hx-ai__feed { scrollbar-width: thin; scrollbar-color: var(--ai-line) transparent; } }
+.hx-ai__md > * + * { margin-top: 0.5rem; }
+.hx-ai__md ul, .hx-ai__md ol { padding-left: 1.1rem; }
+.hx-ai__md ul { list-style: disc; }
+.hx-ai__md ol { list-style: decimal; }
+.hx-ai__md li + li { margin-top: 0.25rem; }
+.hx-ai__md li::marker { color: var(--ai-muted); }
+.hx-ai__md code { font-size: 0.85em; padding: 0.1em 0.35em; border-radius: 0.3rem; background: var(--ai-line); }
+.hx-ai__md a { color: var(--ai-accent); text-decoration: underline; text-underline-offset: 2px; }
+.hx-ai__dot { animation: hx-ai-dot 1.2s infinite ease-in-out; }
+.hx-ai__dot:nth-child(2) { animation-delay: 0.15s; }
+.hx-ai__dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes hx-ai-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+.hx-ai__panel { animation: hx-ai-in 0.18s ease-out; transform-origin: bottom right; }
+@keyframes hx-ai-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 639.98px) { .hx-ai__panel { animation-name: hx-ai-up; } }
+@keyframes hx-ai-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hx-ai__panel, .hx-ai__dot { animation: none; } }

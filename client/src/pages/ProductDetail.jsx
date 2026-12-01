@@ -3,13 +3,16 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ProductsAPI, CartAPI } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { useToast } from '../context/ToastContext';
-import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot } from '../lib/format';
+import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot, restockDay } from '../lib/format';
 import { Breadcrumb, Spinner, SectionHeader } from '../components/PageHeader';
 import { CartIcon, BoltIcon, ShieldIcon, CheckBadgeIcon, TruckIcon, StoreIcon, MinusIcon, PlusIcon } from '../components/Icons';
 import AddToCartButton from '../components/AddToCartButton';
-import VariantPicker, { matchVariant } from '../components/VariantPicker';
 import ProductCard from '../components/ProductCard';
+import NotifyMeForm from '../components/NotifyMeForm';
+import AlternativesCarousel from '../components/AlternativesCarousel';
 import ProductReviews from '../components/ProductReviews';
+import DeliveryPromise, { useNow, countdown } from '../components/DeliveryPromise';
+import { msUntilCutoff } from '../lib/deliveryEta';
 import { RatingInline } from '../components/Rating';
 import NotFound from './NotFound';
 import { categoryBySlug } from '../config/site';
@@ -17,7 +20,7 @@ import { categoryBySlug } from '../config/site';
 const ASSURANCES = [
   [ShieldIcon, 'Official warranty', 'Covered by the manufacturer'],
   [CheckBadgeIcon, '100% authentic', 'Brand-new, sealed parts'],
-  [TruckIcon, 'Same-day delivery', 'For orders before 2 PM'],
+  [TruckIcon, 'Same-day delivery', 'For orders before 2 PM'], // subtitle becomes a live countdown (see below)
   [StoreIcon, 'Free store pick-up', 'Ready in 1–3 hours'],
 ];
 
@@ -30,49 +33,35 @@ export default function ProductDetail() {
   const [product, setProduct] = useState(undefined);
   const [qty, setQty] = useState(1);
   const [buying, setBuying] = useState(false);
-  const [picked, setPicked] = useState({});
-  const [needPick, setNeedPick] = useState(false);
+  const now = useNow(30_000);
 
   useEffect(() => {
     setProduct(undefined);
     setQty(1);
-    setPicked({});
-    setNeedPick(false);
     ProductsAPI.byId(slug)
       .then((p) => {
+        // discontinued → closest replacement / parent category; renamed → current URL (the server sends a real
+        // 301 for direct page loads; this covers in-app navigation). replace = the old URL leaves the history.
+        if (p?.redirect?.url) {
+          const flash = p.discontinued
+            ? { type: 'info', message: p.redirect.type === 'product' ? `${p.discontinued.name} has been discontinued. Here is its closest replacement.` : `${p.discontinued.name} has been discontinued. Browse similar products below.` }
+            : undefined;
+          navigate(p.redirect.url, { replace: true, state: flash ? { flash } : undefined });
+          return;
+        }
         setProduct(p);
-        // a single-option product (e.g. only one model in stock) is pre-selected
-        const live = (p?.variants || []).filter((v) => v.is_active);
-        if (live.length === 1) setPicked(Object.fromEntries(live[0].attributes.map((a) => [a.name, a.value])));
       })
       .catch(() => setProduct(null));
-  }, [slug]);
+  }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (product === undefined) return <Spinner label="Loading product…" />;
   if (product === null) return <NotFound />;
 
-  const hasVariants = Boolean(product.has_variants);
-  const variant = hasVariants ? matchVariant(product, picked) : null;
-  const missing = hasVariants ? product.options.filter((o) => !picked[o.name]).map((o) => o.name.toLowerCase()) : [];
-  const stock = stockInfo(hasVariants ? (variant ? variant.stock : product.available_stock) : product.stock);
+  const stock = stockInfo(product.stock);
   const available = stock.n;
-  const price = variant ? variant.price : hasVariants ? product.price_min : product.price;
-  const ranged = hasVariants && !variant && product.price_max > product.price_min;
-  const pickVariant = (next) => {
-    setPicked(next);
-    setNeedPick(false);
-    const v = matchVariant(product, next);
-    if (v) setQty((q) => Math.max(1, Math.min(q, v.stock || 1)));
-  };
-  /** Selection must be complete before anything reaches the cart. */
-  const guard = () => {
-    if (hasVariants && !variant) {
-      setNeedPick(true);
-      showToast(`Please choose the ${missing.join(' and ')} first.`, false, 'Choose an option');
-      return false;
-    }
-    return true;
-  };
+  const price = product.price;
+  const productOut = !(product.in_stock ?? product.stock > 0);
+  const restock = productOut ? product.restock_date : null;
   const cat = categoryBySlug(product.category);
   // Manufacturer spec sheet (product.specs) framed by brand and warranty; a "Warranty" row in the sheet wins.
   const sheet = (product.specs || []).filter((s) => s?.label && s?.value).map((s) => [s.label, s.value]);
@@ -86,10 +75,9 @@ export default function ProductDetail() {
   /** Buy Now → POST /cart/add {redirect:'checkout'} → session.selected_cart = [id] → /checkout */
   const buyNow = async () => {
     if (!isLoggedIn) return navigate('/login');
-    if (!guard()) return;
     setBuying(true);
     try {
-      const d = await CartAPI.add(product.id, qty, 'checkout', variant?.sku);
+      const d = await CartAPI.add(product.id, qty, 'checkout');
       setCartCount(d.count);
       navigate(d.redirect || '/checkout');
     } catch (e) {
@@ -107,11 +95,12 @@ export default function ProductDetail() {
         {/* Image */}
         <div className="self-start lg:sticky lg:top-36">
           <div className="relative aspect-square overflow-hidden rounded-2xl border border-line bg-media">
-            <img src={variant?.image ? variant.image_url : imgSrc(product)} alt={variant ? `${product.name} – ${variant.label}` : product.name} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} className="h-full w-full object-contain p-10 mix-blend-multiply sm:p-14" />
+            <img src={imgSrc(product)} alt={product.name} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} className="h-full w-full object-contain p-10 mix-blend-multiply sm:p-14" />
             <div className="absolute left-4 top-4 flex gap-2">
               {product.is_new && <span className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary">New</span>}
               {product.is_best_seller && <span className="rounded-md bg-midnight px-2.5 py-1 text-xs font-semibold text-white">Best Seller</span>}
             </div>
+            {productOut && <span className="absolute bottom-4 left-4 rounded-md bg-midnight/85 px-2.5 py-1 text-xs font-semibold text-white">Out of stock</span>}
           </div>
         </div>
 
@@ -126,19 +115,15 @@ export default function ProductDetail() {
             <span className={`h-2 w-2 rounded-full ${toneDot[stock.tone]}`} aria-hidden="true" />
             {available > 5 ? 'In stock' : stock.label}
             <span className="font-normal text-muted">
-              · {hasVariants && !variant ? (available > 0 ? `${available} units across ${product.variants.filter((v) => v.is_active).length} options` : 'All options restocking soon') : available > 0 ? `${available} units available${variant ? ' in this option' : ''}` : 'Restocking soon'}
+              · {available > 0 ? `${available} units available` : restock ? `Expected back ${restockDay(restock)}` : 'Restock date to be announced'}
             </span>
           </p>
 
           <div className="mt-6 border-y border-line py-6">
             <p className="font-display text-4xl font-semibold tracking-tight text-fg">
               {peso(price)}
-              {ranged && <span className="ml-2 text-xl font-medium text-muted">– {peso(product.price_max)}</span>}
             </p>
-            <p className="mt-1.5 text-sm text-muted">
-              VAT inclusive · Ships same day for orders before 2 PM
-              {variant && <span className="ml-1.5 font-mono text-xs text-faint">SKU {variant.sku}</span>}
-            </p>
+            <p className="mt-1.5 text-sm text-muted">VAT inclusive</p>
           </div>
 
           {product.description && (
@@ -148,25 +133,24 @@ export default function ProductDetail() {
             </div>
           )}
 
-          {hasVariants && (
-            <div className={`mt-6 rounded-xl border p-4 transition-colors ${needPick ? 'border-warning bg-warning/10' : 'border-line'}`}>
-              <VariantPicker product={product} picked={picked} onPick={pickVariant} />
-              {needPick && <p className="mt-3 text-sm font-medium text-warning" role="alert">Choose the {missing.join(' and ')} to continue.</p>}
-            </div>
-          )}
-
           <div className="mt-7">
-            {hasVariants && !variant ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={guard} className="btn btn-primary h-12 text-[15px]">
-                  <CartIcon className="h-5 w-5" /> Add to Cart
-                </button>
-                <button type="button" onClick={buyNow} className="btn btn-inverse h-12 text-[15px]">
-                  <BoltIcon className="h-5 w-5" /> Buy Now
-                </button>
+            {productOut ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="button" disabled aria-disabled="true" className="btn h-12 flex-1 cursor-not-allowed border border-line bg-raised text-[15px] text-muted opacity-100!">
+                    Out of Stock
+                  </button>
+                  {restock && (
+                    <p className="text-sm text-muted">
+                      Expected restock: <span className="font-semibold text-fg">{restockDay(restock)}</span>
+                    </p>
+                  )}
+                </div>
+                <NotifyMeForm product={product} />
+                {product.alternatives?.length > 0 && (
+                  <a href="#alt-title" className="inline-flex text-sm font-medium text-primary-ink hover:text-primary-hover">See {product.alternatives.length} similar in-stock alternative{product.alternatives.length === 1 ? '' : 's'} ↓</a>
+                )}
               </div>
-            ) : available < 1 ? (
-              <button disabled className="btn h-12 w-full bg-raised text-faint opacity-100!">{variant ? `${variant.label} is out of stock – choose another option` : 'Temporarily unavailable'}</button>
             ) : (
               <>
                 <div className="mb-4 flex items-center gap-4">
@@ -183,7 +167,7 @@ export default function ProductDetail() {
                   <span className="text-xs text-muted">Max {available}</span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <AddToCartButton productId={product.id} sku={variant?.sku} qty={qty} size="lg">
+                  <AddToCartButton productId={product.id} qty={qty} size="lg">
                     <CartIcon className="h-5 w-5" /> Add to Cart
                   </AddToCartButton>
                   <button onClick={buyNow} disabled={buying} className="btn btn-inverse h-12 text-[15px]">
@@ -192,10 +176,11 @@ export default function ProductDetail() {
                 </div>
               </>
             )}
+            {!productOut && <DeliveryPromise />}
           </div>
 
           <ul className="mt-6 grid grid-cols-2 gap-3">
-            {ASSURANCES.map(([Icon, t, s]) => (
+            {ASSURANCES.map(([Icon, t, s]) => [Icon, t, t === 'Same-day delivery' && !productOut ? (msUntilCutoff(now) ? `Order within ${countdown(msUntilCutoff(now))}` : 'Today’s cut-off passed · arrives tomorrow') : s]).map(([Icon, t, s]) => (
               <li key={t} className="flex items-start gap-3 rounded-xl border border-line p-3.5">
                 <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div>
@@ -224,9 +209,11 @@ export default function ProductDetail() {
         </div>
       </div>
 
+      {productOut && <AlternativesCarousel products={product.alternatives} subtitle={`${product.name} is out of stock right now – these are ready to ship today.`} />}
+
       <ProductReviews productId={product.id} onChange={({ average, count }) => setProduct((p) => ({ ...p, rating_avg: average, rating_count: count }))} />
 
-      {product.related?.length > 0 && (
+      {!productOut && product.related?.length > 0 && (
         <section className="mt-20" aria-labelledby="related-title">
           <SectionHeader eyebrow="You may also like" title={<span id="related-title">Related products</span>} link={cat ? { to: `/category/${cat.slug}`, label: `More ${cat.title.toLowerCase()}` } : undefined} />
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

@@ -21,14 +21,14 @@ async function present(userId, orders) {
   const list = Array.isArray(orders) ? orders : [orders];
   const [reviews, returns, money] = await Promise.all([
     Review.find({ user_id: userId, order_id: { $in: list.map((o) => o._id) } }, { order_id: 1, product_id: 1 }).lean(),
-    ReturnRequest.find({ user_id: userId, order_number: { $in: list.map((o) => o.order_number) } }, { request_number: 1, order_number: 1, product_id: 1, sku: 1, status: 1, created_at: 1 }).lean(),
+    ReturnRequest.find({ user_id: userId, order_number: { $in: list.map((o) => o.order_number) } }, { request_number: 1, order_number: 1, product_id: 1, status: 1, created_at: 1 }).lean(),
     svc.moneyFor(list.map((o) => o._id)),
   ]);
   return list.map((o) =>
     svc.customerView(o, {
       ...money(o._id),
       reviewedIds: reviews.filter((r) => String(r.order_id) === String(o._id)).map((r) => r.product_id),
-      returns: returns.filter((r) => r.order_number === o.order_number).map((r) => ({ id: r._id, request_number: r.request_number, product_id: r.product_id, sku: r.sku || '', status: r.status, created_at: r.created_at })),
+      returns: returns.filter((r) => r.order_number === o.order_number).map((r) => ({ id: r._id, request_number: r.request_number, product_id: r.product_id, status: r.status, created_at: r.created_at })),
     })
   );
 }
@@ -70,7 +70,7 @@ export const receiveOrder = asyncHandler(async (req, res) => respond(req, res, a
 export const reviewItem = asyncHandler(async (req, res) => {
   const order = await Order.findOne(mine(req));
   if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
-  if (!REVIEWABLE.includes(order.status)) return res.status(409).json({ success: false, message: 'You can rate items once the order has been delivered.' });
+  if (!REVIEWABLE.includes(order.status)) return res.status(409).json({ success: false, message: 'You can rate items once you confirm the order was received.' });
   const productId = Number(req.body?.product_id);
   if (!order.items.some((i) => i.product_id === productId)) return res.status(422).json({ success: false, message: 'That product is not part of this order.' });
   const v = validateReview(req.body);
@@ -87,7 +87,6 @@ export const reviewItem = asyncHandler(async (req, res) => {
     throw e;
   }
   if (await Product.exists({ _id: productId })) await refreshProductRating(productId);
-  if (order.status === 'delivered') await svc.completeAfterReview(order._id, svc.customerActor(req));
   const fresh = await Order.findById(order._id);
   res.status(201).json({ success: true, message: 'Thanks for your review!', order: (await present(req.session.user_id, fresh))[0] });
 });

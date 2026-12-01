@@ -27,7 +27,7 @@ export default function AccountLayout() {
   const { loading, isLoggedIn, user } = useSession();
   const { pathname, search } = useLocation();
   if (loading) return <Spinner label="Loading your account…" />;
-  if (!isLoggedIn) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace state={{ flash: { type: 'error', message: 'Please log in to view your account.' } }} />;
+  if (!isLoggedIn) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace state={{ flash: { type: 'info', title: 'Log in to continue', message: 'Please log in to view your account.' } }} />;
 
   const link = ({ isActive }) =>
     `flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-primary-soft text-primary-ink' : 'text-muted hover:bg-raised hover:text-fg'}`;

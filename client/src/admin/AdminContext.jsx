@@ -1,19 +1,24 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AdminAPI } from '../lib/api';
+import { getTabRole, setTabRole } from '../lib/tabRole';
 
 const AdminContext = createContext(null);
 
 /** Admin session (separate from the customer session: req.session.admin_id). */
 export function AdminProvider({ children }) {
-  const [state, setState] = useState({ loading: true, admin: null });
+  const [state, setState] = useState({ loading: true, admin: null, customer: false });
   const [unread, setUnread] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
       const d = await AdminAPI.me();
-      setState({ loading: false, admin: d.isAdmin ? d.admin : null });
+      // customer = this TAB is being used as a signed-in customer → no admin panel here (lib/tabRole.js)
+      const customerTab = getTabRole() === 'customer' && Boolean(d.customer);
+      if (getTabRole() === 'customer' && !d.customer) setTabRole(''); // that customer has logged out meanwhile
+      if (!customerTab && d.isAdmin) setTabRole('admin');
+      setState({ loading: false, admin: d.isAdmin ? d.admin : null, customer: customerTab });
     } catch {
-      setState({ loading: false, admin: null });
+      setState({ loading: false, admin: null, customer: false });
     }
   }, []);
 
@@ -33,7 +38,10 @@ export function AdminProvider({ children }) {
     return () => clearInterval(t);
   }, [state.admin, refreshUnread]);
 
-  const setAdmin = (admin) => setState((s) => ({ ...s, admin }));
+  const setAdmin = (admin) => {
+    setTabRole(admin ? 'admin' : getTabRole() === 'admin' ? '' : getTabRole()); // login → admin tab · logout → neutral
+    setState((s) => ({ ...s, admin }));
+  };
   return <AdminContext.Provider value={{ ...state, refresh, setAdmin, unread, refreshUnread }}>{children}</AdminContext.Provider>;
 }
 

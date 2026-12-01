@@ -38,7 +38,7 @@ export default function DeliveryInfo() {
             <span className="rounded-full bg-subtle px-3 py-1 text-sm font-semibold">₱{d.fee} flat</span>
           </div>
           <ul className="mt-4 divide-y divide-line-soft">
-            <Row icon={ClockIcon} label={`Same-day cut-off: ${d.sameDayCutoff}`}>Orders confirmed before {d.sameDayCutoff} arrive the same day (until 8:00 PM). Orders after the cut-off ship the next morning.</Row>
+            <Row icon={ClockIcon} label={`Same-day cut-off: ${d.sameDayCutoff}`}>Orders placed before {d.sameDayCutoff} (GCash, Maya and bank transfer: paid before {d.sameDayCutoff}) arrive the same day by 8:00 PM. After the cut-off they arrive the next day – your exact delivery date is shown at checkout.</Row>
             <Row icon={PinIcon} label="Same-day service area">{d.sameDayArea.join(', ')} (Cavite). Next-day for {d.nextDayArea}.</Row>
             <Row icon={CashIcon} label="Delivery fee">₱{d.fee} per order. <span className="font-medium text-success">Free</span> inside {d.freeZone} or with a free-delivery coupon such as FREESHIP.</Row>
             <Row icon={CheckIcon} label="On arrival">Inspect the seal with the rider. COD orders are paid upon handover, and an official receipt is included.</Row>

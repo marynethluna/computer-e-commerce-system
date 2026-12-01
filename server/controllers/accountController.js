@@ -8,7 +8,6 @@ import Order from '../models/Order.js';
 import CustomerAddress from '../models/CustomerAddress.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
 import { hasUsesLeft } from '../services/promoService.js';
-import Ticket from '../models/Ticket.js';
 import ReturnRequest from '../models/ReturnRequest.js';
 import Feedback from '../models/Feedback.js';
 import ChatMessage from '../models/ChatMessage.js';
@@ -29,10 +28,9 @@ const addrJSON = (a) => ({ id: a._id, label: a.label, address: a.address, city: 
 /** GET /api/account/overview – order counters, current order, support overview */
 export const overview = asyncHandler(async (req, res) => {
   const uid = me(req);
-  const [orders, reviews, tickets, returns, feedback, chats] = await Promise.all([
+  const [orders, reviews, returns, feedback, chats] = await Promise.all([
     Order.find({ user_id: uid }).sort({ created_at: -1 }).lean(),
     Review.find({ user_id: uid }, { order_id: 1, product_id: 1 }).lean(),
-    Ticket.find({ user_id: uid }).select('status').lean(),
     ReturnRequest.find({ user_id: uid }).select('status').lean(),
     Feedback.countDocuments({ user_id: uid }),
     ChatMessage.countDocuments({ chat_key: `u:${uid}` }),
@@ -49,8 +47,6 @@ export const overview = asyncHandler(async (req, res) => {
     counts: { total: orders.length, ...counts },
     currentOrder: current && { ...current, id: current._id },
     support: {
-      openTickets: tickets.filter((t) => ['open', 'in_progress'].includes(t.status)).length,
-      totalTickets: tickets.length,
       pendingReturns: returns.filter((r) => OPEN_RETURN_STATUSES.includes(r.status)).length,
       totalReturns: returns.length,
       feedback,

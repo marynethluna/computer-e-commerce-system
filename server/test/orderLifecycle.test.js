@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTransition, customerCancelMode, purchaseTab, customerActions, returnWindow, needsRefund, awaitingPayment, migrateStatus, label } from '../services/orderLifecycle.js';
+import { checkTransition, customerCancelMode, purchaseTab, customerActions, returnWindow, needsRefund, awaitingPayment, migrateStatus, label, canConfirmReceived, autoConfirmAt } from '../services/orderLifecycle.js';
 import { checkReturnAction } from '../services/returnLifecycle.js';
 
 const base = { delivery_method: 'delivery', payment_method: 'cod', payment_status: 'cod_pending', items: [{ product_id: 1 }, { product_id: 2 }] };
@@ -41,7 +41,7 @@ test('only admins fulfil; customers cannot confirm, ship or complete for others'
   assert.equal(checkTransition(o('ready_to_ship', shipment), 'shipped', 'customer').ok, false);
   assert.equal(checkTransition(o('shipped'), 'in_transit', 'customer').ok, false);
   assert.equal(checkTransition(o('delivered'), 'completed', 'admin').ok, false);
-  assert.ok(checkTransition(o('shipped'), 'delivered', 'customer').ok); // "Order received" while in transit
+  assert.equal(canConfirmReceived(o('shipped')), false); // no "Order received" before out for delivery
 });
 
 test('store pick-up: ready_to_ship → delivered (picked up), never shipped', () => {
@@ -79,18 +79,49 @@ test('My Purchases tabs', () => {
   assert.equal(purchaseTab(o('ready_to_ship')), 'to_ship');
   assert.equal(purchaseTab(o('ready_to_ship', { delivery_method: 'pickup' })), 'to_receive');
   assert.equal(purchaseTab(o('out_for_delivery')), 'to_receive');
-  assert.equal(purchaseTab(o('delivered'), [1]), 'to_review');
+  assert.equal(purchaseTab(o('delivered'), [1]), 'to_receive'); // delivered but not yet confirmed
+  assert.equal(purchaseTab(o('completed'), [1]), 'to_review');
   assert.equal(purchaseTab(o('completed'), [1, 2]), 'completed');
   assert.equal(purchaseTab(o('cancelled')), 'cancelled');
 });
 
-test('return window counts from delivery', () => {
+test('"Order received" only from out for delivery', () => {
+  for (const st of ['pending', 'preparing', 'ready_to_ship', 'shipped', 'in_transit']) assert.equal(canConfirmReceived(o(st)), false, st);
+  assert.ok(canConfirmReceived(o('out_for_delivery')));
+  assert.ok(canConfirmReceived(o('delivered')));
+  assert.equal(canConfirmReceived(o('completed')), false);
+  assert.ok(canConfirmReceived(o('ready_to_ship', { delivery_method: 'pickup' })));
+});
+
+test('delivered → To Receive + Order received; auto-confirm 3 days after delivery', () => {
   const now = new Date('2026-11-20T00:00:00Z');
-  assert.ok(returnWindow(o('completed', { delivered_at: new Date('2026-11-15T00:00:00Z') }), 7, now).eligible);
-  assert.equal(returnWindow(o('completed', { delivered_at: new Date('2026-11-01T00:00:00Z') }), 7, now).eligible, false);
-  assert.equal(returnWindow(o('shipped'), 7, now).eligible, false);
   const a = customerActions(o('delivered', { delivered_at: now }), { reviewedIds: [], now });
-  assert.deepEqual([a.tab, a.review, a.return, a.receive, a.pay], ['to_review', true, true, true, false]);
+  assert.deepEqual([a.tab, a.receive, a.review, a.return, a.pay], ['to_receive', true, false, false, false]);
+  assert.equal(autoConfirmAt(o('delivered', { delivered_at: now }), 3).toISOString(), '2026-11-23T00:00:00.000Z');
+  assert.equal(autoConfirmAt(o('completed', { delivered_at: now }), 3), null);
+});
+
+test('return window: 7 days from the official confirmation, not from delivery', () => {
+  const now = new Date('2026-11-20T00:00:00Z');
+  // delivered long ago but confirmed only 2 days ago → still eligible
+  const late = o('completed', { delivered_at: new Date('2026-11-01T00:00:00Z'), received_at: new Date('2026-11-18T00:00:00Z') });
+  const w = returnWindow(late, 7, now);
+  assert.ok(w.eligible);
+  assert.equal(w.until.toISOString(), '2026-11-25T00:00:00.000Z');
+  // confirmed 8 days ago → closed
+  assert.equal(returnWindow(o('completed', { received_at: new Date('2026-11-12T00:00:00Z') }), 7, now).eligible, false);
+  // exactly at the deadline → still open; a second later → closed
+  assert.ok(returnWindow(o('completed', { received_at: new Date('2026-11-13T00:00:00Z') }), 7, now).eligible);
+  assert.equal(returnWindow(o('completed', { received_at: new Date('2026-11-12T23:59:59Z') }), 7, now).eligible, false);
+  // not yet confirmed → no returns yet, even though delivered
+  const d = returnWindow(o('delivered', { delivered_at: now }), 7, now);
+  assert.equal(d.eligible, false);
+  assert.ok(d.pending_confirmation);
+  assert.equal(returnWindow(o('shipped'), 7, now).eligible, false);
+  // older orders without received_at fall back to completed_at
+  assert.ok(returnWindow(o('completed', { completed_at: new Date('2026-11-19T00:00:00Z') }), 7, now).eligible);
+  const c = customerActions(late, { reviewedIds: [], now });
+  assert.deepEqual([c.tab, c.review, c.return, c.receive], ['to_review', true, true, false]);
 });
 
 test('legacy statuses migrate', () => {
@@ -115,4 +146,12 @@ test('return requests: review → approve (return) → ship → receive → refu
   assert.ok(checkReturnAction({ ...r, status: 'under_review', info_request: { message: 'Photo of serial please' } }, 'respond', 'customer').ok);
   assert.equal(checkReturnAction({ status: 'submitted', request_type: 'refund', require_return: false }, 'approve', 'admin').to, 'approved');
   assert.equal(checkReturnAction({ status: 'approved', request_type: 'replacement', require_return: false }, 'complete', 'admin').to, 'completed');
+});
+
+test('pick-up: the store completes the order itself once it is picked up AND paid', () => {
+  const pick = (extra) => o('delivered', { delivery_method: 'pickup', ...extra });
+  assert.equal(checkTransition(pick({ payment_status: 'paid' }), 'completed', 'admin').ok, true);
+  assert.equal(checkTransition(pick({ payment_method: 'gcash', payment_status: 'paid' }), 'completed', 'admin').ok, true);
+  assert.equal(checkTransition(pick({ payment_status: 'cod_pending' }), 'completed', 'admin').ok, false, 'cash not collected yet');
+  assert.equal(checkTransition(o('delivered', { payment_status: 'paid' }), 'completed', 'admin').ok, false, 'delivery orders still need the customer or the auto-confirm');
 });

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as products from '../controllers/productController.js';
 import * as cart from '../controllers/cartController.js';
 import * as auth from '../controllers/authController.js';
+import * as pwReset from '../controllers/passwordResetController.js';
 import * as checkout from '../controllers/checkoutController.js';
 import * as orders from '../controllers/orderController.js';
 import * as coupons from '../controllers/couponController.js';
@@ -11,7 +12,10 @@ import { getSession, clearRecentSearches } from '../controllers/sessionControlle
 import * as account from '../controllers/accountController.js';
 import * as support from '../controllers/supportController.js';
 import * as notifications from '../controllers/notificationController.js';
-import { customerAuth } from '../middleware/customerAuth.js';
+import * as assistant from '../controllers/assistantController.js';
+import { customerAuth, notInAdminTab } from '../middleware/customerAuth.js';
+import { rateLimit } from '../middleware/rateLimit.js';
+import { ai } from '../config/ai.js';
 
 const r = Router();
 
@@ -26,24 +30,28 @@ r.get('/brands', products.getBrands);
 r.get('/products', products.getProducts);
 r.get('/products/category/:cat', products.getProductsByCategory);
 r.get('/products/:id', products.getProductById);
+r.post('/products/:id/notify', products.notifyWhenAvailable); // "Notify me when available" (guests too)
 
 /* ── Reviews (JanShop reviews table: completed-order buyers only) ── */
 r.get('/products/:id/reviews', reviews.listReviews);
 r.post('/products/:id/reviews', customerAuth, reviews.createReview);
 
 /* ── Cart (Project A routes/web.php, 1:1) – public, session-based ── */
-r.get('/cart', cart.index); //                  GET  /cart
-r.get('/cart/count', cart.count);
-r.get('/cart/clear', cart.clear); //            GET  /cart/clear
-r.post('/cart/add', cart.add); //               POST /cart/add
-r.post('/cart-ajax', cart.ajax); //             POST /cart-ajax
-r.get('/cart-actions.php', cart.add); //        legacy aliases kept from Project A
-r.post('/cart-actions.php', cart.add);
-r.post('/cart-actions-ajax.php', cart.ajax);
+r.get('/cart', notInAdminTab, cart.index); //                  GET  /cart
+r.get('/cart/count', notInAdminTab, cart.count);
+r.get('/cart/clear', notInAdminTab, cart.clear); //            GET  /cart/clear
+r.post('/cart/add', notInAdminTab, cart.add); //               POST /cart/add
+r.post('/cart-ajax', notInAdminTab, cart.ajax); //             POST /cart-ajax
+r.get('/cart-actions.php', notInAdminTab, cart.add); //        legacy aliases kept from Project A
+r.post('/cart-actions.php', notInAdminTab, cart.add);
+r.post('/cart-actions-ajax.php', notInAdminTab, cart.ajax);
 
 /* ── Auth (session, Project A AuthController) ── */
-r.post('/auth/login', auth.login);
-r.post('/auth/register', auth.register);
+r.post('/auth/login', notInAdminTab, auth.login);
+r.post('/auth/register', notInAdminTab, auth.register);
+r.post('/auth/forgot', notInAdminTab, pwReset.forgotPassword);
+r.post('/auth/reset/verify', notInAdminTab, pwReset.verifyReset);
+r.post('/auth/reset', notInAdminTab, pwReset.resetPassword);
 r.get('/auth/logout', auth.logout);
 r.post('/auth/logout', auth.logout);
 
@@ -76,24 +84,24 @@ r.put('/addresses/:id', customerAuth, account.updateAddress);
 r.post('/addresses/:id/default', customerAuth, account.setDefaultAddress);
 r.delete('/addresses/:id', customerAuth, account.deleteAddress);
 
-/* ── Support (tickets, returns, feedback, live chat, FAQs) ── */
+/* ── Support (returns, feedback, live chat, FAQs) ── */
 r.get('/faqs', support.listFaqs);
 r.get('/feedback/options', support.feedbackOptions);
 r.post('/feedback', support.createFeedback);
-r.get('/chat', support.chatMessages);
-r.post('/chat', support.chatSend);
-r.get('/tickets/options', support.ticketOptions);
-r.get('/tickets', customerAuth, support.listTickets);
-r.post('/tickets', customerAuth, support.createTicket);
-r.get('/tickets/:id', customerAuth, support.showTicket);
-r.post('/tickets/:id/reply', customerAuth, support.replyTicket);
-r.post('/tickets/:id/close', customerAuth, support.setTicketOpen(false));
-r.post('/tickets/:id/reopen', customerAuth, support.setTicketOpen(true));
+/* AI Shopping Assistant (Gemini RAG) – separate from the live-support chat below; open to guests and admin tabs
+ * (read-only product advice), rate-limited per session + IP */
+const askLimit = rateLimit({
+  name: 'ai-ask',
+  windows: () => [[60_000, ai.ratePerMin], [3_600_000, ai.ratePerHour]],
+  message: "You're sending questions a bit fast – please wait a moment and try again.",
+});
+r.post('/chat/ask', askLimit, assistant.ask);
+r.get('/chat', notInAdminTab, support.chatMessages);
+r.post('/chat', notInAdminTab, support.chatSend);
 r.get('/returns/eligible', customerAuth, support.returnEligible);
 r.get('/returns', customerAuth, support.listReturns);
 r.post('/returns', customerAuth, support.createReturn);
 r.post('/returns/:id/ship', customerAuth, support.returnStep('ship'));
 r.post('/returns/:id/respond', customerAuth, support.returnStep('respond'));
-r.get('/support/history', customerAuth, support.supportHistory);
 
 export default r;

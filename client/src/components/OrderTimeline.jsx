@@ -1,5 +1,6 @@
 import { STATUS_META, stepLabel, TRACK_STEPS, PAYMENT_META, paymentLabel, RETURN_META, fmtDate } from '../lib/orderStatus';
 import { CheckIcon, CloseIcon, TruckIcon, PinIcon } from './Icons';
+import { orderEta } from '../lib/orderEta';
 
 const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const lastAt = (order, status) => [...(order.status_history || [])].reverse().find((h) => h.status === status)?.at;
@@ -71,7 +72,7 @@ export function TrackingTimeline({ order }) {
         <div><dt className="text-xs text-muted">Courier</dt><dd className="font-medium">{sh.courier || '—'}</dd></div>
         <div><dt className="text-xs text-muted">Tracking no.</dt><dd className="font-mono font-medium">{sh.tracking_number || '—'}</dd></div>
         <div><dt className="text-xs text-muted">Status</dt><dd className="font-medium text-accent-ink">{stepLabel(order.status, order.delivery_method)}</dd>{sh.shipped_at && <dd className="text-[11px] text-muted">Shipped {fmtDate(sh.shipped_at, false)}</dd>}</div>
-        <div><dt className="text-xs text-muted">{order.delivered_at ? 'Delivered' : 'Estimated delivery'}</dt><dd className="font-medium">{order.delivered_at ? fmtDate(order.delivered_at) : sh.estimated_delivery ? fmtDate(sh.estimated_delivery, false) : '—'}</dd></div>
+        <div><dt className="text-xs text-muted">{order.delivered_at ? 'Delivered' : 'Estimated delivery'}</dt><dd className="font-medium">{order.delivered_at ? fmtDate(order.delivered_at) : sh.estimated_delivery ? fmtDate(sh.estimated_delivery, false) : orderEta(order)?.text || '—'}</dd></div>
       </dl>
       <ol className="grid grid-cols-4" aria-label="Shipping progress">
         {TRACK_STEPS.map((s, i) => {

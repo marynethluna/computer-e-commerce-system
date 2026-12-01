@@ -14,8 +14,7 @@ import { CartIcon, TrashIcon, MinusIcon, PlusIcon, TagIcon, ChevronDown } from '
  *  - checkbox selection + recalc() done client-side (same formula as the Blade JS)
  *  - qty / remove / coupon via POST /api/cart-ajax actions
  *  - "Proceed to Checkout" submits the selected line keys (sel[]) to /checkout
- *  - HEXORA: a line is identified by its KEY ("19", or "47:SKU" for a chosen variation), so two variations of
- *    one product are separate lines with their own price and stock limit
+ *  - each line is identified by its KEY (the product id as a string, e.g. "19")
  */
 const K = (ci) => ci.key ?? String(ci.id);
 export default function Cart() {
@@ -76,7 +75,7 @@ export default function Cart() {
     try {
       const d = await CartAPI.ajax('update', { key, qty: q });
       if (d.success) {
-        if (d.qty !== q) showToast(d.available > 0 ? `Only ${d.available} unit${d.available > 1 ? 's' : ''} available${it.variation ? ` for ${it.variation}` : ' for this item'}.` : 'This item is out of stock.', false, 'Stock limit reached');
+        if (d.qty !== q) showToast(d.available > 0 ? `Only ${d.available} unit${d.available > 1 ? 's' : ''} available for this item.` : 'This item is out of stock.', false, 'Stock limit reached');
         setItems((L) => L.map((i) => (K(i) === key ? { ...i, qty: d.qty, stock: d.available ?? i.stock, line_total: i.price * d.qty } : i)));
       }
     } finally {
@@ -121,7 +120,7 @@ export default function Cart() {
     if (selected.size === 0) return showToast('Please select at least one item before checkout.', false, 'No items selected');
     const qs = new URLSearchParams();
     const short = items.find((i) => selected.has(K(i)) && i.qty > i.stock);
-    if (short) return showToast(short.stock > 0 ? `Only ${short.stock} left of ${short.name}${short.variation ? ` (${short.variation})` : ''}. Lower the quantity to continue.` : `${short.name}${short.variation ? ` (${short.variation})` : ''} is out of stock. Remove it to continue.`, false, 'Not enough stock');
+    if (short) return showToast(short.stock > 0 ? `Only ${short.stock} left of ${short.name}. Lower the quantity to continue.` : `${short.name} is out of stock. Remove it to continue.`, false, 'Not enough stock');
     items.filter((i) => selected.has(K(i))).forEach((i) => qs.append('sel[]', K(i)));
     navigate(`/checkout?${qs}`);
   };
@@ -171,13 +170,8 @@ export default function Cart() {
                         <div className="min-w-0">
                           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">{brandOf(ci)} · {ci.category}</p>
                           <Link to={`/product/${ci.slug || ci.id}`} className="mt-0.5 block font-medium text-fg hover:text-primary-ink">{ci.name}</Link>
-                          {ci.variation && (
-                            <p className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-md bg-raised px-2 py-0.5 text-xs text-fg">
-                              {ci.attributes?.length ? ci.attributes.map((a) => <span key={a.name}><span className="text-muted">{a.name}:</span> {a.value}</span>) : ci.variation}
-                            </p>
-                          )}
                           {ci.unavailable ? (
-                            <p className="mt-1 text-xs font-medium text-danger">No longer available – please remove it{ci.sku ? '' : ' and choose an option on the product page'}.</p>
+                            <p className="mt-1 text-xs font-medium text-danger">No longer available – please remove it.</p>
                           ) : short ? (
                             <p className="mt-1 text-xs font-medium text-danger">{ci.stock > 0 ? `Only ${ci.stock} left – lower the quantity` : 'Out of stock'}</p>
                           ) : (

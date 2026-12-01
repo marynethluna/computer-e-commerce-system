@@ -1,0 +1,5 @@
+Delete these files from your project (they belonged to the removed variations feature):
+
+client/src/components/VariantPicker.jsx
+server/test/variants.test.js
+server/data/product_variants.json

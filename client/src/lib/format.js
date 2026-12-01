@@ -19,3 +19,6 @@ export const stockInfo = (stock) => {
 };
 export const toneText = { success: 'text-success', warning: 'text-warning', danger: 'text-danger' };
 export const toneDot = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' };
+
+/** "Dec 15, 2026" for an expected restock date (API only sends dates that are today or later). */
+export const restockDay = (d) => (d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }) : '');

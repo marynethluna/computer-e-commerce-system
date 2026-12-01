@@ -104,6 +104,14 @@ export const register = asyncHandler(async (req, res) => {
 
 /** GET|POST /api/auth/logout – forget user keys + flush session (guest cart is cleared; DB cart remains) */
 export const logout = asyncHandler(async (req, res) => {
+  const adminId = req.session?.admin_id;
+  if (adminId) {
+    // an admin is signed in too (admin panel in another tab) – end only the customer part, keep the admin signed in
+    await new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
+    req.session.admin_id = adminId;
+    await new Promise((resolve) => req.session.save(() => resolve()));
+    return res.json({ success: true, redirect: '/' });
+  }
   await destroySession(req);
   res.clearCookie(process.env.SESSION_NAME || 'luntiang_session');
   res.json({ success: true, redirect: '/' });

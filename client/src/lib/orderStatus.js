@@ -23,8 +23,8 @@ export const STATUS_META = {
   shipped: { label: 'Shipped', tone: T.primary, color: 'var(--hx-primary)', desc: 'Handed over to the courier.' },
   in_transit: { label: 'In transit', tone: T.primary, color: '#38bdf8', desc: 'On the way to your area.' },
   out_for_delivery: { label: 'Out for delivery', tone: T.primary, color: '#6366f1', desc: 'The rider is delivering it today.' },
-  delivered: { label: 'Delivered', tone: T.success, color: '#22c55e', desc: 'Delivered. Confirm once you have it and rate your items.' },
-  completed: { label: 'Completed', tone: T.success, color: 'var(--hx-success)', desc: 'Order received. Thank you for shopping with us!' },
+  delivered: { label: 'Delivered', tone: T.success, color: '#22c55e', desc: 'Delivered. Tap “Order received” once you have it – it is confirmed automatically after 3 days.' },
+  completed: { label: 'Completed', tone: T.success, color: 'var(--hx-success)', desc: 'You confirmed receipt (or it was confirmed automatically). Rate your items – returns/refunds are open for 7 days from receipt.' },
   cancelled: { label: 'Cancelled', tone: T.danger, color: 'var(--hx-danger)', desc: 'This order was cancelled.' },
 };
 export const stepLabel = (status, method) =>

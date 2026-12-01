@@ -7,7 +7,7 @@ import { peso, imgSrc } from '../../lib/format';
 import { Spinner } from '../../components/PageHeader';
 import OrderTimeline, { StatusBadge } from '../../components/OrderTimeline';
 import { TabHeader, ErrorBox } from './AccountLayout';
-import { OrdersIcon, ClockIcon, BoxIcon, TruckIcon, CheckIcon, ChatIcon, WrenchIcon, StarIcon, ArrowRight, ReturnIcon } from '../../components/Icons';
+import { OrdersIcon, ClockIcon, BoxIcon, TruckIcon, CheckIcon, ChatIcon, StarIcon, ReturnIcon } from '../../components/Icons';
 
 const COUNTERS = [
   { key: 'to_pay', label: 'To Pay', icon: ClockIcon, tone: 'text-accent-ink bg-accent-soft' },
@@ -83,11 +83,6 @@ export default function Overview() {
           <h2 id="support-h" className="mb-4 text-lg font-semibold">Support overview</h2>
           <ul className="space-y-3 text-sm">
             <li className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary-ink"><WrenchIcon className="h-[18px] w-[18px]" /></span>
-              <span className="flex-1">Open tickets</span>
-              <span className="font-semibold">{s.openTickets}<span className="font-normal text-muted"> / {s.totalTickets}</span></span>
-            </li>
-            <li className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/15 text-warning"><BoxIcon className="h-[18px] w-[18px]" /></span>
               <span className="flex-1">Pending returns</span>
               <span className="font-semibold">{s.pendingReturns}<span className="font-normal text-muted"> / {s.totalReturns}</span></span>
@@ -104,10 +99,9 @@ export default function Overview() {
             </li>
           </ul>
           <div className="mt-5 grid grid-cols-2 gap-2">
-            <Link to="/account/support?new=ticket" className="btn btn-secondary h-10 text-sm">New ticket</Link>
             <button type="button" onClick={chat.open} className="btn btn-secondary h-10 text-sm">Live chat</button>
+            <Link to="/account/orders?tab=returns" className="btn btn-secondary h-10 text-sm">Returns</Link>
           </div>
-          <Link to="/account/support" className="mt-3 flex items-center justify-center gap-1 text-sm font-medium text-primary-ink hover:text-primary-hover">View request history <ArrowRight className="h-4 w-4" /></Link>
         </section>
       </div>
     </>

@@ -9,6 +9,7 @@ import { passwordProblem, isValidEmail } from '../../services/passwordRules.js';
 const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
 
 export const login = asyncHandler(async (req, res) => {
+  if (req.get('X-Tab-Role') === 'customer' && req.session?.user_id) return fail(res, 'Access denied. Admin pages are for store staff only.', 403);
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   const password = String(req.body?.password ?? '');
   if (!email || !password) return fail(res, 'Please enter your email and password.');
@@ -27,10 +28,13 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const me = asyncHandler(async (req, res) => {
-  if (!req.session?.admin_id) return res.json({ isAdmin: false, admin: null });
+  // customer: a customer is signed in too – a tab that is being used as that customer gets "Access denied" (client/src/lib/tabRole.js)
+  const customer = Boolean(req.session?.user_id);
+  if (req.get('X-Tab-Role') === 'customer' && customer) return res.json({ isAdmin: false, admin: null, customer });
+  if (!req.session?.admin_id) return res.json({ isAdmin: false, admin: null, customer });
   const admin = await Admin.findById(req.session.admin_id);
-  if (!admin) { delete req.session.admin_id; return res.json({ isAdmin: false, admin: null }); }
-  res.json({ isAdmin: true, admin });
+  if (!admin) { delete req.session.admin_id; return res.json({ isAdmin: false, admin: null, customer }); }
+  res.json({ isAdmin: true, admin, customer });
 });
 
 /** PUT /api/admin/profile { first_name, last_name, email, current_password?, new_password?, confirm_password? } */

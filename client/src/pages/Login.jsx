@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { setTabRole } from '../lib/tabRole';
 import { useSession } from '../context/SessionContext';
 import AuthCard, { Alert, inputCls } from './AuthCard';
 import { EyeIcon, EyeOffIcon } from '../components/Icons';
@@ -22,6 +23,7 @@ export default function Login() {
     setAlert(null);
     try {
       const d = await api.post('/auth/login', { ...form, redirect: params.get('redirect') || undefined });
+      setTabRole('customer');
       await refresh();
       const next = params.get('next');
       navigate(next && next.startsWith('/') && !next.startsWith('//') ? next : d.redirect || '/products', { replace: true, state: { flash: { type: 'success', message: `Welcome back, ${d.user.first_name}!` } } });
@@ -51,7 +53,7 @@ export default function Login() {
         </div>
         <button disabled={busy} className="btn btn-primary h-12 w-full text-[15px]">{busy ? 'Signing in…' : 'Log in'}</button>
         <div className="flex items-center justify-between pt-1">
-          <Link to="/contact" className="text-sm font-medium text-primary-ink hover:text-primary-hover">Forgot password?</Link>
+          <Link to="/forgot-password" className="text-sm font-medium text-primary-ink hover:text-primary-hover">Forgot password?</Link>
           <Link to="/register" className="text-sm font-medium text-primary-ink hover:text-primary-hover">Create account →</Link>
         </div>
       </form>

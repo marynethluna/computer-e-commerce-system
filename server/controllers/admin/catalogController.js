@@ -1,6 +1,6 @@
 /** Port of Project A Admin\ProductController + PromotionController. */
 import mongoose from 'mongoose';
-import Product, { syncFromVariants, variantLabel } from '../../models/Product.js';
+import Product from '../../models/Product.js';
 import StockMovement from '../../models/StockMovement.js';
 import { reservedMap, recordAdjustment, adjustStock, StockError } from '../../services/inventoryService.js';
 import { adminActor } from '../../services/orderService.js';
@@ -10,6 +10,10 @@ import { heldSlots, isLimited } from '../../services/promoService.js';
 import { asyncHandler } from '../../helpers/asyncHandler.js';
 import { saveDataUrl, removeUpload } from '../../helpers/uploads.js';
 import { LOW_STOCK } from './dashboardController.js';
+import StockAlert from '../../models/StockAlert.js';
+import OutboundMessage from '../../models/OutboundMessage.js';
+import { suggestReplacement, isSellable, redirectFor } from '../../services/catalogRules.js';
+import { processStockAlerts, waitingCounts } from '../../services/stockAlertService.js';
 
 const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
 export const CATEGORIES = ['Monitor', 'GPU', 'CPU', 'RAM', 'Keyboard', 'Mouse', 'Headset'];
@@ -21,18 +25,22 @@ export const listProducts = asyncHandler(async (req, res) => {
   const q = {};
   if (search) q.$or = [{ name: new RegExp(String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }, { brand: new RegExp(String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }];
   if (category) q.category = category;
-  if (status === 'active') q.is_active = true;
-  if (status === 'inactive') q.is_active = false;
+  if (status === 'active') Object.assign(q, { is_active: true, discontinued_at: null });
+  if (status === 'inactive') q.$and = [{ $or: [{ is_active: false }, { discontinued_at: { $ne: null } }] }];
+  if (status === 'discontinued') q.discontinued_at = { $ne: null };
   if (stock === 'out') q.stock = 0;
+  if (stock === 'attention') q.stock = { $lte: LOW_STOCK }; // needs restock = out of stock + low stock
   if (stock === 'low') q.stock = { $gt: 0, $lte: LOW_STOCK };
   if (stock === 'available') q.stock = { $gt: LOW_STOCK };
-  const [docs, all, reserved] = await Promise.all([Product.find(q).sort({ _id: 1 }), Product.find().select('stock is_active').lean(), reservedMap()]);
+  const [docs, all, reserved] = await Promise.all([Product.find(q).sort({ _id: 1 }), Product.find().select('stock is_active discontinued_at name').lean(), reservedMap()]);
+  const alerts = await waitingCounts(docs.map((d) => d._id));
+  const names = new Map(all.map((p) => [p._id, p.name]));
   // on hand = `stock` (already excludes reserved units); reserved = held by orders waiting for confirmation
   const rows = docs.map((d) => {
     const p = d.toJSON();
-    const r = reserved.get(p.id) || { total: 0, bySku: {} };
-    p.reserved = r.total;
-    if (p.variants) p.variants = p.variants.map((v) => ({ ...v, reserved: r.bySku[v.sku] || 0 }));
+    p.reserved = reserved.get(p.id) || 0;
+    p.alerts_waiting = alerts.get(p.id) || 0;
+    if (p.replacement_product_id) p.replacement_name = names.get(p.replacement_product_id) || `#${p.replacement_product_id}`;
     return p;
   });
   res.json({
@@ -41,7 +49,8 @@ export const listProducts = asyncHandler(async (req, res) => {
       available: all.filter((p) => p.stock > LOW_STOCK).length,
       lowStock: all.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK).length,
       outOfStock: all.filter((p) => p.stock <= 0).length,
-      active: all.filter((p) => p.is_active).length,
+      active: all.filter((p) => p.is_active && !p.discontinued_at).length,
+      discontinued: all.filter((p) => p.discontinued_at).length,
     },
     lowStockThreshold: LOW_STOCK,
     categories: CATEGORIES,
@@ -63,59 +72,28 @@ function readSpecs(raw) {
   return [rows, null];
 }
 
-const SKU_RX = /^[A-Z0-9][A-Z0-9-]{1,39}$/;
 /**
- * Variations arrive as [{ sku, attributes: [{name, value}], price, stock, image?, is_active }]. Every variation
- * must use the same option names (e.g. Capacity + Colour), combinations and SKUs must be unique.
+ * Expected restock date from the admin form: '' / null → none, 'YYYY-MM-DD' → that day (noon Manila time, so it
+ * reads as the same calendar day everywhere). Past dates are rejected – shoppers must never see a stale promise.
  */
-async function readVariants(raw, existing) {
-  if (raw === undefined || raw === null) return [undefined, null];
-  if (!Array.isArray(raw)) return [null, 'Variations must be a list.'];
-  if (raw.length > 50) return [null, 'Please keep it to 50 variations or fewer.'];
-  const out = [];
-  let names = null;
-  for (const [i, v] of raw.entries()) {
-    const n = `Variation ${i + 1}`;
-    const sku = String(v?.sku ?? '').trim().toUpperCase();
-    if (!SKU_RX.test(sku)) return [null, `${n}: SKU must be 2–40 letters, digits or dashes.`];
-    const attributes = [].concat(v?.attributes || []).map((a) => ({ name: String(a?.name ?? '').trim(), value: String(a?.value ?? '').trim() })).filter((a) => a.name || a.value);
-    if (!attributes.length || attributes.length > 5) return [null, `${n} (${sku}): add 1–5 options such as Capacity: 1TB or Colour: Black.`];
-    const bad = attributes.find((a) => !a.name || !a.value || a.name.length > 30 || a.value.length > 60);
-    if (bad) return [null, `${n} (${sku}): every option needs a name (≤ 30 characters) and a value (≤ 60).`];
-    const key = attributes.map((a) => a.name.toLowerCase()).join('|');
-    if (new Set(attributes.map((a) => a.name.toLowerCase())).size !== attributes.length) return [null, `${n} (${sku}): an option name is repeated.`];
-    if (names === null) names = key;
-    else if (names !== key) return [null, `${n} (${sku}): all variations must use the same options in the same order (${out[0].attributes.map((a) => a.name).join(', ')}).`];
-    const price = Number(v?.price), stock = Number(v?.stock);
-    if (!Number.isFinite(price) || price <= 0 || price > 1_000_000) return [null, `${n} (${sku}): price must be a positive amount.`];
-    if (!Number.isInteger(stock) || stock < 0 || stock > 100000) return [null, `${n} (${sku}): stock must be a whole number (0 or more).`];
-    if (out.some((o) => o.sku === sku)) return [null, `SKU ${sku} is used twice.`];
-    const combo = attributes.map((a) => a.value.toLowerCase()).join('|');
-    if (out.some((o) => o.attributes.map((a) => a.value.toLowerCase()).join('|') === combo)) return [null, `Two variations have the same options (${attributes.map((a) => a.value).join(' · ')}).`];
-    const prev = existing?.variants?.find((x) => x.sku === sku);
-    let image = prev?.image || '';
-    if (typeof v?.image === 'string' && v.image.startsWith('data:')) image = { upload: v.image };
-    else if (v?.image === '' || v?.image === null) image = '';
-    out.push({ sku, attributes, price: Math.round(price * 100) / 100, stock, image, is_active: v?.is_active === undefined ? true : Boolean(v.is_active) });
-  }
-  // SKUs are unique across the whole catalogue (also enforced by a unique index)
-  const clash = await Product.findOne({ _id: { $ne: existing?._id ?? -1 }, $or: [{ 'variants.sku': { $in: out.map((v) => v.sku) } }, { sku: { $in: out.map((v) => v.sku) } }] }, { name: 1, sku: 1, variants: 1 }).lean();
-  if (clash) {
-    const s = out.find((v) => v.sku === clash.sku || clash.variants?.some((x) => x.sku === v.sku))?.sku;
-    return [null, `SKU ${s} is already used by ${clash.name}.`];
-  }
-  return [out, null];
+const manilaDay = (d) => new Date(new Date(d).getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+export function readRestockDate(raw, label = 'Restock date', prev = null) {
+  if (raw === undefined) return [undefined, null];
+  if (raw === null || raw === '') return [null, null];
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw));
+  // unchanged value → keep it (or quietly drop it once that day has passed) so old dates never block a save
+  if (m && prev && manilaDay(prev) === `${m[1]}-${m[2]}-${m[3]}`) return [manilaDay(prev) < manilaDay(Date.now()) ? null : prev, null];
+  const d = m ? new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00+08:00`) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== `${m[1]}-${m[2]}-${m[3]}`) return [null, `${label} must be a valid date.`];
+  const today = manilaDay(Date.now());
+  if (`${m[1]}-${m[2]}-${m[3]}` < today) return [null, `${label} can't be in the past.`];
+  if (d.getTime() - Date.now() > 2 * 365 * 864e5) return [null, `${label} must be within the next 2 years.`];
+  return [d, null];
 }
 
 async function readProduct(b, existing) {
   const name = String(b.name ?? '').trim(), brand = String(b.brand ?? '').trim(), description = String(b.description ?? '').trim();
-  const [variants, varErr] = await readVariants(b.variants, existing);
-  if (varErr) return [null, varErr];
-  const withVariants = variants ? variants.length > 0 : Boolean(existing?.variants?.length);
-  const price = withVariants ? 1 : Number(b.price), stock = withVariants ? 0 : Number(b.stock);
-  const sku = String(b.sku ?? existing?.sku ?? '').trim().toUpperCase();
-  if (sku && !SKU_RX.test(sku)) return [null, 'Product SKU must be 2–40 letters, digits or dashes.'];
-  if (sku && (await Product.exists({ _id: { $ne: existing?._id ?? -1 }, $or: [{ sku }, { 'variants.sku': sku }] }))) return [null, `SKU ${sku} is already used by another product.`];
+  const price = Number(b.price), stock = Number(b.stock);
   if (name.length < 3 || name.length > 100) return [null, 'Product name must be 3–100 characters.'];
   if (!brand || brand.length > 50) return [null, 'Please enter the brand.'];
   if (!CATEGORIES.includes(b.category)) return [null, 'Please choose a category.'];
@@ -125,8 +103,30 @@ async function readProduct(b, existing) {
   if (!existing && !b.image) return [null, 'Please upload a product image.'];
   const [specs, specErr] = readSpecs(b.specs);
   if (specErr) return [null, specErr];
-  const priceStock = withVariants ? {} : { price, stock };
-  return [{ name, brand, category: b.category, description, sku, ...(variants ? { variants } : {}), ...(specs ? { specs } : {}), ...priceStock, is_best_seller: Boolean(b.is_best_seller), is_new: Boolean(b.is_new), is_featured: Boolean(b.is_featured), is_active: b.is_active === undefined ? true : Boolean(b.is_active) }, null];
+  const [restock, restockErr] = readRestockDate(b.restock_date, 'Expected restock date', existing?.restock_date);
+  if (restockErr) return [null, restockErr];
+  return [{ name, brand, category: b.category, description, ...(specs ? { specs } : {}), price, stock, is_best_seller: Boolean(b.is_best_seller), is_new: Boolean(b.is_new), is_featured: Boolean(b.is_featured), is_active: b.is_active === undefined ? true : Boolean(b.is_active), ...(restock !== undefined ? { restock_date: restock } : {}) }, null];
+}
+
+/**
+ * Discontinue / reinstate (edit form). b.discontinued (bool), b.replacement = 'auto' | 'category' | <product id>,
+ * b.discontinued_reason. Returns the fields to set, or an error. 'auto' picks the closest active product now
+ * (same category, nearest price, in stock preferred) and stores it, so the 301 target is stable.
+ */
+async function readLifecycle(b, cur) {
+  if (b.discontinued === undefined) return [{}, null];
+  if (!b.discontinued) return [{ discontinued_at: null, discontinued_reason: '', replacement_product_id: null }, null];
+  const reason = String(b.discontinued_reason ?? cur.discontinued_reason ?? '').trim().slice(0, 200);
+  const choice = b.replacement === undefined || b.replacement === null || b.replacement === '' ? 'auto' : String(b.replacement);
+  let replacement = null;
+  if (choice === 'auto') replacement = (await suggestReplacement(cur))?._id ?? null;
+  else if (choice !== 'category') {
+    const target = await Product.findById(Number(choice)).lean();
+    if (!target || target._id === cur._id) return [null, 'Choose another product as the replacement.'];
+    if (!isSellable(target)) return [null, `${target.name} is not on sale – choose an active product, or redirect to the category.`];
+    replacement = target._id;
+  }
+  return [{ discontinued_at: cur.discontinued_at || new Date(), discontinued_reason: reason, replacement_product_id: replacement, is_featured: false }, null];
 }
 
 export const createProduct = asyncHandler(async (req, res) => {
@@ -135,16 +135,13 @@ export const createProduct = asyncHandler(async (req, res) => {
   const last = await Product.findOne().sort({ _id: -1 }).select('_id').lean();
   const id = (last?._id || 0) + 1;
   const image = await saveDataUrl(req.body.image, 'products');
-  await uploadVariantImages(data.variants);
   const actor = await adminActor(req);
   let product;
   await mongoose.connection.transaction(async (session) => {
     product = new Product({ _id: id, ...data, image, slug: `${slugify(data.name)}-${id}` });
-    syncFromVariants(product);
     await product.save({ session });
     // opening balance in the stock ledger
-    const rows = product.variants.length ? product.variants.map((v) => ({ sku: v.sku, label: variantLabel(v), delta: v.stock, balance: v.stock, type: 'initial', note: 'Opening stock' })) : [{ sku: '', delta: product.stock, balance: product.stock, type: 'initial', note: 'Opening stock' }];
-    await recordAdjustment(product, rows, actor, session);
+    await recordAdjustment(product, [{ delta: product.stock, balance: product.stock, type: 'initial', note: 'Opening stock' }], actor, session);
   });
   res.status(201).json({ success: true, message: `${product.name} added.`, product });
 });
@@ -152,49 +149,34 @@ export const createProduct = asyncHandler(async (req, res) => {
 export const updateProduct = asyncHandler(async (req, res) => {
   const product = await Product.findById(Number(req.params.id));
   if (!product) return fail(res, 'Product not found', 404);
-  const [data, err] = await readProduct(req.body || {}, product);
+  // Stock is NOT edited here: new units come in through Restocking (receive), damaged/lost units are written off
+  // under Products → Stock, and orders move it automatically – so every change has its own ledger entry.
+  const [data, err] = await readProduct({ ...(req.body || {}), stock: product.stock }, product);
   if (err) return fail(res, err);
+  delete data.stock;
   if (req.body.image) {
     const url = await saveDataUrl(req.body.image, 'products');
     await removeUpload(product.image);
     product.image = url;
   }
-  if (data.name !== product.name) product.slug = `${slugify(data.name)}-${product._id}`;
-  await uploadVariantImages(data.variants);
-  const actor = await adminActor(req);
-  const note = String(req.body.stock_note ?? '').trim().slice(0, 200) || 'Stock edited in the product form';
-  let saved;
-  try {
-    // Re-read inside the transaction: stock deltas are computed against the CURRENT values, and a concurrent
-    // checkout touching the same product makes one side retry instead of silently overwriting the other.
-    await mongoose.connection.transaction(async (session) => {
-      const cur = await Product.findById(product._id).session(session);
-      if (data.variants) {
-        const reserved = (await reservedMap([cur._id])).get(cur._id)?.bySku || {};
-        const removed = cur.variants.filter((v) => !data.variants.some((n) => n.sku === v.sku) && reserved[v.sku]);
-        if (removed.length) throw new StockError(`${removed[0].sku} has ${reserved[removed[0].sku]} unit(s) reserved by open orders – deactivate it instead of deleting it.`);
-      }
-      const before = cur.variants.length ? new Map(cur.variants.map((v) => [v.sku, v.stock])) : new Map([['', cur.stock]]);
-      Object.assign(cur, data, { image: product.image, slug: product.slug });
-      syncFromVariants(cur);
-      await cur.save({ session });
-      const after = cur.variants.length ? cur.variants.map((v) => ({ sku: v.sku, label: variantLabel(v), stock: v.stock })) : [{ sku: '', label: '', stock: cur.stock }];
-      const changes = after.map((a) => ({ sku: a.sku, label: a.label, delta: a.stock - (before.get(a.sku) ?? 0), balance: a.stock, type: before.has(a.sku) ? 'adjustment' : 'initial', note: before.has(a.sku) ? note : 'New variation – opening stock' }));
-      for (const [sku, qty] of before) if (sku && !after.some((a) => a.sku === sku) && qty) changes.push({ sku, label: 'removed', delta: -qty, balance: 0, type: 'adjustment', note: 'Variation removed' });
-      await recordAdjustment(cur, changes, actor, session);
-      saved = cur;
-    });
-  } catch (e) {
-    if (e instanceof StockError) return fail(res, e.message, 409);
-    if (e?.code === 11000) return fail(res, 'One of the SKUs is already used by another product.', 409);
-    throw e;
+  const [life, lifeErr] = await readLifecycle(req.body || {}, product);
+  if (lifeErr) return fail(res, lifeErr);
+  // a rename changes the URL – remember the old one so it keeps working (301 → new slug)
+  const prevSlugs = new Set(product.previous_slugs || []);
+  if (data.name !== product.name) {
+    if (product.slug) prevSlugs.add(product.slug);
+    product.slug = `${slugify(data.name)}-${product._id}`;
+    prevSlugs.delete(product.slug);
   }
-  res.json({ success: true, message: `${saved.name} updated.`, product: saved });
+  // Only catalogue fields are written ($set) – the live stock counter is never overwritten by a stale form.
+  const saved = await Product.findByIdAndUpdate(product._id, { $set: { ...data, ...life, image: product.image, slug: product.slug, previous_slugs: [...prevSlugs].slice(-20) } }, { new: true, runValidators: true });
+  // back in stock → send waiting alerts now; discontinued → close them (with the replacement link)
+  await processStockAlerts({ productIds: [saved._id] }).catch((e) => console.warn('Stock alerts failed:', e.message));
+  const msg = life.discontinued_at && !product.discontinued_at
+    ? `${saved.name} is discontinued – removed from the store; its page now redirects to ${(await redirectFor(saved)).url}.`
+    : life.discontinued_at === null && product.discontinued_at ? `${saved.name} is back on sale.` : `${saved.name} updated.`;
+  res.json({ success: true, message: msg, product: saved });
 });
-
-async function uploadVariantImages(variants) {
-  for (const v of variants || []) if (v.image && typeof v.image === 'object') v.image = await saveDataUrl(v.image.upload, 'products');
-}
 
 /** GET /api/admin/products/:id/stock – stock ledger (latest first) + reserved units */
 export const stockHistory = asyncHandler(async (req, res) => {
@@ -202,38 +184,71 @@ export const stockHistory = asyncHandler(async (req, res) => {
   const product = await Product.findById(id).lean();
   if (!product) return fail(res, 'Product not found', 404);
   const [rows, reserved] = await Promise.all([StockMovement.find({ product_id: id }).sort({ at: -1, _id: -1 }).limit(300).lean(), reservedMap([id])]);
-  res.json({ product: { id, name: product.name, stock: product.stock, variants: (product.variants || []).map((v) => ({ sku: v.sku, label: variantLabel(v), stock: v.stock, is_active: v.is_active })) }, reserved: reserved.get(id) || { total: 0, bySku: {} }, movements: rows.map((m) => ({ ...m, id: m._id })) });
+  res.json({ product: { id, name: product.name, stock: product.stock }, reserved: reserved.get(id) || 0, movements: rows.map((m) => ({ ...m, id: m._id })) });
 });
 
-/** POST /api/admin/products/:id/stock { sku?, quantity (+ restock / − write-off), note } – atomic, logged */
+/**
+ * POST /api/admin/products/:id/stock { quantity (negative), note } – write-off of damaged / lost / missing units.
+ * Atomic and logged. New stock is added through Restocking (Restock → Confirm), not here.
+ */
 export const adjustProductStock = asyncHandler(async (req, res) => {
   const b = req.body || {};
   const product = await Product.findById(Number(req.params.id)).lean();
   if (!product) return fail(res, 'Product not found', 404);
   const qty = Number(b.quantity);
-  if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 100000) return fail(res, 'Enter a whole number of units to add (or a negative number to remove).');
+  if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 100000) return fail(res, 'Enter a whole number of units to write off.');
+  if (qty > 0) return fail(res, 'New stock is added through Restocking: click Restock on the product and confirm the quantity.');
   const note = String(b.note ?? '').trim().slice(0, 200);
-  if (note.length < 3) return fail(res, 'Add a short note (e.g. "Supplier delivery DR-1043" or "Damaged unit").');
-  const sku = String(b.sku ?? '').trim().toUpperCase();
-  if (product.variants?.length && !product.variants.some((v) => v.sku === sku)) return fail(res, 'Choose the variation to adjust.');
-  if (!product.variants?.length && sku) return fail(res, 'This product has no variations.');
+  if (note.length < 3) return fail(res, 'Add a short reason (e.g. "Damaged in storage" or "Missing after stock count").');
   const actor = await adminActor(req);
   let balance;
   try {
     await mongoose.connection.transaction(async (session) => {
-      balance = await adjustStock(product, sku, qty, session, actor, note);
+      balance = await adjustStock(product, qty, session, actor, note);
     });
   } catch (e) {
     if (e instanceof StockError) return fail(res, e.message, 409);
     throw e;
   }
-  res.json({ success: true, message: `${qty > 0 ? 'Added' : 'Removed'} ${Math.abs(qty)} unit(s) – ${balance} available to sell.`, product: await Product.findById(product._id) });
+  res.json({ success: true, message: `Wrote off ${Math.abs(qty)} unit(s) – ${balance} available to sell.`, product: await Product.findById(product._id) });
+});
+
+/** GET /api/admin/products/:id/replacement – the closest active product (what 'auto' would pick right now). */
+export const replacementSuggestion = asyncHandler(async (req, res) => {
+  const product = await Product.findById(Number(req.params.id)).lean();
+  if (!product) return fail(res, 'Product not found', 404);
+  const s = await suggestReplacement(product);
+  res.json({ suggestion: s ? { id: s._id, name: s.name, price: s.price, stock: s.stock, slug: s.slug } : null, category: product.category });
+});
+
+/** GET /api/admin/stock-alerts?product_id=&status=waiting|notified|closed – restock alert subscribers + their messages */
+export const listStockAlerts = asyncHandler(async (req, res) => {
+  const q = {};
+  if (req.query.product_id) q.product_id = Number(req.query.product_id);
+  if (['waiting', 'notified', 'closed'].includes(req.query.status)) q.status = req.query.status;
+  const rows = await StockAlert.find(q).sort({ created_at: -1 }).limit(300).lean();
+  const msgs = new Map((await OutboundMessage.find({ _id: { $in: rows.map((r) => r.message_id).filter(Boolean) } }, { status: 1, error: 1, sent_at: 1 }).lean()).map((m) => [String(m._id), m]));
+  const counts = await StockAlert.aggregate([{ $match: req.query.product_id ? { product_id: Number(req.query.product_id) } : {} }, { $group: { _id: '$status', n: { $sum: 1 } } }]);
+  res.json({
+    alerts: rows.map((r) => ({ ...r, id: r._id, delivery: r.message_id ? msgs.get(String(r.message_id)) || null : null })),
+    counts: Object.fromEntries(counts.map((c) => [c._id, c.n])),
+    transport: process.env.MESSAGE_WEBHOOK_URL ? 'webhook' : 'log',
+  });
+});
+
+/** POST /api/admin/stock-alerts/run – check every waiting alert now (also runs every minute). */
+export const runStockAlerts = asyncHandler(async (_req, res) => {
+  const r = await processStockAlerts();
+  res.json({ success: true, ...r, message: r.notified || r.closed ? `${r.notified} back-in-stock message(s) sent, ${r.closed} alert(s) closed.` : 'Nothing to send – every waiting item is still out of stock.' });
 });
 
 export const toggleProduct = asyncHandler(async (req, res) => {
   const product = await Product.findById(Number(req.params.id));
   if (!product) return fail(res, 'Product not found', 404);
-  product.is_active = !product.is_active;
+  if (product.discontinued_at) {
+    // older "discontinued" products: Reactivate puts them back on sale (discontinuing is no longer offered in the admin – use Deactivate)
+    Object.assign(product, { discontinued_at: null, discontinued_reason: '', replacement_product_id: null, is_active: true });
+  } else product.is_active = !product.is_active;
   await product.save();
   res.json({ success: true, message: `${product.name} ${product.is_active ? 'activated' : 'deactivated'}.`, product });
 });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createMemoryRepo } from './memoryRepo.js';
-import { buildCartIndex, addToCart, cartAjax, clearCart, mergeGuestCart, purchasableUnits, numberFormat } from '../services/cartService.js';
+import { buildCartIndex, addToCart, cartAjax, clearCart, mergeGuestCart, purchasableUnits, numberFormat, normalizeCart } from '../services/cartService.js';
 
 const products = JSON.parse(fs.readFileSync(new URL('../data/janshop_products.json', import.meta.url)));
 const promos = [
@@ -133,34 +133,21 @@ test('invalid action', async () => {
   assert.deepEqual(await cartAjax({}, { action: 'nope' }, repoFor()), { success: false, message: 'Invalid action' });
 });
 
-/* ───────── HEXORA: product variations ───────── */
-const variantRepo = () => {
-  const product = { _id: 47, name: 'Keychron K2', price: 4990, stock: 7, is_active: true, variants: [
-    { sku: 'K2-RED', attributes: [{ name: 'Switch', value: 'Red' }], price: 4990, stock: 5, is_active: true },
-    { sku: 'K2-BRN', attributes: [{ name: 'Switch', value: 'Brown' }], price: 5290, stock: 2, is_active: true },
-    { sku: 'K2-BLU', attributes: [{ name: 'Switch', value: 'Blue' }], price: 4990, stock: 9, is_active: false },
-  ] };
-  const base = repoFor();
-  return { ...base, findActiveProduct: async (id) => (id === 47 ? product : base.findActiveProduct(id)), findProduct: async (id) => (Number(id) === 47 ? product : base.findProduct(id)), findProductsByIds: async (ids) => new Map(ids.includes(47) ? [[47, product]] : []) };
-};
-
-test('variations: an option must be chosen, inactive options are refused', async () => {
-  const repo = variantRepo();
-  const s = {};
-  assert.match((await cartAjax(s, { action: 'add', id: 47, qty: 1 }, repo)).message, /choose an option/);
-  assert.match((await cartAjax(s, { action: 'add', id: 47, sku: 'K2-BLU', qty: 1 }, repo)).message, /no longer available/);
-  assert.equal((await cartAjax(s, { action: 'add', id: 47, sku: 'k2-red', qty: 1 }, repo)).success, true);
+/* ───────── Carts saved while product variations existed ───────── */
+test('old variation lines are folded into one line per product', async () => {
+  const repo = repoFor();
+  const s = { cart: [{ id: 19, sku: 'OLD-A', qty: 1 }, { id: 19, sku: 'OLD-B', qty: 2 }, { id: 25, qty: 1 }], selected_cart: ['19:OLD-A', '25'] };
+  const page = await buildCartIndex(s, repo);
+  assert.deepEqual(page.cartItems.map((c) => [c.id, c.key, c.qty, c.selected]), [[19, '19', 3, true], [25, '25', 1, true]]);
+  assert.equal(page.cartItems.some((c) => 'sku' in c || 'variation' in c), false);
+  await cartAjax(s, { action: 'add', id: 19, sku: 'IGNORED', qty: 1 }, repo);
+  assert.deepEqual(s.cart, [{ id: 19, qty: 4 }, { id: 25, qty: 1 }]);
+  await cartAjax(s, { action: 'remove', key: '19:OLD-A' }, repo);
+  assert.deepEqual(s.cart, [{ id: 25, qty: 1 }]);
+  assert.deepEqual(s.selected_cart, ['25']);
 });
 
-test('variations: each option is its own line, capped by its own stock and priced by its own price', async () => {
-  const repo = variantRepo();
-  const s = {};
-  await cartAjax(s, { action: 'add', id: 47, sku: 'K2-RED', qty: 1 }, repo);
-  await cartAjax(s, { action: 'add', id: 47, sku: 'K2-BRN', qty: 5 }, repo);
-  assert.deepEqual(s.cart, [{ id: 47, sku: 'K2-RED', qty: 1 }, { id: 47, sku: 'K2-BRN', qty: 2 }]); // brown capped at 2
-  const up = await cartAjax(s, { action: 'update', key: '47:K2-BRN', qty: 3 }, repo);
-  assert.equal(up.qty, 2);
-  assert.equal(up.line_total, '10,580.00');
-  await cartAjax(s, { action: 'remove', key: '47:K2-RED' }, repo);
-  assert.deepEqual(s.cart, [{ id: 47, sku: 'K2-BRN', qty: 2 }]);
+test('normalizeCart merges duplicate products and drops sku', () => {
+  assert.deepEqual(normalizeCart([{ id: '47', sku: 'A', qty: 1 }, { id: 47, sku: 'B', qty: 2 }, { id: 0, qty: 1 }, null]), [{ id: 47, qty: 3 }]);
+  assert.deepEqual(normalizeCart(undefined), []);
 });

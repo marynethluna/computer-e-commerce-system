@@ -17,7 +17,7 @@ const ItemLine = ({ it, extra }) => (
     <span className="media-thumb h-12 w-12 p-1"><img src={imgSrc(it)} alt="" /></span>
     <div className="min-w-0 flex-1">
       <p className="line-clamp-1 text-sm font-medium">{it.product_name}</p>
-      <p className="text-xs text-muted">{it.variation ? <>Variation: <span className="text-fg">{it.variation}</span> · </> : null}x{it.quantity}</p>
+      <p className="text-xs text-muted">x{it.quantity}</p>
     </div>
     {extra}
   </div>
@@ -202,9 +202,9 @@ function ReviewModal({ order, onClose, onDone }) {
 function ReturnModal({ order, onClose, onDone }) {
   const { showToast } = useToast();
   const [opts, setOpts] = useState(null);
-  const ik = (x) => `${x.product_id}:${x.sku || ''}`; // order lines are unique per product + variation
+  const ik = (x) => String(x.product_id); // one return request per product per order
   const open = new Set((order.returns || []).filter((r) => OPEN_RETURN.includes(r.status)).map(ik));
-  const items = order.items.filter((it) => !open.has(ik(it)));
+  const items = order.items.filter((it, i, all) => !open.has(ik(it)) && all.findIndex((x) => ik(x) === ik(it)) === i);
   const [f, setF] = useState({ line: items[0] ? ik(items[0]) : '', quantity: 1, request_type: 'refund', reason_category: '', reason: '', product_condition: 'Opened – like new' });
   const [photos, setPhotos] = useState([]);
   const [err, setErr] = useState('');
@@ -224,7 +224,7 @@ function ReturnModal({ order, onClose, onDone }) {
     setErr('');
     try {
       const { line: _line, ...rest } = f;
-      const d = await SupportAPI.createReturn({ ...rest, order_number: order.order_number, product_id: item.product_id, sku: item.sku || '', quantity: Number(f.quantity), photos });
+      const d = await SupportAPI.createReturn({ ...rest, order_number: order.order_number, product_id: item.product_id, quantity: Number(f.quantity), photos });
       showToast(d.message, true, 'Request submitted');
       onDone();
       onClose();
@@ -240,10 +240,10 @@ function ReturnModal({ order, onClose, onDone }) {
         <p className="text-sm text-muted">Every item in this order already has an open request.</p>
       ) : (
         <div className="space-y-4">
-          {order.return_until && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">Return period ends {fmtDate(order.return_until)}. The seller reviews every request before you send anything back.</p>}
+          {order.return_until && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-ink">You can request a return/refund until <b>{fmtDate(order.return_until)}</b> ({order.return_window_days || 7} days after the order was confirmed as received). The seller reviews every request before you send anything back – requests filed in time are processed even after this date.</p>}
           <Field label="Item" htmlFor="rt-item" required>
             <select id="rt-item" className="field" value={f.line} onChange={(e) => setF((x) => ({ ...x, line: e.target.value, quantity: 1 }))}>
-              {items.map((it) => <option key={ik(it)} value={ik(it)}>{it.product_name}{it.variation ? ` – ${it.variation}` : ''} (x{it.quantity})</option>)}
+              {items.map((it) => <option key={ik(it)} value={ik(it)}>{it.product_name} (x{it.quantity})</option>)}
             </select>
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -295,7 +295,7 @@ export default function OrderActions({ order, onChange, onReturnCreated, details
   const receive = async () => {
     const ok = await confirm({
       title: 'Confirm order received?',
-      message: order.delivery_method === 'pickup' ? 'Only confirm once you have picked up the items.' : 'Only confirm once you have the items in hand. You can still request a return within the return period.',
+      message: `${order.delivery_method === 'pickup' ? 'Only confirm once you have picked up the items.' : 'Only confirm once you have the items in hand.'} Your ${order.return_window_days || 7}-day return/refund period starts when you confirm, and you can then rate the products.`,
       confirmText: 'Yes, I received it',
     });
     if (!ok) return;

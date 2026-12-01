@@ -21,7 +21,7 @@ export function Alert({ type = 'error', title, message, onClose }) {
   const err = type === 'error';
   return (
     <div role={err ? 'alert' : 'status'} className={`mb-6 flex items-start gap-3 rounded-xl border px-4 py-3.5 ${err ? 'border-danger-line bg-danger-soft' : 'border-primary-soft-line bg-primary-soft'}`}>
-      {err ? <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-danger" /> : <CheckBadgeIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />}
+      {err || type === 'info' ? <AlertIcon className={`mt-0.5 h-5 w-5 shrink-0 ${err ? 'text-danger' : 'text-primary'}`} /> : <CheckBadgeIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />}
       <div className="flex-1">
         <p className={`text-sm font-semibold ${err ? 'text-danger' : 'text-fg'}`}>{title || (err ? 'Something went wrong' : 'Success')}</p>
         <p className="mt-0.5 text-sm text-fg/80">{message}</p>

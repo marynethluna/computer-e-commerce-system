@@ -102,7 +102,10 @@ export function checkTransition(order, to, actor = 'admin') {
       if (actor === 'system') return fail('Delivery must be confirmed by the courier/store or the customer.');
       return OK;
     case 'completed':
-      if (actor === 'admin') return fail('Orders are completed by the customer (Order received) or automatically after the confirmation period.');
+      // the store completes a pick-up order itself once it was handed over at the counter AND paid
+      if (actor === 'admin' && !(isPickup(order) && ['paid', 'partially_refunded'].includes(order.payment_status))) {
+        return fail(isPickup(order) ? 'Confirm the payment first – a pick-up order is completed once it is picked up and paid.' : 'Delivery orders are completed by the customer (Order received) or automatically after the confirmation period.');
+      }
       return OK;
     case 'cancelled':
       if (actor === 'customer' && from !== 'pending') return fail('The store is already preparing this order. Send a cancellation request instead.');
@@ -125,19 +128,36 @@ export function customerCancelMode(order) {
   return null;
 }
 
-/** "Order received" button: once it is on its way / ready for pick-up, or delivered by the courier. */
+/**
+ * "Order received" button – only once the rider is out for delivery (or it was delivered).
+ * Pick-up: once it is ready for pick-up / marked picked up. Never while it is still shipped / in transit.
+ */
 export function canConfirmReceived(order) {
   if (isPickup(order)) return ['ready_to_ship', 'delivered'].includes(order?.status);
-  return [...SHIPPING_STATUSES, 'delivered'].includes(order?.status);
+  return ['out_for_delivery', 'delivered'].includes(order?.status);
 }
 
-export const REVIEWABLE = ['delivered', 'completed'];
+/** Rating opens once the order is officially confirmed (customer "Order received" or the automatic confirmation). */
+export const REVIEWABLE = ['completed'];
 
-/** Return/refund requests: delivered orders only, inside the return window (counted from delivery). */
+/** When the order was officially confirmed as received (manual or automatic). */
+export const receivedAt = (order) => (order?.status === 'completed' ? order.received_at || order.completed_at || null : null);
+
+/** Automatic confirmation moment for a delivered order: delivered_at + confirmDays. */
+export function autoConfirmAt(order, confirmDays = 3) {
+  if (order?.status !== 'delivered' || !order.delivered_at) return null;
+  return new Date(new Date(order.delivered_at).getTime() + confirmDays * 864e5);
+}
+
+/**
+ * Return/refund requests: only after the order is OFFICIALLY CONFIRMED (not when the admin marks it delivered),
+ * for `windowDays` from that confirmation. Requests filed in time keep being processed after the deadline.
+ */
 export function returnWindow(order, windowDays = 7, now = new Date()) {
-  if (!REVIEWABLE.includes(order?.status)) return { eligible: false, reason: 'Returns can be requested once the order has been delivered.' };
-  const from = new Date(order.delivered_at || order.completed_at || order.updated_at || order.created_at);
-  const until = new Date(from.getTime() + windowDays * 864e5);
+  if (order?.status === 'delivered') return { eligible: false, pending_confirmation: true, reason: 'Returns open once you confirm you received the order (tap “Order received”, or it is confirmed automatically).' };
+  const from = receivedAt(order);
+  if (!from) return { eligible: false, reason: 'Returns can be requested once the order has been received.' };
+  const until = new Date(new Date(from).getTime() + windowDays * 864e5);
   if (now > until) return { eligible: false, until, reason: `The ${windowDays}-day return period for this order ended on ${until.toDateString()}.` };
   return { eligible: true, until };
 }
@@ -148,7 +168,8 @@ export function purchaseTab(order, reviewedIds = []) {
   if (s === 'cancelled') return 'cancelled';
   if (awaitingPayment(order)) return 'to_pay';
   if (s === 'pending' || s === 'preparing' || (s === 'ready_to_ship' && !isPickup(order))) return 'to_ship';
-  if (SHIPPING_STATUSES.includes(s) || s === 'ready_to_ship') return 'to_receive';
+  // delivered but not yet confirmed by the customer (or automatically) → still To Receive
+  if (SHIPPING_STATUSES.includes(s) || s === 'ready_to_ship' || s === 'delivered') return 'to_receive';
   if (REVIEWABLE.includes(s)) {
     const ids = new Set((reviewedIds || []).map(Number));
     return (order.items || []).some((it) => !ids.has(Number(it.product_id))) ? 'to_review' : 'completed';

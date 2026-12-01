@@ -1,9 +1,8 @@
 /**
- * Customer support API – ports Project A TicketController, ReturnController, SupportController@feedback,
+ * Customer support API – ports Project A ReturnController, SupportController@feedback,
  * ChatController and the public FAQ list.
  */
 import crypto from 'node:crypto';
-import Ticket, { TICKET_CATEGORIES } from '../models/Ticket.js';
 import ReturnRequest, { RETURN_REASONS } from '../models/ReturnRequest.js';
 import Refund from '../models/Refund.js';
 import { refundView } from '../services/orderService.js';
@@ -17,7 +16,7 @@ import Faq from '../models/Faq.js';
 import Order from '../models/Order.js';
 import User from '../models/User.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
-import { saveDataUrl } from '../helpers/uploads.js';
+import { saveDataUrl, saveChatFiles, removeUpload } from '../helpers/uploads.js';
 import { notifyAdmin, notifyCustomer, refNumber } from '../helpers/notify.js';
 import { isValidEmail } from '../services/passwordRules.js';
 
@@ -36,78 +35,15 @@ export const listFaqs = asyncHandler(async (_req, res) => {
   res.json(await Faq.find().sort({ category: 1, sort_order: 1, created_at: 1 }).lean().then((r) => r.map((f) => ({ ...f, id: f._id }))));
 });
 
-/* ───────────── Tickets ───────────── */
-export const ticketOptions = (_req, res) => res.json({ categories: TICKET_CATEGORIES, priorities: ['low', 'medium', 'high'] });
-
-export const listTickets = asyncHandler(async (req, res) => {
-  res.json(await Ticket.find({ user_id: req.session.user_id }).sort({ updated_at: -1 }));
-});
-
-export const createTicket = asyncHandler(async (req, res) => {
-  const b = req.body || {};
-  const subject = str(b.subject, 150), issue = str(b.issue_description, 3000), orderNumber = str(b.order_number, 40);
-  if (subject.length < 5) return fail(res, 'Please enter a subject (at least 5 characters).');
-  if (!TICKET_CATEGORIES.includes(b.category)) return fail(res, 'Please choose a category.');
-  if (!['low', 'medium', 'high'].includes(b.priority || 'medium')) return fail(res, 'Invalid priority.');
-  if (issue.length < 20) return fail(res, 'Please describe the issue in at least 20 characters so we can help faster.');
-  if (orderNumber && !(await Order.exists({ order_number: orderNumber, user_id: req.session.user_id }))) return fail(res, 'That order number was not found in your account.');
-  const user = await currentUser(req);
-  const attachment = await saveDataUrl(b.attachment, 'tickets');
-  const ticket = await Ticket.create({
-    ticket_number: refNumber('TCK'),
-    user_id: user._id,
-    customer_name: fullName(user),
-    customer_email: user.email,
-    subject,
-    category: b.category,
-    priority: b.priority || 'medium',
-    order_number: orderNumber,
-    issue_description: issue,
-    attachment_path: attachment,
-  });
-  await notifyAdmin('ticket', `New ticket ${ticket.ticket_number}`, subject, { customer_name: ticket.customer_name, link: `/admin/tickets/${ticket._id}` });
-  res.status(201).json({ success: true, message: `Ticket ${ticket.ticket_number} submitted. Our team usually replies within 24 hours.`, ticket });
-});
-
-async function ownTicket(req, res) {
-  const t = await Ticket.findOne({ _id: req.params.id, user_id: req.session.user_id });
-  if (!t) fail(res, 'Ticket not found', 404);
-  return t;
-}
-export const showTicket = asyncHandler(async (req, res) => {
-  const t = await ownTicket(req, res);
-  if (t) res.json(t);
-});
-export const replyTicket = asyncHandler(async (req, res) => {
-  const t = await ownTicket(req, res);
-  if (!t) return;
-  const message = str(req.body?.message, 2000);
-  if (message.length < 2) return fail(res, 'Please write a message.');
-  if (t.status === 'closed') return fail(res, 'This ticket is closed. Reopen it to reply.');
-  t.replies.push({ sender_type: 'customer', message });
-  if (t.status === 'resolved') t.status = 'open';
-  await t.save();
-  await notifyAdmin('ticket', `Customer replied on ${t.ticket_number}`, message.slice(0, 120), { customer_name: t.customer_name, link: `/admin/tickets/${t._id}` });
-  res.json({ success: true, message: 'Reply sent.', ticket: t });
-});
-export const setTicketOpen = (open) =>
-  asyncHandler(async (req, res) => {
-    const t = await ownTicket(req, res);
-    if (!t) return;
-    t.status = open ? 'open' : 'closed';
-    await t.save();
-    res.json({ success: true, message: open ? 'Ticket reopened.' : 'Ticket closed.', ticket: t });
-  });
-
 /* ───────────── Returns & refunds (My Purchases → Returns) ───────────── */
-const openReturnFor = (uid, orderNumber) => ReturnRequest.find({ user_id: uid, order_number: orderNumber, status: { $in: OPEN_RETURN_STATUSES } }, { product_id: 1, sku: 1 }).lean();
+const openReturnFor = (uid, orderNumber) => ReturnRequest.find({ user_id: uid, order_number: orderNumber, status: { $in: OPEN_RETURN_STATUSES } }, { product_id: 1 }).lean();
 
 /** GET /api/returns/eligible – delivered orders still inside the return period, with items that have no open request */
 export const returnEligible = asyncHandler(async (req, res) => {
   const uid = req.session.user_id;
   const windowDays = settings.returnWindowDays;
-  const orders = await Order.find({ user_id: uid, status: { $in: ['delivered', 'completed'] } }).sort({ created_at: -1 }).lean();
-  const open = await ReturnRequest.find({ user_id: uid, status: { $in: OPEN_RETURN_STATUSES } }, { order_number: 1, product_id: 1, sku: 1 }).lean();
+  const orders = await Order.find({ user_id: uid, status: 'completed' }).sort({ created_at: -1 }).lean();
+  const open = await ReturnRequest.find({ user_id: uid, status: { $in: OPEN_RETURN_STATUSES } }, { order_number: 1, product_id: 1 }).lean();
   const eligible = orders
     .map((o) => ({ o, w: returnWindow(o, windowDays) }))
     .filter(({ w }) => w.eligible)
@@ -117,8 +53,8 @@ export const returnEligible = asyncHandler(async (req, res) => {
       delivered_at: o.delivered_at,
       return_until: w.until,
       items: o.items
-        .filter((i) => !open.some((r) => r.order_number === o.order_number && r.product_id === i.product_id && (r.sku || '') === (i.sku || '')))
-        .map((i) => ({ product_id: i.product_id, sku: i.sku || '', product_name: i.product_name, image: i.image, price: i.price, quantity: i.quantity, variation: i.variation })),
+        .filter((i) => !open.some((r) => r.order_number === o.order_number && r.product_id === i.product_id))
+        .map((i) => ({ product_id: i.product_id, product_name: i.product_name, image: i.image, price: i.price, quantity: i.quantity })),
     }))
     .filter((o) => o.items.length);
   res.json({ windowDays, reasons: RETURN_REASONS, conditions: RETURN_CONDITIONS, orders: eligible });
@@ -133,7 +69,7 @@ export const listReturns = asyncHandler(async (req, res) => {
   ]);
   res.json(
     rows.map((r) => {
-      const item = orders.find((o) => o.order_number === r.order_number)?.items.find((i) => i.product_id === r.product_id && (i.sku || '') === (r.sku || ''));
+      const item = orders.find((o) => o.order_number === r.order_number)?.items.find((i) => i.product_id === r.product_id);
       const refund = refundRows.find((x) => String(x._id) === String(r.refund_id));
       return { ...r, id: r._id, image: item?.image || '', price: item?.price || 0, refund: refund ? refundView(refund) : null, history: (r.history || []).map((h) => ({ ...h, actor_name: h.actor_type === 'admin' ? 'HEXORA TECH' : h.actor_name })) };
     })
@@ -147,9 +83,8 @@ export const createReturn = asyncHandler(async (req, res) => {
   const order = await Order.findOne({ order_number: str(b.order_number, 40), user_id: uid });
   if (!order) return fail(res, 'Please choose one of your orders.');
   const w = returnWindow(order, settings.returnWindowDays);
-  if (!w.eligible) return fail(res, `${w.reason} For defects after that, please submit a Warranty Claim ticket.`);
-  const sku = String(b.sku || '').trim().toUpperCase();
-  const item = order.items.find((i) => i.product_id === Number(b.product_id) && (i.sku || '') === sku) || (!sku ? order.items.find((i) => i.product_id === Number(b.product_id)) : null);
+  if (!w.eligible) return fail(res, `${w.reason} For defects after that, message us on live chat about a warranty claim.`);
+  const item = order.items.find((i) => i.product_id === Number(b.product_id));
   if (!item) return fail(res, 'Please choose the product you want to return.');
   const quantity = Math.trunc(Number(b.quantity || 1));
   if (!(quantity >= 1 && quantity <= item.quantity)) return fail(res, `Quantity must be between 1 and ${item.quantity}.`);
@@ -160,7 +95,7 @@ export const createReturn = asyncHandler(async (req, res) => {
   const condition = RETURN_CONDITIONS.includes(b.product_condition) ? b.product_condition : RETURN_CONDITIONS[1];
   const photosIn = [].concat(b.photos || (b.photo ? [b.photo] : [])).filter(Boolean);
   if (photosIn.length < 1) return fail(res, 'Please add at least one photo of the item (and the damage, if any).');
-  if ((await openReturnFor(uid, order.order_number)).some((r) => r.product_id === item.product_id && (r.sku || '') === (item.sku || ''))) return fail(res, 'You already have an open request for this product.', 409);
+  if ((await openReturnFor(uid, order.order_number)).some((r) => r.product_id === item.product_id)) return fail(res, 'You already have an open request for this product.', 409);
   const photos = await savePhotos(photosIn, 4);
   const user = await currentUser(req);
   const rr = await ReturnRequest.create({
@@ -172,8 +107,6 @@ export const createReturn = asyncHandler(async (req, res) => {
     order_number: order.order_number,
     product_id: item.product_id,
     product_name: item.product_name,
-    sku: item.sku || '',
-    variation: item.variation || '',
     quantity,
     purchase_date: order.created_at,
     request_type: b.request_type,
@@ -182,6 +115,9 @@ export const createReturn = asyncHandler(async (req, res) => {
     product_condition: condition,
     photos,
     status: 'submitted',
+    submitted_at: new Date(),
+    order_received_at: order.received_at || order.completed_at || null,
+    return_deadline: w.until,
     history: [{ status: 'submitted', action: 'submit', note: `${b.reason_category} · ${quantity} pc(s)`, actor_type: 'customer', actor_name: fullName(user) }],
   });
   await Order.updateOne({ _id: order._id }, { $push: { activity: { action: 'return_submit', message: `${rr.request_number}: ${rr.request_type} requested for ${item.product_name} (${rr.reason_category})`, at: new Date(), actor_type: 'customer', actor_name: fullName(user) } } });
@@ -235,38 +171,25 @@ export const chatMessages = asyncHandler(async (req, res) => {
   res.json({ chat_key: id.key, name: id.name, isGuest: !id.user_id, messages });
 });
 
-/** POST /api/chat { message, name? } */
+/** POST /api/chat { message, name?, attachments?: [{ data: dataURL, name }] (max 3 × 5 MB: images, PDF, TXT) } */
 export const chatSend = asyncHandler(async (req, res) => {
   const message = str(req.body?.message, 1000);
-  if (!message) return fail(res, 'Please type a message.');
+  const filesIn = [].concat(req.body?.attachments || []).filter(Boolean);
+  if (!message && !filesIn.length) return fail(res, 'Type a message or attach a file.');
+  const attachments = await saveChatFiles(filesIn, 3);
   if (!req.session.user_id && req.body?.name) req.session.chat_name = str(req.body.name, 60);
   const id = chatIdentity(req);
   const last = await ChatMessage.findOne({ chat_key: id.key }).sort({ created_at: -1 }).lean();
-  const msg = await ChatMessage.create({ chat_key: id.key, user_id: id.user_id, customer_name: id.name, sender: 'customer', message });
+  const msg = await ChatMessage.create({ chat_key: id.key, user_id: id.user_id, customer_name: id.name, sender: 'customer', message, attachments }).catch(async (e) => {
+    await Promise.all(attachments.map((a) => removeUpload(a.url))); // don't leave orphan files
+    throw e;
+  });
   const out = [msg];
   // New conversation (or idle > 30 min): auto-acknowledge + notify admin
   if (!last || Date.now() - new Date(last.created_at).getTime() > 30 * 60 * 1000) {
     out.push(await ChatMessage.create({ chat_key: id.key, user_id: id.user_id, customer_name: id.name, sender: 'system', message: `Thanks for reaching out to HEXORA TECH! A specialist will join this chat shortly. ${SUPPORT_HOURS}`, read_by_admin: true }));
-    await notifyAdmin('chat', 'New live chat message', message.slice(0, 120), { customer_name: id.name, link: `/admin/live-chat?key=${encodeURIComponent(id.key)}` });
+    await notifyAdmin('chat', 'New live chat message', (message || `📎 ${attachments.map((a) => a.name).join(', ')}`).slice(0, 120), { customer_name: id.name, link: `/admin/live-chat?key=${encodeURIComponent(id.key)}` });
   }
   res.status(201).json({ success: true, messages: out });
 });
 
-/* ───────────── Support history (dashboard) ───────────── */
-export const supportHistory = asyncHandler(async (req, res) => {
-  const uid = req.session.user_id;
-  const [tickets, returns, feedback, chatCount, lastChat] = await Promise.all([
-    Ticket.find({ user_id: uid }).sort({ updated_at: -1 }).lean(),
-    ReturnRequest.find({ user_id: uid }).sort({ created_at: -1 }).lean(),
-    Feedback.find({ user_id: uid }).sort({ created_at: -1 }).lean(),
-    ChatMessage.countDocuments({ chat_key: `u:${uid}` }),
-    ChatMessage.findOne({ chat_key: `u:${uid}` }).sort({ created_at: -1 }).lean(),
-  ]);
-  const items = [
-    ...tickets.map((t) => ({ kind: 'ticket', id: t._id, ref: t.ticket_number, title: t.subject, status: t.status, date: t.updated_at, meta: t.category })),
-    ...returns.map((r) => ({ kind: 'return', id: r._id, ref: r.request_number, title: `${r.request_type[0].toUpperCase()}${r.request_type.slice(1)}: ${r.product_name}`, status: r.status, date: r.created_at, meta: r.reason_category, note: r.admin_note })),
-    ...feedback.map((f) => ({ kind: 'feedback', id: f._id, ref: '', title: f.subject, status: `${f.rating}★`, date: f.created_at, meta: f.comments.slice(0, 80) })),
-    ...(lastChat ? [{ kind: 'chat', id: 'chat', ref: '', title: 'Live chat conversation', status: `${chatCount} messages`, date: lastChat.created_at, meta: lastChat.message.slice(0, 80) }] : []),
-  ].sort((a, b) => new Date(b.date) - new Date(a.date));
-  res.json(items);
-});

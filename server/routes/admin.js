@@ -4,6 +4,7 @@ import * as dash from '../controllers/admin/dashboardController.js';
 import * as catalog from '../controllers/admin/catalogController.js';
 import * as ops from '../controllers/admin/ordersController.js';
 import * as svc from '../controllers/admin/serviceController.js';
+import * as restock from '../controllers/admin/restockController.js';
 import { adminAuth } from '../middleware/adminAuth.js';
 
 /** /api/admin/* – port of Project A's routes/web.php admin group (middleware 'admin.auth'). */
@@ -27,6 +28,15 @@ r.post('/products', catalog.createProduct);
 r.put('/products/:id', catalog.updateProduct);
 r.get('/products/:id/stock', catalog.stockHistory);
 r.post('/products/:id/stock', catalog.adjustProductStock);
+r.get('/products/:id/replacement', catalog.replacementSuggestion);
+r.get('/stock-alerts', catalog.listStockAlerts);
+r.post('/stock-alerts/run', catalog.runStockAlerts);
+// Restocking (replenishment orders)
+r.get('/restocks/monitor', restock.monitor);
+r.get('/restocks', restock.listRestocks);
+r.post('/restocks/quick', restock.quickRestock);
+r.post('/restocks/:id/receive', restock.receive);
+r.post('/restocks/:id/cancel', restock.cancel);
 r.post('/products/:id/toggle', catalog.toggleProduct);
 r.delete('/products/:id', catalog.deleteProduct);
 
@@ -53,10 +63,6 @@ r.post('/notifications/read-all', svc.readAllNotifications);
 r.post('/notifications/:id/read', svc.readNotification);
 r.delete('/notifications/:id', svc.deleteNotification);
 
-r.get('/tickets', svc.listTickets);
-r.get('/tickets/:id', svc.showTicket);
-r.post('/tickets/:id/reply', svc.replyTicket);
-r.put('/tickets/:id/status', svc.ticketStatus);
 
 r.get('/returns', svc.listReturns);
 r.post('/returns/:id/:action', svc.returnAction); // review | request_info | approve | reject | receive | refund_start | refund_complete | complete

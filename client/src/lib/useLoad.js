@@ -13,9 +13,11 @@ export function useLoad(fn, deps = [], { admin = false } = {}) {
     return fn()
       .then((data) => setState({ data, error: null, loading: false }))
       .catch((e) => {
+        // admin API answered 403 = this browser is now signed in as a customer → reload so the admin shell shows "Access denied"
+        if (admin && e.status === 403 && /store staff only/i.test(e.message || '')) return window.location.reload();
         if (e.status === 401) {
           const back = window.location.pathname + window.location.search;
-          navigate(admin ? '/admin/login' : `/login?next=${encodeURIComponent(back)}`, { replace: true, state: { flash: { type: 'error', message: 'Please log in first.' } } });
+          navigate(admin ? '/admin/login' : `/login?next=${encodeURIComponent(back)}`, { replace: true, state: { flash: { type: 'info', title: 'Log in to continue', message: 'Please log in first.' } } });
         }
         setState((s) => ({ ...s, error: e.message, loading: false }));
       });

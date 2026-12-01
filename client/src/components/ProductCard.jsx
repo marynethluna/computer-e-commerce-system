@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import AddToCartButton from './AddToCartButton';
 import { RatingInline } from './Rating';
-import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot } from '../lib/format';
+import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot, restockDay } from '../lib/format';
+import { BellIcon } from './Icons';
 
 /**
  * Product card used by every grid.
@@ -12,7 +13,6 @@ import { peso, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText, toneDot } fro
 export default function ProductCard({ product: p, variant = 'compact' }) {
   const href = `/product/${p.slug || p.id}`;
   const stock = stockInfo(p.available_stock ?? p.stock);
-  const ranged = p.has_variants && p.price_max > p.price_min;
   const out = stock.n <= 0;
   const compareAt = Number(p.original_price || p.compare_at_price || 0);
   const hasDiscount = compareAt > Number(p.price);
@@ -46,21 +46,21 @@ export default function ProductCard({ product: p, variant = 'compact' }) {
 
         <div className="mt-auto pt-3">
           <div className="flex items-baseline gap-2">
-            <p className={`font-display font-semibold text-fg ${detailed ? 'text-xl' : 'text-lg'}`}>{ranged && <span className="mr-1 text-xs font-medium text-muted">From</span>}{peso(p.has_variants ? p.price_min : p.price)}</p>
+            <p className={`font-display font-semibold text-fg ${detailed ? 'text-xl' : 'text-lg'}`}>{peso(p.price)}</p>
             {hasDiscount && <p className="text-xs text-faint line-through">{peso(compareAt)}</p>}
           </div>
           <p className={`mt-1 flex items-center gap-1.5 text-xs font-medium ${toneText[stock.tone]}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${toneDot[stock.tone]}`} aria-hidden="true" />
             {stock.label}
-            {p.has_variants && <span className="font-normal text-muted">· {p.variants.filter((v) => v.is_active).length} options</span>}
+            {out && p.restock_date && <span className="font-normal text-muted">· back ~{restockDay(p.restock_date)}</span>}
           </p>
           <div className={`mt-3 grid gap-2 ${detailed ? 'grid-cols-2' : ''}`}>
             {detailed && <Link to={href} className="btn btn-secondary h-9 text-[13px]">View details</Link>}
-            {p.has_variants && !out ? (
-              // a variation must be chosen first → the product page has the picker
-              <Link to={href} className="btn btn-primary h-9 w-full text-[13px]">Choose options</Link>
+            {out ? (
+              // temporarily out of stock: the page stays live with a "notify me" form
+              <Link to={href} className="btn btn-secondary h-9 w-full text-[13px]"><BellIcon className="h-3.5 w-3.5" /> Notify me</Link>
             ) : (
-              <AddToCartButton productId={p.id} disabled={out} />
+              <AddToCartButton productId={p.id} />
             )}
           </div>
         </div>

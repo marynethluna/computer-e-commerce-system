@@ -1,17 +1,17 @@
 /**
  * Customer service & content modules – ports Project A Admin\ReviewController, NotificationController,
- * TicketController, ReturnController, LiveChatController, FeedbackController and FaqController.
+ * ReturnController, LiveChatController, FeedbackController and FaqController.
  */
 import Review from '../../models/Review.js';
 import Product from '../../models/Product.js';
 import Notification from '../../models/Notification.js';
-import Ticket, { TICKET_STATUSES } from '../../models/Ticket.js';
 import ReturnRequest, { RETURN_STATUSES } from '../../models/ReturnRequest.js';
 import Refund from '../../models/Refund.js';
 import ChatMessage from '../../models/ChatMessage.js';
 import Feedback from '../../models/Feedback.js';
 import Faq from '../../models/Faq.js';
 import { asyncHandler } from '../../helpers/asyncHandler.js';
+import { saveChatFiles, removeUpload } from '../../helpers/uploads.js';
 import { refreshProductRating } from '../reviewController.js';
 import Order from '../../models/Order.js';
 import { OPEN_RETURN_STATUSES } from '../../services/returnLifecycle.js';
@@ -54,8 +54,8 @@ export const deleteReview = asyncHandler(async (req, res) => {
 
 /* ───────────── Notifications ───────────── */
 export const listNotifications = asyncHandler(async (req, res) => {
-  // ?filter=unread, or ?filter=<type> / ?type=<type> (order, ticket, return, chat, feedback…)
-  const NOTIFY_TYPES = ['order', 'payment', 'ticket', 'return', 'review', 'feedback', 'chat', 'stock', 'customer'];
+  // ?filter=unread, or ?filter=<type> / ?type=<type> (order, return, chat, feedback…)
+  const NOTIFY_TYPES = ['order', 'payment', 'return', 'review', 'feedback', 'chat', 'stock', 'customer'];
   const f = String(req.query.filter || req.query.type || '');
   const ADMIN = { audience: { $ne: 'customer' } };
   const q = { ...ADMIN, ...(f === 'unread' ? { is_read: false } : NOTIFY_TYPES.includes(f) ? { type: f } : {}) };
@@ -75,38 +75,6 @@ export const deleteNotification = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Notification deleted.' });
 });
 
-/* ───────────── Tickets ───────────── */
-export const listTickets = asyncHandler(async (req, res) => {
-  const { status = '', search = '' } = req.query;
-  const q = {};
-  if (TICKET_STATUSES.includes(status)) q.status = status;
-  if (search) q.$or = [{ ticket_number: rx(search) }, { subject: rx(search) }, { customer_name: rx(search) }, { customer_email: rx(search) }, { order_number: rx(search) }];
-  const [rows, counts] = await Promise.all([Ticket.find(q).sort({ updated_at: -1 }).limit(300).select('-replies'), Ticket.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }])]);
-  res.json({ counts: Object.fromEntries(TICKET_STATUSES.map((s) => [s, counts.find((c) => c._id === s)?.n || 0])), tickets: rows });
-});
-export const showTicket = asyncHandler(async (req, res) => {
-  const t = await Ticket.findById(req.params.id);
-  if (!t) return fail(res, 'Ticket not found', 404);
-  res.json(t);
-});
-export const replyTicket = asyncHandler(async (req, res) => {
-  const t = await Ticket.findById(req.params.id);
-  if (!t) return fail(res, 'Ticket not found', 404);
-  const message = text(req.body?.message, 2000);
-  if (message.length < 2) return fail(res, 'Please write a reply.');
-  t.replies.push({ sender_type: 'admin', message });
-  if (t.status === 'open') t.status = 'in_progress';
-  if (TICKET_STATUSES.includes(req.body?.status)) t.status = req.body.status;
-  await t.save();
-  res.json({ success: true, message: 'Reply sent to the customer.', ticket: t });
-});
-export const ticketStatus = asyncHandler(async (req, res) => {
-  if (!TICKET_STATUSES.includes(req.body?.status)) return fail(res, 'Invalid status.');
-  const t = await Ticket.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
-  if (!t) return fail(res, 'Ticket not found', 404);
-  res.json({ success: true, message: `Ticket marked ${req.body.status.replace('_', ' ')}.`, ticket: t });
-});
-
 /* ───────────── Returns & refunds ───────────── */
 export const listReturns = asyncHandler(async (req, res) => {
   const { status = '', search = '' } = req.query;
@@ -123,7 +91,7 @@ export const listReturns = asyncHandler(async (req, res) => {
     counts: Object.fromEntries(RETURN_STATUSES.map((s) => [s, counts.find((c) => c._id === s)?.n || 0])),
     requests: rows.map((r) => {
       const o = orders.find((x) => x.order_number === r.order_number);
-      const it = o?.items.find((i) => i.product_id === r.product_id && (i.sku || '') === (r.sku || ''));
+      const it = o?.items.find((i) => i.product_id === r.product_id);
       const refund = refundRows.find((x) => String(x._id) === String(r.refund_id));
       return { ...r, id: r._id, image: it?.image || '', price: it?.price || 0, line_total: it ? it.price * Math.min(r.quantity || 1, it.quantity) : 0, payment_method: o?.payment_method || '', payment_status: o?.payment_status || '', delivered_at: o?.delivered_at || null, refund: refund ? { ...refund, id: refund._id } : null };
     }),
@@ -139,10 +107,10 @@ export const returnAction = asyncHandler(async (req, res) => {
 export const chatConversations = asyncHandler(async (_req, res) => {
   const rows = await ChatMessage.aggregate([
     { $sort: { created_at: 1 } },
-    { $group: { _id: '$chat_key', customer_name: { $last: '$customer_name' }, user_id: { $last: '$user_id' }, last_message: { $last: '$message' }, last_sender: { $last: '$sender' }, last_at: { $last: '$created_at' }, count: { $sum: 1 }, unread: { $sum: { $cond: [{ $and: [{ $eq: ['$sender', 'customer'] }, { $eq: ['$read_by_admin', false] }] }, 1, 0] } } } },
+    { $group: { _id: '$chat_key', customer_name: { $last: '$customer_name' }, user_id: { $last: '$user_id' }, last_message: { $last: '$message' }, last_files: { $last: { $size: { $ifNull: ['$attachments', []] } } }, last_sender: { $last: '$sender' }, last_at: { $last: '$created_at' }, count: { $sum: 1 }, unread: { $sum: { $cond: [{ $and: [{ $eq: ['$sender', 'customer'] }, { $eq: ['$read_by_admin', false] }] }, 1, 0] } } } },
     { $sort: { last_at: -1 } },
   ]);
-  res.json(rows.map((r) => ({ chat_key: r._id, customer_name: r.customer_name, is_guest: !r.user_id, last_message: r.last_message, last_sender: r.last_sender, last_at: r.last_at, count: r.count, unread: r.unread })));
+  res.json(rows.map((r) => ({ chat_key: r._id, customer_name: r.customer_name, is_guest: !r.user_id, last_message: r.last_message || (r.last_files ? `📎 ${r.last_files} attachment${r.last_files > 1 ? 's' : ''}` : ''), last_sender: r.last_sender, last_at: r.last_at, count: r.count, unread: r.unread })));
 });
 export const chatThread = asyncHandler(async (req, res) => {
   const key = String(req.params.key);
@@ -155,14 +123,22 @@ export const chatThread = asyncHandler(async (req, res) => {
 export const chatReply = asyncHandler(async (req, res) => {
   const key = String(req.params.key);
   const message = text(req.body?.message, 1000);
-  if (!message) return fail(res, 'Please type a message.');
+  const filesIn = [].concat(req.body?.attachments || []).filter(Boolean);
+  if (!message && !filesIn.length) return fail(res, 'Type a message or attach a file.');
   const last = await ChatMessage.findOne({ chat_key: key }).sort({ created_at: -1 }).lean();
   if (!last) return fail(res, 'Conversation not found', 404);
-  const msg = await ChatMessage.create({ chat_key: key, user_id: last.user_id, customer_name: last.customer_name, sender: 'admin', message, read_by_admin: true });
+  const attachments = await saveChatFiles(filesIn, 3);
+  const msg = await ChatMessage.create({ chat_key: key, user_id: last.user_id, customer_name: last.customer_name, sender: 'admin', message, attachments, read_by_admin: true }).catch(async (e) => {
+    await Promise.all(attachments.map((a) => removeUpload(a.url)));
+    throw e;
+  });
   res.status(201).json({ success: true, message: msg });
 });
 export const chatDelete = asyncHandler(async (req, res) => {
-  await ChatMessage.deleteMany({ chat_key: String(req.params.key) });
+  const key = String(req.params.key);
+  const withFiles = await ChatMessage.find({ chat_key: key, 'attachments.0': { $exists: true } }).select('attachments').lean();
+  await ChatMessage.deleteMany({ chat_key: key });
+  await Promise.all(withFiles.flatMap((m) => m.attachments.map((a) => removeUpload(a.url))));
   res.json({ success: true, message: 'Conversation deleted.' });
 });
 

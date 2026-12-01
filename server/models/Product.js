@@ -17,23 +17,6 @@ import mongoose from 'mongoose';
  * is_featured / is_best_seller / is_new (home + "featured" sort), stock_product_id /
  * stock_multiplier (Project A CartController::purchasableUnits()).
  */
-/**
- * Purchasable variation (e.g. 64GB kit, Brown switches, White). Inventory is tracked PER VARIANT:
- * `variants.$.stock` and the parent `stock` (sum of all variants) change together in one atomic $inc
- * (services/inventoryService.js). `sku` is the variant's identifier in carts, orders and the stock ledger.
- */
-const variantSchema = new mongoose.Schema(
-  {
-    sku: { type: String, required: true, trim: true, uppercase: true, maxlength: 40 },
-    attributes: { type: [{ _id: false, name: { type: String, trim: true, maxlength: 30 }, value: { type: String, trim: true, maxlength: 60 } }], default: [] },
-    price: { type: Number, required: true, min: 0, set: (v) => Math.round(Number(v) * 100) / 100 },
-    stock: { type: Number, default: 0, min: 0 },
-    image: { type: String, default: '' }, // optional photo of this variation (falls back to the product image)
-    is_active: { type: Boolean, default: true },
-  },
-  { _id: false }
-);
-export const variantLabel = (v) => (v?.attributes || []).map((a) => a.value).filter(Boolean).join(' · ');
 const imageUrl = (img) => (!img ? '' : String(img).startsWith('/uploads/') ? img : `/images/products/${img}`);
 
 const productSchema = new mongoose.Schema(
@@ -50,9 +33,7 @@ const productSchema = new mongoose.Schema(
     image: { type: String, required: true, maxlength: 255 },
     category: { type: String, required: true, trim: true, maxlength: 50, index: true },
     brand: { type: String, trim: true, maxlength: 50, default: '', index: true },
-    stock: { type: Number, default: 0, min: 0 }, // with variants: sum of variants[].stock (kept in sync atomically)
-    sku: { type: String, trim: true, uppercase: true, maxlength: 40, default: '' }, // simple products (no variants)
-    variants: { type: [variantSchema], default: [] },
+    stock: { type: Number, default: 0, min: 0 },
     // Manufacturer specification sheet shown on the product page, e.g. [{ label: 'Boost clock', value: '2.41 GHz' }]
     specs: { type: [{ _id: false, label: { type: String, trim: true, maxlength: 40 }, value: { type: String, trim: true, maxlength: 200 } }], default: [] },
 
@@ -64,9 +45,24 @@ const productSchema = new mongoose.Schema(
     stock_product_id: { type: Number, default: null },
     stock_multiplier: { type: Number, default: 1, min: 1 },
 
+    /* Availability lifecycle (services/catalogRules.js)
+     *  • temporarily out of stock → stays published and searchable, sorted after in-stock items, URL stays live
+     *  • discontinued            → unpublished from listings/search; its URL answers 301 → replacement or category */
+    restock_date: { type: Date, default: null }, // expected back-in-stock date, shown while the product is out of stock
+    discontinued_at: { type: Date, default: null, index: true },
+    discontinued_reason: { type: String, trim: true, maxlength: 200, default: '' },
+    replacement_product_id: { type: Number, default: null }, // 301 target; null → parent category
+    previous_slugs: { type: [String], default: [], index: true }, // old URLs after a rename (301 → current slug)
+
     // Denormalised from the reviews collection (see controllers/reviewController.js#refreshProductRating)
     rating_avg: { type: Number, default: 0, min: 0, max: 5 },
     rating_count: { type: Number, default: 0, min: 0 },
+
+    /* AI Shopping Assistant (RAG) – see services/productEmbeddings.js. Never sent to the browser (select: false).
+     * Vector of the product's searchable text (name, brand, category, description, specs); price/stock are NOT in it. */
+    embedding: { type: [Number], default: [], select: false },
+    embedding_hash: { type: String, default: '', select: false }, // sha256(text + model + dims) → skip unchanged products
+    embedded_at: { type: Date, default: null, select: false },
   },
   {
     collection: 'products',
@@ -78,25 +74,15 @@ const productSchema = new mongoose.Schema(
         ret.id = ret._id;
         delete ret._id;
         ret.image_url = imageUrl(ret.image);
-        if (ret.variants?.length) {
-          ret.variants = ret.variants.map((v) => ({ ...v, label: variantLabel(v), image_url: imageUrl(v.image) || ret.image_url }));
-          const live = ret.variants.filter((v) => v.is_active);
-          const prices = (live.length ? live : ret.variants).map((v) => v.price);
-          ret.has_variants = true;
-          ret.price_min = Math.min(...prices);
-          ret.price_max = Math.max(...prices);
-          ret.available_stock = live.reduce((n, v) => n + v.stock, 0); // what customers can actually buy
-          // option groups for the picker, in first-seen order: [{ name: 'Capacity', values: ['32GB', '64GB'] }]
-          const groups = new Map();
-          for (const v of ret.variants) for (const a of v.attributes) {
-            if (!groups.has(a.name)) groups.set(a.name, []);
-            if (!groups.get(a.name).includes(a.value)) groups.get(a.name).push(a.value);
-          }
-          ret.options = [...groups].map(([name, values]) => ({ name, values }));
-        } else {
-          ret.has_variants = false;
-          ret.available_stock = ret.stock;
-        }
+        ret.is_discontinued = Boolean(ret.discontinued_at);
+        delete ret.previous_slugs;
+        delete ret.variants; // legacy field (variations were removed)
+        delete ret.sku;
+        delete ret.embedding; // never leak vectors even if a query selected them
+        delete ret.embedding_hash;
+        delete ret.embedded_at;
+        ret.available_stock = ret.stock;
+        ret.in_stock = ret.available_stock > 0;
         return ret;
       },
     },
@@ -121,16 +107,48 @@ productSchema.pre('validate', async function assignId() {
   if (!this.slug) this.slug = `${slugify(this.name)}-${this._id}`;
 });
 
-productSchema.index({ 'variants.sku': 1 }, { unique: true, sparse: true });
+/* ───────── keep AI embeddings in sync (services/productEmbeddings.js) ─────────
+ * Re-embed only when searchable information changes (name, brand, category, description, specs) – a stock or
+ * price change never triggers a Gemini call. Runs in the background after the write succeeded, so an embedding
+ * failure can never block, roll back or corrupt the product itself. */
+const SEARCHABLE = ['name', 'brand', 'category', 'description', 'specs'];
+const queueEmbedding = (ids) => {
+  if (!ids?.length || !process.env.GEMINI_API_KEY || process.env.EMBED_HOOKS === 'off') return; // seed.js turns hooks off
+  import('../services/productEmbeddings.js').then((m) => m.scheduleProductEmbedding(ids)).catch(() => {});
+};
+/** Does an update document ({ $set: {...} } or a plain object) touch a searchable field? */
+const touchesSearchable = (update) => {
+  if (!update) return false;
+  const keys = [];
+  for (const [k, v] of Object.entries(update)) {
+    if (k.startsWith('$')) { if (v && typeof v === 'object') keys.push(...Object.keys(v)); } else keys.push(k);
+  }
+  return keys.some((k) => SEARCHABLE.includes(k.split('.')[0]));
+};
 
-/** Sync parent price/stock from the variants (call before saving a product whose variants changed). */
-export function syncFromVariants(doc) {
-  if (!doc.variants?.length) return doc;
-  const live = doc.variants.filter((v) => v.is_active);
-  doc.price = Math.min(...(live.length ? live : doc.variants).map((v) => v.price));
-  doc.stock = doc.variants.reduce((n, v) => n + Math.max(0, v.stock || 0), 0);
-  return doc;
-}
-export const findVariant = (product, sku) => (product?.variants || []).find((v) => v.sku === String(sku || '').toUpperCase());
+productSchema.pre('save', function markEmbeddingDirty() {
+  this.$locals.embedDirty = this.isNew || SEARCHABLE.some((f) => this.isModified(f));
+});
+productSchema.post('save', function reembedAfterSave(doc) {
+  if (doc.$locals.embedDirty) queueEmbedding([doc._id]);
+});
+productSchema.post('insertMany', function reembedAfterInsert(docs) {
+  queueEmbedding((docs || []).map((d) => d._id));
+});
+productSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany', 'replaceOne', 'findOneAndReplace'], function markQueryDirty() {
+  const op = this.op;
+  this._embedDirty = op === 'replaceOne' || op === 'findOneAndReplace' || touchesSearchable(this.getUpdate());
+  if (this._embedDirty) this._embedFilter = this.getFilter();
+});
+productSchema.post(['findOneAndUpdate', 'findOneAndReplace'], function reembedAfterFindOneAndUpdate(doc) {
+  if (this._embedDirty && doc?._id != null) queueEmbedding([doc._id]);
+});
+productSchema.post(['updateOne', 'updateMany', 'replaceOne'], async function reembedAfterUpdate(result) {
+  if (!this._embedDirty || !(result?.modifiedCount || result?.upsertedCount)) return;
+  try {
+    const ids = (await this.model.find(this._embedFilter, { _id: 1 }).limit(1000).lean()).map((d) => d._id);
+    queueEmbedding(ids);
+  } catch { /* the next change or `npm run embed` picks it up */ }
+});
 
 export default mongoose.models.Product || mongoose.model('Product', productSchema);

@@ -5,6 +5,7 @@ export const getSession = (req, res) => {
   const s = req.session;
   res.json({
     isLoggedIn: Boolean(s.user_id),
+    isAdmin: Boolean(s.admin_id), // lets the store tell an admin tab apart (client/src/lib/tabRole.js)
     user: s.user_id ? { id: s.user_id, first_name: s.first_name, last_name: s.last_name, email: s.email, profile_picture: s.profile_picture || '' } : null,
     cartCount: countUnique(s.cart || []),
     recentSearches: s.recent_searches || [],

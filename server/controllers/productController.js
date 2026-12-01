@@ -1,5 +1,7 @@
 import Product from '../models/Product.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
+import { storefront, shopList, alternativesFor, resolveProductPath, unitsResolver, toShopJSON } from '../services/catalogRules.js';
+import { subscribe, AlertError } from '../services/stockAlertService.js';
 
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -17,10 +19,14 @@ const SORTS = {
  * GET /api/products
  * Query (all optional, ported from Project A listing): search, category, brand, filter=best_seller|available,
  * sort=featured|price_asc|price_desc|newest|name|rating, limit
+ *
+ * Visibility rules (services/catalogRules.js): discontinued and inactive products are never returned;
+ * temporarily out-of-stock products ARE returned (still searchable) but always after every in-stock product,
+ * keeping the chosen sort inside each group. `limit` is applied after that ordering.
  */
 export const getProducts = asyncHandler(async (req, res) => {
   const { search = '', category = '', brand = '', filter = '', sort = 'featured' } = req.query;
-  const q = { is_active: true };
+  const q = storefront();
 
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
@@ -35,43 +41,70 @@ export const getProducts = asyncHandler(async (req, res) => {
   }
   if (brand) q.brand = new RegExp(`^${escapeRegex(brand)}$`, 'i');
   if (filter === 'best_seller') q.is_best_seller = true;
-  if (filter === 'available') q.stock = { $gt: 0 };
 
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 0, 0), 200);
-  let query = Product.find(q).sort(SORTS[sort] || SORTS.featured);
-  if (limit) query = query.limit(limit);
-  const products = await query;
+  let products = await shopList(await Product.find(q).sort(SORTS[sort] || SORTS.featured));
+  if (filter === 'available') products = products.filter((p) => p.in_stock);
+  if (limit) products = products.slice(0, limit);
   res.set('X-Total-Count', String(products.length));
   res.json(products);
 });
 
-/** GET /api/products/:id  – numeric Project B id (e.g. 19) or the product slug */
+/**
+ * GET /api/products/:id – numeric id or slug.
+ *  live product      → product JSON (+ related; + `alternatives` when it is out of stock)
+ *  discontinued      → { redirect: { status: 301, url, type: 'product'|'category', … } } (the page route answers a real 301)
+ *  renamed (old slug)→ { redirect: { status: 301, url: current slug } }
+ *  inactive/unknown  → 404
+ */
 export const getProductById = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const product = /^\d+$/.test(id)
-    ? await Product.findOne({ _id: Number(id), is_active: true })
-    : await Product.findOne({ slug: id, is_active: true });
+  const { product, redirect } = await resolveProductPath(req.params.id);
+  if (redirect) {
+    res.set('X-Redirect-Location', redirect.url);
+    return res.json({ redirect, discontinued: redirect.reason === 'discontinued' ? { id: product._id, name: product.name } : undefined });
+  }
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
 
-  const related = await Product.find({ category: product.category, _id: { $ne: product._id }, is_active: true })
-    .sort({ is_best_seller: -1, _id: 1 })
-    .limit(4);
-  res.json({ ...product.toJSON(), related });
+  const [json] = toShopJSON([product], await unitsResolver([product]));
+  const relatedDocs = await Product.find(storefront({ category: product.category, _id: { $ne: product._id } })).sort({ is_best_seller: -1, _id: 1 });
+  const related = (await shopList(relatedDocs)).slice(0, 4);
+  const alternatives = json.in_stock ? [] : await alternativesFor(product, 10);
+  res.json({ ...json, related, alternatives });
 });
 
-/** GET /api/products/category/:cat – case-insensitive (cpu → CPU, gpu → GPU …) */
+/** POST /api/products/:id/notify { channel: 'email'|'sms', contact } – "Notify me when available" */
+export const notifyWhenAvailable = asyncHandler(async (req, res) => {
+  // light abuse guard: 10 sign-ups per 10 minutes per browser session
+  const now = Date.now();
+  const hits = (req.session.notify_hits || []).filter((t) => now - t < 600_000);
+  if (hits.length >= 10) return res.status(429).json({ success: false, message: 'Too many requests – please try again in a few minutes.' });
+  req.session.notify_hits = [...hits, now];
+  try {
+    const { already, masked, alert } = await subscribe(req.params.id, req.body || {}, req.session.user_id || null);
+    const what = alert.product_name;
+    const how = alert.channel === 'sms' ? 'text' : 'email';
+    res.status(already ? 200 : 201).json({
+      success: true,
+      already,
+      message: already ? `You're already on the list – we'll ${how} ${masked} when ${what} is back.` : `Done! We'll ${how} ${masked} as soon as ${what} is back in stock.`,
+    });
+  } catch (e) {
+    if (e instanceof AlertError) return res.status(e.status).json({ success: false, message: e.message });
+    throw e;
+  }
+});
+
+/** GET /api/products/category/:cat – case-insensitive (cpu → CPU, gpu → GPU …); in-stock first */
 export const getProductsByCategory = asyncHandler(async (req, res) => {
   const cat = String(req.params.cat || '');
-  const products = await Product.find({ category: new RegExp(`^${escapeRegex(cat)}$`, 'i'), is_active: true }).sort({
-    _id: 1,
-  });
-  res.json(products);
+  const docs = await Product.find(storefront({ category: new RegExp(`^${escapeRegex(cat)}$`, 'i') })).sort({ _id: 1 });
+  res.json(await shopList(docs));
 });
 
 /** GET /api/categories – distinct categories with product counts */
 export const getCategories = asyncHandler(async (_req, res) => {
   const rows = await Product.aggregate([
-    { $match: { is_active: true } },
+    { $match: storefront() },
     { $group: { _id: '$category', count: { $sum: 1 }, firstId: { $min: '$_id' } } },
     { $sort: { firstId: 1 } },
   ]);
@@ -80,7 +113,7 @@ export const getCategories = asyncHandler(async (_req, res) => {
 
 /** GET /api/brands?category=Keyboard – distinct brands with product counts (most products first). */
 export const getBrands = asyncHandler(async (req, res) => {
-  const match = { is_active: true, brand: { $nin: [null, ''] } };
+  const match = storefront({ brand: { $nin: [null, ''] } });
   if (req.query.category) match.category = new RegExp(`^${escapeRegex(req.query.category)}$`, 'i');
   const rows = await Product.aggregate([
     { $match: match },

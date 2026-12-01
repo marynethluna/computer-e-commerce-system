@@ -3,10 +3,12 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import NotificationBell from './NotificationBell';
-import { CartIcon, MenuIcon, CloseIcon, UserIcon, ChevronDown, OrdersIcon, LogoutIcon, CategoryIcon, GridIcon } from './Icons';
+import { CartIcon, MenuIcon, CloseIcon, UserIcon, ChevronDown, LogoutIcon, CategoryIcon, GridIcon } from './Icons';
 import { useSession } from '../context/SessionContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { getTabRole, setTabRole } from '../lib/tabRole';
 import { CATEGORIES } from '../config/site';
 
 const PAGES = [
@@ -95,7 +97,6 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
               </div>
               <div className="pt-1.5">
                 <Link role="menuitem" to="/account" onClick={() => setOpen(false)} className={item}><GridIcon className="h-4 w-4 text-muted" /> My Account</Link>
-                <Link role="menuitem" to="/account/orders" onClick={() => setOpen(false)} className={item}><OrdersIcon className="h-4 w-4 text-muted" /> My Purchases</Link>
                 <button role="menuitem" type="button" onClick={() => { setOpen(false); onLogout(); }} className={`${item} text-danger hover:bg-danger-soft`}>
                   <LogoutIcon className="h-4 w-4" /> Log out
                 </button>
@@ -119,11 +120,12 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
 
 /** Sticky store header (JanShop layout + HEXORA tools): logo · Home/Shop/FAQ/Contact/About · theme · account · cart. Search lives on the Products page. */
 export default function Header() {
-  const { isLoggedIn, user, cartCount, refresh } = useSession();
+  const { isLoggedIn, user, cartCount, refresh, adminTab } = useSession();
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const { showToast } = useToast();
   const { pathname, search } = useLocation();
 
   useEffect(() => { setDrawer(false); }, [pathname, search]);
@@ -141,9 +143,13 @@ export default function Header() {
   const logout = async () => {
     const ok = await confirm({ title: 'Log out of HEXORA TECH?', message: 'Your cart is saved to your account. You can log back in anytime.', confirmText: 'Log out', danger: true });
     if (!ok) return;
-    await api.get('/auth/logout');
+    // leave the (protected) page FIRST – otherwise the account guard sees "logged out" and bounces to /login with an error
+    setDrawer(false);
+    navigate('/', { replace: true, state: { loggedOut: true } });
+    await api.get('/auth/logout').catch(() => {});
+    if (getTabRole() === 'customer') setTabRole('');
     await refresh();
-    navigate('/');
+    showToast('You have been logged out.', true, 'Logged out');
   };
 
   const catActive = (slug) => pathname === `/category/${slug}`;
@@ -171,6 +177,11 @@ export default function Header() {
 
         <div className="ml-auto flex items-center gap-0.5">
           <ThemeToggle />
+          {adminTab ? (
+            // admin tab: the store is view-only – no customer account, bell or cart here
+            <a href="/admin/dashboard" className="btn btn-secondary ml-1 h-9 px-3 text-xs">Admin panel</a>
+          ) : (
+            <>
           {isLoggedIn && <NotificationBell />}
           <AccountMenu isLoggedIn={isLoggedIn} user={user} onLogout={logout} />
           <Link to="/cart" className="relative flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg" aria-label={`Shopping cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`} title="Shopping cart">
@@ -181,6 +192,8 @@ export default function Header() {
               </span>
             )}
           </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -218,7 +231,9 @@ export default function Header() {
                 </nav>
               </div>
               <div className="border-t border-line pt-5">
-                {isLoggedIn ? (
+                {adminTab ? (
+                  <a href="/admin/dashboard" className="btn btn-secondary w-full">Back to admin panel</a>
+                ) : isLoggedIn ? (
                   <>
                     <p className="mb-3 px-1 text-sm text-muted">Signed in as <span className="font-semibold text-fg">{user?.first_name}</span></p>
                     <div className="grid grid-cols-2 gap-2">

@@ -10,6 +10,6 @@ export function errorHandler(err, req, res, _next) {
     (err.type === 'entity.too.large' ? 413 : 0) ||
     (err.name === 'CastError' ? 400 : 500);
   if (status >= 500) console.error('❌', err);
-  if (status === 413) err.message = 'The upload is too large (max 3 MB per image).';
+  if (status === 413) err.message = req.originalUrl.startsWith('/api/chat/ask') ? 'Your message is too long.' : 'The upload is too large (max 3 MB per image).';
   res.status(status).json({ success: false, message: err.expose || status < 500 ? err.message : 'Server error' });
 }

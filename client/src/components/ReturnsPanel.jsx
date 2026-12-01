@@ -51,7 +51,7 @@ function ShipModal({ r, onClose, onDone }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async () => {
-    if (!/^[A-Za-z0-9-]{4,40}$/.test(f.tracking_number.trim())) return setErr('Enter a valid tracking number.');
+    if (!/^\d{4,12}$/.test(f.tracking_number.trim())) return setErr('Enter the tracking number – numbers only, up to 12 digits.');
     setBusy(true);
     try {
       const d = await SupportAPI.shipReturn(r.id, f);
@@ -73,7 +73,7 @@ function ShipModal({ r, onClose, onDone }) {
           </select>
         </Field>
         <Field label={f.courier === 'Dropped off at the store' ? 'Receipt / reference no.' : 'Tracking number'} htmlFor="rs-track" required>
-          <input id="rs-track" className={`field font-mono ${err ? 'border-danger' : ''}`} maxLength={40} value={f.tracking_number} onChange={(e) => setF({ ...f, tracking_number: e.target.value.replace(/[^A-Za-z0-9-]/g, '') })} />
+          <input id="rs-track" className={`field font-mono ${err ? 'border-danger' : ''}`} inputMode="numeric" pattern="[0-9]*" maxLength={12} placeholder="e.g. 987654321123" value={f.tracking_number} onChange={(e) => setF({ ...f, tracking_number: e.target.value.replace(/\D/g, '').slice(0, 12) })} />
         </Field>
         {err && <p className="text-sm text-danger" role="alert">{err}</p>}
       </div>
@@ -139,7 +139,6 @@ export default function ReturnsPanel({ list, reload }) {
               <span className="media-thumb h-14 w-14 p-1"><img src={imgSrc(r)} alt="" /></span>
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-medium">{r.product_name}</p>
-                {r.variation && <p className="text-xs text-muted">Variation: <span className="text-fg">{r.variation}</span>{r.sku ? <span className="ml-1.5 font-mono text-faint">{r.sku}</span> : null}</p>}
                 <p className="text-muted">{r.request_type === 'replacement' ? 'Replacement' : r.request_type === 'return' ? 'Return & refund' : 'Refund'} · x{r.quantity || 1} · {r.reason_category}</p>
                 <p className="mt-1 line-clamp-2 text-muted">“{r.reason}”</p>
               </div>

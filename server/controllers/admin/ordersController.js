@@ -27,7 +27,7 @@ async function present(orders, { withStock = false } = {}) {
   const ids = list.map((o) => o._id);
   const [reviews, returns, money, ledger] = await Promise.all([
     Review.find({ order_id: { $in: ids } }, { order_id: 1, product_id: 1 }).lean(),
-    ReturnRequest.find({ order_number: { $in: list.map((o) => o.order_number) } }, { request_number: 1, order_number: 1, product_id: 1, sku: 1, status: 1 }).lean(),
+    ReturnRequest.find({ order_number: { $in: list.map((o) => o.order_number) } }, { request_number: 1, order_number: 1, product_id: 1, status: 1 }).lean(),
     svc.moneyFor(ids),
     withStock ? StockMovement.find({ order_id: { $in: ids } }).sort({ at: 1 }).lean() : [],
   ]);
@@ -38,7 +38,7 @@ async function present(orders, { withStock = false } = {}) {
       return {
         ...o.toJSON(),
         reviewed_product_ids: reviews.filter((r) => String(r.order_id) === String(o._id)).map((r) => r.product_id),
-        returns: returns.filter((r) => r.order_number === o.order_number).map((r) => ({ id: r._id, request_number: r.request_number, product_id: r.product_id, sku: r.sku || '', status: r.status })),
+        returns: returns.filter((r) => r.order_number === o.order_number).map((r) => ({ id: r._id, request_number: r.request_number, product_id: r.product_id, status: r.status })),
         stock: withStock || ['pending', 'preparing'].includes(o.status) ? await availability(o) : undefined,
         payments: payments.map((p) => ({ ...p, id: p._id })),
         refunds: refunds.map((r) => ({ ...r, id: r._id })),
@@ -155,7 +155,7 @@ export const listCustomers = asyncHandler(async (req, res) => {
   const users = await User.find(q).sort({ created_at: -1 }).limit(200).lean();
   const stats = await Order.aggregate([
     { $match: { user_id: { $in: users.map((u) => u._id) } } },
-    { $group: { _id: '$user_id', orders: { $sum: 1 }, spent: { $sum: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$total', 0] } }, last: { $max: '$created_at' } } },
+    { $group: { _id: '$user_id', orders: { $sum: 1 }, spent: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $in: ['$payment_status', ['paid', 'partially_refunded']] }] }, '$total', 0] } }, last: { $max: '$created_at' } } },
   ]);
   const map = Object.fromEntries(stats.map((s) => [String(s._id), s]));
   res.json(users.map((u) => ({ id: u._id, first_name: u.first_name, last_name: u.last_name, email: u.email, phone: u.phone, profile_picture: u.profile_picture, is_active: u.is_active !== false, created_at: u.created_at, orders: map[String(u._id)]?.orders || 0, spent: map[String(u._id)]?.spent || 0, last_order: map[String(u._id)]?.last || null })));
@@ -167,7 +167,8 @@ export const showCustomer = asyncHandler(async (req, res) => {
   const [addresses, orders] = await Promise.all([CustomerAddress.find({ user_id: user._id }).sort({ is_default: -1 }).lean(), Order.find({ user_id: user._id }).sort({ created_at: -1 }).lean()]);
   const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0]));
   orders.forEach((o) => { byStatus[o.status] = (byStatus[o.status] || 0) + 1; });
-  const paid = orders.filter((o) => o.status !== 'cancelled');
+  // same rule as revenue: only orders the customer received (confirmed) and paid
+  const paid = orders.filter((o) => o.status === 'completed' && ['paid', 'partially_refunded'].includes(o.payment_status));
   res.json({
     customer: user,
     addresses: addresses.map((a) => ({ ...a, id: a._id })),

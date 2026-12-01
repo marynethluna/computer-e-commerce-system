@@ -16,9 +16,9 @@ export const settings = {
    * clearly-labelled SIMULATED payment that still needs admin confirmation. Turn off in production.
    */
   get paymentSimulation() { return String(process.env.PAYMENT_SIMULATION ?? 'true').toLowerCase() !== 'false'; },
-  /** Delivered orders the customer never confirms are completed automatically after this many days. */
-  get autoCompleteDays() { return num(process.env.AUTO_COMPLETE_DAYS, 7); },
-  /** Return / refund requests are accepted for this many days after delivery. */
+  /** Delivered orders the customer never confirms ("Order received") are confirmed automatically after this many days. */
+  get autoCompleteDays() { return num(process.env.AUTO_COMPLETE_DAYS, 3); },
+  /** Return / refund requests are accepted for this many days after the order is CONFIRMED as received (manually or automatically). */
   get returnWindowDays() { return num(process.env.RETURN_WINDOW_DAYS, 7); },
   /** Products at or below this stock level raise a low-stock alert when an order reserves them. */
   get lowStock() { return num(process.env.LOW_STOCK_ALERT, 5); },

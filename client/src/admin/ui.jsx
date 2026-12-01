@@ -41,7 +41,7 @@ export function StatCard({ label, value, icon: Icon, tone = 'primary', hint, onC
       <div className="min-w-0">
         <p className="truncate text-xs font-medium text-muted">{label}</p>
         <p className="mt-0.5 whitespace-nowrap font-display text-xl font-semibold leading-tight tabular-nums 2xl:text-2xl">{value}</p>
-        {hint && <p className="truncate text-[11px] text-faint">{hint}</p>}
+        {hint && <p className="text-[11px] leading-snug text-faint" title={typeof hint === 'string' ? hint : undefined}>{hint}</p>}
       </div>
     </Tag>
   );
@@ -58,7 +58,8 @@ const STATUS_TONE = {
 const STATUS_LABEL = { active: 'Active', in_progress: 'In progress' };
 export function Badge({ status, children, tone }) {
   const t = tone || STATUS_TONE[status] || 'neutral';
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${children ? '' : 'capitalize'} ${TONES[t]}`}>{children || STATUS_LABEL[status] || String(status).replace('_', ' ')}</span>;
+  const has = children !== undefined && children !== null && children !== false && children !== ''; // 0 is a real value (e.g. stock 0)
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${has ? '' : 'capitalize'} ${TONES[t]}`}>{has ? children : STATUS_LABEL[status] || String(status).replace('_', ' ')}</span>;
 }
 
 export function Toolbar({ children }) {

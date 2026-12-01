@@ -103,8 +103,8 @@ export default function Analytics() {
       ) : (
         <div className={loading ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            <StatCard label="Revenue" value={money(data.summary.revenue)} icon={CashIcon} tone="success" />
-            <StatCard label="Orders" value={num(data.summary.orders)} icon={OrdersIcon} />
+            <StatCard label="Revenue" value={money(data.summary.revenue)} icon={CashIcon} tone="success" hint={`Received & paid only · ${money(data.summary.pendingRevenue || 0)} still pending`} />
+            <StatCard label="Orders" value={num(data.summary.orders)} icon={OrdersIcon} hint={`${num(data.summary.receivedOrders || 0)} received & paid`} />
             <StatCard label="Avg. order value" value={money(data.summary.avgOrderValue)} icon={TagIcon} tone="neutral" />
             <StatCard label="Items sold" value={num(data.summary.itemsSold)} icon={BoxIcon} tone="neutral" />
             <StatCard label="New customers" value={num(data.summary.newCustomers)} icon={UsersIcon} tone="warning" />
@@ -114,6 +114,7 @@ export default function Analytics() {
             <ChartCard
               className="xl:col-span-2"
               title="Revenue trend"
+              subtitle="received and paid orders, by receipt date"
               data={data.series}
               xKey="label"
               series={[{ key: 'revenue', label: 'Revenue', format: pesoShort }]}

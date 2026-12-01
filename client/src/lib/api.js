@@ -2,6 +2,8 @@
  * Tiny fetch wrapper. Requests go to relative /api URLs (proxied by Vite in dev, same origin in prod),
  * so the express-session cookie is first-party – just like Laravel's session cookie.
  */
+import { getTabRole } from './tabRole';
+
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
@@ -14,7 +16,7 @@ async function request(method, url, body) {
   const res = await fetch(`/api${url}`, {
     method,
     credentials: 'include',
-    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(getTabRole() ? { 'X-Tab-Role': getTabRole() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
@@ -44,6 +46,8 @@ export const ProductsAPI = {
   list: (params = {}) => api.get(`/products?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
   byId: (id) => api.get(`/products/${encodeURIComponent(id)}`),
   byCategory: (cat) => api.get(`/products/category/${encodeURIComponent(cat)}`),
+  /** "Notify me when available" – { channel: 'email'|'sms', contact } */
+  notify: (id, body) => api.post(`/products/${encodeURIComponent(id)}/notify`, body),
   categories: () => api.get('/categories'),
   brands: (category) => api.get(`/brands${category ? `?category=${encodeURIComponent(category)}` : ''}`),
 };
@@ -89,26 +93,24 @@ export const AccountAPI = {
   deleteAddress: (id) => api.del(`/addresses/${id}`),
 };
 
-/** Support: tickets, returns, feedback, live chat, FAQs */
+/** Support: returns, feedback, live chat, FAQs */
 export const SupportAPI = {
   faqs: () => api.get('/faqs'),
   feedbackOptions: () => api.get('/feedback/options'),
   sendFeedback: (data) => api.post('/feedback', data),
-  ticketOptions: () => api.get('/tickets/options'),
-  tickets: () => api.get('/tickets'),
-  ticket: (id) => api.get(`/tickets/${id}`),
-  createTicket: (data) => api.post('/tickets', data),
-  replyTicket: (id, message) => api.post(`/tickets/${id}/reply`, { message }),
-  closeTicket: (id) => api.post(`/tickets/${id}/close`),
-  reopenTicket: (id) => api.post(`/tickets/${id}/reopen`),
   returnEligible: () => api.get('/returns/eligible'),
   returns: () => api.get('/returns'),
   createReturn: (data) => api.post('/returns', data),
   shipReturn: (id, data) => api.post(`/returns/${id}/ship`, data),
   respondReturn: (id, data) => api.post(`/returns/${id}/respond`, data),
-  history: () => api.get('/support/history'),
   chat: (after) => api.get(`/chat${qs({ after })}`),
-  sendChat: (message, name) => api.post('/chat', { message, name }),
+  sendChat: (message, name, attachments) => api.post('/chat', { message, name, attachments }),
+};
+
+/** AI Shopping Assistant (Gemini RAG on the server – the API key never reaches the browser) */
+export const AssistantAPI = {
+  /** history: [{ role: 'user'|'assistant', content }] (most recent last) → { reply, products } */
+  ask: (message, history = []) => api.post('/chat/ask', { message, history }),
 };
 
 /** Admin panel (/api/admin/*, separate admin session) */
@@ -127,8 +129,14 @@ export const AdminAPI = {
   toggleProduct: (id) => api.post(`/admin/products/${id}/toggle`),
   deleteProduct: (id) => api.del(`/admin/products/${id}`),
   stockHistory: (id) => api.get(`/admin/products/${id}/stock`),
-  /** { sku?, quantity (+ restock / − write-off), note } */
+  /** write-off only: { quantity (negative), note } – new stock goes through Restock (quickRestock) */
   adjustStock: (id, data) => api.post(`/admin/products/${id}/stock`, data),
+  stockAlerts: (params) => api.get(`/admin/stock-alerts${qs(params)}`),
+  runStockAlerts: () => api.post('/admin/stock-alerts/run'),
+  /** Restock suggestion for one product: { level: 'all', product_id } */
+  restockMonitor: (params) => api.get(`/admin/restocks/monitor${qs(params)}`),
+  /** { product_id, qty, note?, key? } – adds the units to stock right away */
+  quickRestock: (data) => api.post('/admin/restocks/quick', data),
   refunds: (params) => api.get(`/admin/refunds${qs(params)}`),
   orders: (params) => api.get(`/admin/orders${qs(params)}`),
   order: (id) => api.get(`/admin/orders/${id}`),
@@ -148,16 +156,12 @@ export const AdminAPI = {
   readNotification: (id) => api.post(`/admin/notifications/${id}/read`),
   readAllNotifications: () => api.post('/admin/notifications/read-all'),
   deleteNotification: (id) => api.del(`/admin/notifications/${id}`),
-  tickets: (params) => api.get(`/admin/tickets${qs(params)}`),
-  ticket: (id) => api.get(`/admin/tickets/${id}`),
-  replyTicket: (id, message, status) => api.post(`/admin/tickets/${id}/reply`, { message, status }),
-  setTicketStatus: (id, status) => api.put(`/admin/tickets/${id}/status`, { status }),
   returns: (params) => api.get(`/admin/returns${qs(params)}`),
   /** action: review | request_info | approve | reject | receive | refund_start | refund_complete | complete */
   returnAction: (id, action, data = {}) => api.post(`/admin/returns/${id}/${action}`, data),
   chats: () => api.get('/admin/live-chat'),
   chatThread: (key, after) => api.get(`/admin/live-chat/${encodeURIComponent(key)}${qs({ after })}`),
-  chatReply: (key, message) => api.post(`/admin/live-chat/${encodeURIComponent(key)}`, { message }),
+  chatReply: (key, message, attachments) => api.post(`/admin/live-chat/${encodeURIComponent(key)}`, { message, attachments }),
   chatDelete: (key) => api.del(`/admin/live-chat/${encodeURIComponent(key)}`),
   feedback: (params) => api.get(`/admin/feedback${qs(params)}`),
   deleteFeedback: (id) => api.del(`/admin/feedback/${id}`),
@@ -171,7 +175,6 @@ export const AdminAPI = {
 export const CartAPI = {
   index: () => api.get('/cart'),
   ajax: (action, payload = {}) => api.post('/cart-ajax', { action, ...payload }),
-  /** sku – the chosen variation (required for products with variations) */
-  add: (id, qty = 1, redirect, sku) => api.post('/cart/add', { id, qty, redirect, ...(sku ? { sku } : {}) }),
+  add: (id, qty = 1, redirect) => api.post('/cart/add', { id, qty, redirect }),
   clear: () => api.get('/cart/clear'),
 };

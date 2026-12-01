@@ -7,6 +7,7 @@ import apiRoutes from './routes/api.js';
 import adminRoutes from './routes/admin.js';
 import { UPLOAD_ROOT } from './helpers/uploads.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+import { resolveProductPath } from './services/catalogRules.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,6 +37,7 @@ export function createApp({ sessionStore } = {}) {
     next();
   });
 
+  app.use('/api/chat/ask', express.json({ limit: '24kb' })); // AI assistant: small text-only body (parsed before the 16 MB parser)
   app.use(express.json({ limit: '16mb' })); // images arrive as data URLs (helpers/uploads.js) – reviews/returns carry up to 4
   app.use(express.urlencoded({ extended: true }));
 
@@ -56,13 +58,26 @@ export function createApp({ sessionStore } = {}) {
     })
   );
 
-  // Uploaded images (avatars, product photos, ticket/return attachments)
+  // Uploaded images (avatars, product photos, return and chat attachments)
   fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
   app.use('/uploads', express.static(UPLOAD_ROOT, { maxAge: '7d', fallthrough: false }));
 
   app.use('/api/admin', adminRoutes);
   app.use('/api', apiRoutes);
   app.use('/api', notFound);
+
+  // Product pages: a discontinued product (or an old slug after a rename) answers a real HTTP 301, so browsers,
+  // crawlers and shared links land on the replacement / parent category. Live products fall through to the SPA.
+  app.get('/product/:slug', async (req, res, next) => {
+    try {
+      const { redirect } = await resolveProductPath(req.params.slug);
+      if (!redirect) return next();
+      res.set('Cache-Control', 'public, max-age=86400'); // bounded, so reactivating a product takes effect within a day
+      return res.redirect(301, redirect.url);
+    } catch (e) {
+      return next(e);
+    }
+  });
 
   // Production: serve the built React app (client/dist) from the same origin
   const dist = path.resolve(__dirname, '../client/dist');

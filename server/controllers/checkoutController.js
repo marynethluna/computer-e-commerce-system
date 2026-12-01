@@ -8,10 +8,10 @@ import { initialPayment, reserveStock, StockError } from '../services/orderServi
 import { redeem as redeemPromo, PromoError } from '../services/promoService.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
 import { mongoRepo } from '../services/mongoRepo.js';
-import { toInt, lineKey } from '../services/cartService.js';
-import { findVariant, variantLabel } from '../models/Product.js';
+import { toInt, lineKey, parseKey, normalizeCart } from '../services/cartService.js';
 import { openPayment } from '../services/paymentService.js';
 import { settings } from '../config/settings.js';
+import { deliveryEta, etaText, serviceName } from '../services/deliveryEta.js';
 
 const fail = (res, message, redirect = null, status = 422) => res.status(status).json({ success: false, message, redirect });
 const hasKeyword = (s) => Boolean(s) && String(s).toLowerCase().includes(settings.freeDeliveryKeyword.toLowerCase());
@@ -28,12 +28,12 @@ function promoTotals(promo, subtotal, deliveryFee) {
 const imgUrl = (img) => (String(img || '').startsWith('/uploads/') ? img : `/images/products/${img}`);
 
 /**
- * Selected cart lines priced from the CURRENT catalogue (product or variation price), with availability problems
+ * Selected cart lines priced from the CURRENT catalogue (current product price), with availability problems
  * collected so checkout can explain them before anything is reserved. The reservation inside the order
  * transaction is still the authoritative check (it uses the atomic stock filter).
  */
 async function selectedLines(cart, selectedKeys) {
-  const keys = selectedKeys.map(String);
+  const keys = selectedKeys.map((k) => String(parseKey(k).id));
   const products = await mongoRepo.findProductsByIds(cart.map((i) => toInt(i.id)));
   const items = [];
   const problems = [];
@@ -44,16 +44,13 @@ async function selectedLines(cart, selectedKeys) {
     const prod = products.get(toInt(item.id));
     if (!prod) continue;
     const qty = toInt(item.qty);
-    const variant = item.sku ? findVariant(prod, item.sku) : null;
-    if (prod.is_active === false) problems.push(`${prod.name} is no longer sold.`);
-    else if (item.sku && (!variant || !variant.is_active)) problems.push(`The selected option of ${prod.name} is no longer available.`);
-    else if (!item.sku && prod.variants?.length) problems.push(`Please choose an option for ${prod.name}.`);
-    const stock = variant ? variant.stock : prod.stock;
-    if (!problems.length && qty > stock) problems.push(stock > 0 ? `Only ${stock} left of ${prod.name}${variant ? ` (${variantLabel(variant)})` : ''} – you have ${qty} in your cart.` : `${prod.name}${variant ? ` (${variantLabel(variant)})` : ''} is out of stock.`);
-    const price = Number(variant ? variant.price : prod.price);
+    if (prod.is_active === false || prod.discontinued_at) problems.push(`${prod.name} is no longer sold.`);
+    const stock = prod.stock;
+    if (!problems.length && qty > stock) problems.push(stock > 0 ? `Only ${stock} left of ${prod.name} – you have ${qty} in your cart.` : `${prod.name} is out of stock.`);
+    const price = Number(prod.price);
     const line = price * qty;
-    const image = variant?.image || prod.image;
-    items.push({ id: prod._id, key, sku: variant?.sku || prod.sku || '', variation: variantLabel(variant), attributes: variant?.attributes || [], name: prod.name, image, image_url: imgUrl(image), price, qty, line_total: line, stock });
+    const image = prod.image;
+    items.push({ id: prod._id, key, name: prod.name, image, image_url: imgUrl(image), price, qty, line_total: line, stock });
     subtotal += line;
   }
   return { items, subtotal, problems };
@@ -62,9 +59,9 @@ async function selectedLines(cart, selectedKeys) {
 /** GET /api/checkout?sel[]=19&sel[]=25  (Laravel: GET /checkout, form submitted from the cart page) */
 export const index = asyncHandler(async (req, res) => {
   const userId = req.session.user_id;
-  const cart = req.session.cart || [];
+  const cart = normalizeCart(req.session.cart);
   const rawSel = req.query.sel ?? req.query['sel[]'];
-  const selectedKeys = [].concat(rawSel ?? req.session.selected_cart ?? []).map(String);
+  const selectedKeys = [].concat(rawSel ?? req.session.selected_cart ?? []).map((k) => String(parseKey(k).id));
   req.session.selected_cart = selectedKeys;
 
   if (cart.length === 0) return fail(res, 'Your cart is empty', '/cart');
@@ -103,16 +100,17 @@ export const index = asyncHandler(async (req, res) => {
     defaultProvince: defaultAddr?.province ?? '',
     defaultZip: defaultAddr?.zip ?? '',
     user: user ? { first_name: user.first_name, last_name: user.last_name, email: user.email, phone: user.phone } : null,
+    serverTime: Date.now(), // lets the checkout ETA preview use the store clock, not the device clock
   });
 });
 
 /** POST /api/checkout  (Laravel: POST /checkout → CheckoutController@store) */
 export const store = asyncHandler(async (req, res) => {
   const userId = req.session.user_id;
-  const cart = req.session.cart || [];
+  const cart = normalizeCart(req.session.cart);
   if (cart.length === 0) return fail(res, 'Your cart is empty', '/cart');
 
-  const selectedKeys = [].concat(req.session.selected_cart ?? []).map(String);
+  const selectedKeys = [].concat(req.session.selected_cart ?? []).map((k) => String(parseKey(k).id));
   if (selectedKeys.length === 0) return fail(res, 'No items selected', '/cart');
 
   const { items, subtotal, problems } = await selectedLines(cart, selectedKeys);
@@ -178,7 +176,7 @@ export const store = asyncHandler(async (req, res) => {
         status_history: [{ status: 'pending', at: new Date(), note: 'Order placed', actor_type: 'customer', actor_name: customer.name }],
         activity: [{ action: 'placed', message: `Order placed · ${items.length} item(s) · ₱${Number(total).toLocaleString('en-PH')}`, actor_type: 'customer', actor_name: customer.name }],
         // snapshot – later catalogue edits never change these
-        items: items.map((ci) => ({ product_id: ci.id, product_name: ci.name, image: ci.image, price: ci.price, quantity: ci.qty, variation: ci.variation, sku: ci.sku, attributes: ci.attributes, line_total: Math.round(ci.price * ci.qty * 100) / 100 })),
+        items: items.map((ci) => ({ product_id: ci.id, product_name: ci.name, image: ci.image, price: ci.price, quantity: ci.qty, line_total: Math.round(ci.price * ci.qty * 100) / 100 })),
         subtotal,
         delivery_fee: deliveryFee,
         discount,
@@ -195,13 +193,15 @@ export const store = asyncHandler(async (req, res) => {
         delivery_notes: deliveryNotes,
         gift_note: b.gift_note || '',
         preferred_delivery_time: b.preferred_time || '',
+        // same-day promise: COD counts from now; online payments are re-timed when the payment is submitted
+        eta: { ...deliveryEta({ method: deliveryMethod, province, city, slot: deliveryMethod === 'pickup' ? '' : b.preferred_time }), awaiting_payment: paymentMethod !== 'cod' },
         is_free_delivery: isFreeZone,
         customer_name: `${user.first_name} ${user.last_name}`,
         customer_email: user.email,
         customer_phone: user.phone,
       });
 
-      // Reserve stock atomically per product / variation (+ ledger rows); a short item aborts everything
+      // Reserve stock atomically per product (+ ledger rows); a short item aborts everything
       reserved = await reserveStock(order, session, customer);
       await order.save({ session });
       // Payment record (COD: pending until collected on delivery; online: unpaid until paid)
@@ -237,10 +237,11 @@ export const store = asyncHandler(async (req, res) => {
   }
 
   const online = payment.payment_status === 'unpaid';
-  await notifyCustomer(userId, 'order', `Order ${order.order_number} placed`, online ? `Please pay ₱${Number(order.total).toLocaleString('en-PH')} before ${order.payment_deadline.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })} or the order is cancelled automatically.` : 'The seller will confirm your order shortly.', `/orders/${order.order_number}`);
+  const when = `${serviceName(order.eta)}${order.eta.method === 'pickup' ? '' : ' delivery'}: ${etaText(order.eta)}`;
+  await notifyCustomer(userId, 'order', `Order ${order.order_number} placed`, online ? `Please pay ₱${Number(order.total).toLocaleString('en-PH')} before ${order.payment_deadline.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })} or the order is cancelled automatically. Paid now → ${when.charAt(0).toLowerCase()}${when.slice(1)}.` : `The seller will confirm your order shortly. ${when}.`, `/orders/${order.order_number}`);
   // Low stock caused by this order
   for (const m of reserved.filter((r) => r.balance_after !== null && r.balance_after <= settings.lowStock)) {
-    const what = `${m.product_name}${m.variation ? ` (${m.variation})` : ''}`;
+    const what = m.product_name;
     await notifyAdmin('stock', `${m.balance_after === 0 ? 'Out of stock' : 'Low stock'}: ${what}`, `${m.balance_after} left after order ${order.order_number}.`, { link: `/admin/products?search=${encodeURIComponent(m.product_name)}` });
   }
   await notifyAdmin('order', `New order ${order.order_number}${online ? ' (awaiting payment)' : ''}`, `${order.items.length} item(s) · ₱${Number(order.total).toLocaleString('en-PH')} · ${deliveryMethod === 'pickup' ? 'Store pick-up' : 'Delivery'}`, {
@@ -248,5 +249,5 @@ export const store = asyncHandler(async (req, res) => {
     link: `/admin/orders?search=${order.order_number}`,
   });
 
-  res.status(201).json({ success: true, order_number: order.order_number, redirect: `/orders/${order.order_number}` });
+  res.status(201).json({ success: true, order_number: order.order_number, redirect: `/orders/${order.order_number}`, eta: order.eta, eta_text: etaText(order.eta), service: serviceName(order.eta) });
 });

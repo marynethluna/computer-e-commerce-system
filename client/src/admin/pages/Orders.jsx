@@ -10,6 +10,21 @@ import { PaymentRecords, RefundRecords } from '../../components/MoneyRecords';
 import OrderTimeline, { TrackingTimeline, StatusBadge, PaymentBadge, ReturnBadge, ActivityLog } from '../../components/OrderTimeline';
 import { PageTitle, Toolbar, SearchBox, Select, Table, td, Pager, Loading, Modal, money } from '../ui';
 import { StoreIcon, TruckIcon, CloseIcon, CheckIcon, AlertIcon, BoxIcon, ClockIcon, ReturnIcon, OrdersIcon, CheckBadgeIcon } from '../../components/Icons';
+import { orderEta } from '../../lib/orderEta';
+
+const manilaDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+
+/** Promised delivery for open orders – same-day orders due today stand out, missed promises turn red. */
+function EtaChip({ o }) {
+  const e = orderEta(o);
+  if (!e || e.courier) return null;
+  const tone = e.late ? 'bg-danger-soft text-danger' : e.same_day ? 'bg-primary-soft text-primary-ink' : 'bg-raised text-muted';
+  return (
+    <span className={`mt-1 inline-flex whitespace-nowrap rounded px-1.5 py-px text-[11px] font-semibold ${tone}`} title={e.preview ? 'Not paid yet – promise if paid now' : 'Promised to the customer at checkout'}>
+      {e.late ? 'Overdue · ' : ''}{e.service}{e.preview ? ' (unpaid)' : ''} · {e.text.replace(/^Ready /, '')}
+    </span>
+  );
+}
 
 /* 7 sections of the seller workflow (server: ADMIN_SECTIONS + returns). */
 const SECTIONS = [
@@ -156,6 +171,7 @@ export default function Orders() {
                   <td className={td}>
                     <button type="button" onClick={() => setOpenId(o.id)} className="font-mono font-semibold hover:text-accent-ink">{o.order_number}</button>
                     <p className="whitespace-nowrap text-xs text-muted">{fmtDate(o.created_at)}</p>
+                    <EtaChip o={o} />
                   </td>
                   <td className={td}><p className="whitespace-nowrap font-medium">{o.customer_name}</p><p className="text-xs text-muted">{o.customer_phone || o.customer_email}</p></td>
                   <td className={td}>
@@ -286,6 +302,7 @@ function OrderPanel({ id, onClose, onChanged }) {
                     <Row k="Fulfilment" v={o.delivery_method === 'pickup' ? 'Store pick-up' : 'Delivery'} />
                     {o.delivery_method !== 'pickup' && <Row k="Address" v={[o.delivery_address, o.delivery_city, o.delivery_province, o.delivery_zip].filter(Boolean).join(', ')} />}
                     {o.preferred_delivery_time && <Row k="Preferred time" v={o.preferred_delivery_time} />}
+                    {orderEta(o) && <Row k={o.delivery_method === 'pickup' ? 'Promised pick-up' : 'Promised delivery'} v={(() => { const e = orderEta(o); return `${e.preview ? 'If paid now: ' : ''}${e.text} · ${e.service}${e.late ? ' · OVERDUE' : ''}`; })()} />}
                     {o.delivery_notes && <Row k="Notes" v={o.delivery_notes} />}
                     {o.gift_note && <Row k="Gift note" v={`“${o.gift_note}”`} />}
                   </div>
@@ -326,7 +343,9 @@ function OrderPanel({ id, onClose, onChanged }) {
                   <div className="text-sm">
                     <Row k={o.delivery_method === 'pickup' ? 'Picked up' : 'Delivered'} v={fmtDate(o.delivered_at)} />
                     <Row k="Confirmed by" v={{ courier: 'Manual tracking update', customer: 'Customer', pickup: 'Store (pick-up)' }[o.delivered_by] || '—'} />
-                    {o.completed_at && <Row k="Completed" v={fmtDate(o.completed_at)} />}
+                    {o.status === 'delivered' && o.auto_confirm_at && <Row k="Auto-confirms" v={fmtDate(o.auto_confirm_at)} />}
+                    {(o.received_at || o.completed_at) && <Row k="Received (confirmed)" v={`${fmtDate(o.received_at || o.completed_at)}${o.received_by === 'auto' ? ' · automatic' : o.received_by === 'customer' ? ' · by customer' : o.received_by === 'store' ? ' · by store (picked up & paid)' : ''}`} />}
+                    {o.return_deadline && <Row k="Return/refund until" v={`${fmtDate(o.return_deadline)}${new Date(o.return_deadline) < new Date() ? ' · closed' : ''}`} />}
                     <Row k="Reviewed" v={`${(o.reviewed_product_ids || []).length} of ${o.items.length} item(s)`} />
                     {(o.returns || []).map((r) => <Row key={r.id} k={r.request_number} v={<Link to="/admin/returns" className="inline-flex"><ReturnBadge status={r.status} /></Link>} />)}
                   </div>
@@ -374,20 +393,19 @@ function RefundsBox({ o, act, busy, open }) {
 /** Items + live stock availability (blocks confirmation when short). */
 function ItemsBox({ o }) {
   const stock = o.status === 'cancelled' ? null : o.stock; // stock was released – live availability is irrelevant
-  const byKey = Object.fromEntries((stock?.items || []).map((s) => [`${s.product_id}:${s.sku || ''}`, s]));
+  const byKey = Object.fromEntries((stock?.items || []).map((s) => [String(s.product_id), s]));
   const moves = o.stock_movements || [];
   return (
     <Box title={`Items (${o.items.reduce((n, i) => n + i.quantity, 0)})`} actions={stock && (stock.held ? <span className="text-xs font-medium text-success">Stock {o.inventory_status === 'committed' ? 'deducted' : 'reserved'} for this order</span> : stock.ok ? <span className="text-xs font-medium text-success">All items in stock</span> : <span className="inline-flex items-center gap-1 text-xs font-semibold text-danger"><AlertIcon className="h-3.5 w-3.5" /> Insufficient stock</span>)}>
       <ul className="divide-y divide-line text-sm">
-        {o.items.map((it) => {
-          const s = byKey[`${it.product_id}:${it.sku || ''}`];
+        {o.items.map((it, idx) => {
+          const s = byKey[String(it.product_id)];
           return (
-            <li key={`${it.product_id}:${it.sku || ''}`} className="flex items-center gap-3 py-2.5">
+            <li key={`${it.product_id}:${idx}`} className="flex items-center gap-3 py-2.5">
               <span className="media-thumb h-11 w-11 shrink-0 p-1"><img src={imgSrc(it)} alt="" /></span>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-1 font-medium">{it.product_name}</p>
-                {it.variation && <p className="text-xs"><span className="text-muted">Variation:</span> <span className="font-medium">{it.variation}</span></p>}
-                <p className="text-xs text-muted">{it.quantity} × {money(it.price)}{it.sku && <span className="ml-1.5 font-mono">SKU {it.sku}</span>}</p>
+                <p className="text-xs text-muted">{it.quantity} × {money(it.price)}</p>
                 {s && !s.reserved && <p className={`text-xs font-medium ${s.ok ? 'text-success' : 'text-danger'}`}>{s.ok ? `Available: ${s.stock}` : `Only ${s.stock} available – needs ${s.needed}`}</p>}
               </div>
               <span className="font-medium">{money(it.line_total ?? it.quantity * it.price)}</span>
@@ -395,7 +413,7 @@ function ItemsBox({ o }) {
           );
         })}
       </ul>
-      <p className="mt-1 text-[11px] text-muted">Prices, names and variations are a snapshot taken at checkout – later product edits don’t change this order.</p>
+      <p className="mt-1 text-[11px] text-muted">Prices and names are a snapshot taken at checkout – later product edits don’t change this order.</p>
       {moves.length > 0 && (
         <details className="mt-3 border-t border-line pt-3 text-xs">
           <summary className="cursor-pointer font-medium text-muted hover:text-fg">Stock movements for this order ({moves.length})</summary>
@@ -404,7 +422,7 @@ function ItemsBox({ o }) {
               <li key={m.id} className="flex flex-wrap gap-x-2">
                 <span className={`w-10 text-right font-semibold ${m.quantity > 0 ? 'text-success' : 'text-danger'}`}>{m.quantity > 0 ? `+${m.quantity}` : m.quantity}</span>
                 <span className="font-medium capitalize">{m.type.replace('_', ' ')}</span>
-                <span className="text-muted">{m.product_name}{m.variation ? ` · ${m.variation}` : ''} · balance {m.balance_after ?? '—'} · {fmtDate(m.at)} · {m.actor_name || m.actor_type}</span>
+                <span className="text-muted">{m.product_name} · balance {m.balance_after ?? '—'} · {fmtDate(m.at)} · {m.actor_name || m.actor_type}</span>
               </li>
             ))}
           </ul>
@@ -437,7 +455,7 @@ function NextStep({ o, act, busy, open }) {
   if (o.payment_method === 'cod' && o.payment_status === 'cod_pending' && ['delivered', 'completed'].includes(o.status))
     blocks.push(
       <Box key="cod" title={`Confirm COD collection · ${money(o.total)}`} tone="border-accent-soft-line bg-accent-soft">
-        <p className="mb-3 text-sm">The order was {o.delivery_method === 'pickup' ? 'picked up' : 'delivered'} but the cash has not been confirmed. Mark it collected once the rider’s remittance (or the counter cash) is in hand – only then is the order <b>Paid</b>.</p>
+        <p className="mb-3 text-sm">The order was {o.delivery_method === 'pickup' ? 'picked up' : 'delivered'} but the cash has not been confirmed. Mark it collected once the rider’s remittance (or the counter cash) is in hand – only then is the order <b>Paid</b>.{o.delivery_method === 'pickup' && o.status === 'delivered' ? ' The pick-up order is then completed and counted in revenue.' : ''}</p>
         {b('cod', 'Confirm cash collected', () => open('cod'))}
       </Box>
     );
@@ -468,10 +486,15 @@ function NextStep({ o, act, busy, open }) {
           {o.stock && !o.stock.ok ? (
             <p className="mb-3 flex items-start gap-2 text-sm text-danger"><AlertIcon className="mt-0.5 h-4 w-4 shrink-0" /> Not enough stock to fulfil this order. Restock the product(s) or reject the order with a reason.</p>
           ) : (
-            <p className="mb-3 text-sm">{o.payment_method === 'cod' ? 'Cash on Delivery – collect ' + money(o.total) + ' on delivery.' : 'Payment verified.'} {o.stock?.held ? 'The stock is already reserved for this order.' : 'Confirming deducts the stock.'} The order moves to Preparing.</p>
+            <p className="mb-3 text-sm">{o.payment_method === 'cod' ? (o.delivery_method === 'pickup' ? 'Pay at store – collect ' + money(o.total) + ' when the customer picks it up.' : 'Cash on Delivery – collect ' + money(o.total) + ' on delivery.') : 'Payment verified.'} {o.stock?.held ? 'The stock is already reserved for this order.' : 'Confirming deducts the stock.'} The order moves to Preparing.</p>
           )}
           <div className="flex flex-wrap gap-2">
-            {b('confirm', 'Confirm order', () => act('confirm', {}, { ask: { title: `Confirm ${o.order_number}?`, message: 'The stock is committed to this order and the customer is notified that you are preparing it.', confirmText: 'Confirm order' } }), 'btn-accent', o.stock && !o.stock.ok)}
+            <button type="button" onClick={() => act('confirm', {}, { ask: { title: `Confirm ${o.order_number}?`, message: 'The stock is committed to this order and the customer is notified that you are preparing it.', confirmText: 'Confirm order' } })} disabled={Boolean(busy) || (o.stock && !o.stock.ok)} className="btn btn-accent h-9 px-4 text-sm">
+              <CheckIcon className="h-4 w-4" /> {busy === 'confirm' ? 'Saving…' : 'Confirm order'}
+            </button>
+            <button type="button" onClick={() => open('cancel')} disabled={Boolean(busy)} className="btn btn-danger-outline h-9 px-4 text-sm">
+              <CloseIcon className="h-4 w-4" /> Reject order
+            </button>
           </div>
         </Box>
       );
@@ -484,10 +507,10 @@ function NextStep({ o, act, busy, open }) {
         <div className="flex flex-wrap gap-2">
           {o.payment_method === 'cod'
             ? <>
-                {b('tracking', 'Picked up & cash collected', () => act('tracking', { stage: 'delivered', note: 'Picked up at the store', cod_collected: true }, { ask: { title: 'Picked up and paid?', message: `Confirm the customer has the items and you received ${money(o.total)} in cash. The payment is recorded as collected by you.`, confirmText: 'Confirm' } }))}
-                {b('tracking', 'Picked up – cash not yet confirmed', () => act('tracking', { stage: 'delivered', note: 'Picked up at the store' }, { ask: { title: 'Mark as picked up?', message: 'The payment stays pending until you confirm the cash collection.', confirmText: 'Picked up' } }), 'btn-secondary')}
+                {b('tracking', 'Picked up & cash collected', () => act('tracking', { stage: 'delivered', note: 'Picked up at the store', cod_collected: true }, { ask: { title: 'Picked up and paid?', message: `Confirm the customer has the items and you received ${money(o.total)} in cash. The payment is recorded as collected by you, and the order is completed right away (counted in revenue) – the customer doesn’t need to confirm.`, confirmText: 'Confirm' } }))}
+                {b('tracking', 'Picked up – cash not yet confirmed', () => act('tracking', { stage: 'delivered', note: 'Picked up at the store' }, { ask: { title: 'Mark as picked up?', message: 'The payment stays pending. The order is completed (and counted in revenue) once you confirm the cash collection.', confirmText: 'Picked up' } }), 'btn-secondary')}
               </>
-            : b('tracking', 'Mark as picked up', () => act('tracking', { stage: 'delivered', note: 'Picked up at the store' }, { ask: { title: 'Mark as picked up?', message: 'Only do this once the customer has the items.', confirmText: 'Picked up' } }))}
+            : b('tracking', 'Mark as picked up', () => act('tracking', { stage: 'delivered', note: 'Picked up at the store' }, { ask: { title: 'Mark as picked up?', message: o.payment_status === 'paid' ? 'Only do this once the customer has the items. The order is already paid, so it is completed right away (counted in revenue) – the customer doesn’t need to confirm.' : 'Only do this once the customer has the items.', confirmText: 'Picked up' } }))}
         </div>
       </Box>
     ) : (
@@ -506,24 +529,37 @@ function NextStep({ o, act, busy, open }) {
   } else if (['shipped', 'in_transit', 'out_for_delivery'].includes(o.status)) {
     main = (
       <Box title={`${stepLabel(o.status)} – update tracking`} tone="border-accent-soft-line bg-accent-soft">
-        <p className="mb-3 text-sm">No courier API is connected: post updates from the courier’s tracking page. They appear on the customer’s tracking page labelled as manual updates. Marking delivered moves the order to To Review.</p>
-        <div className="flex flex-wrap gap-2">
-          {b('tracking', 'Add tracking update', () => open('tracking'))}
-          {b('shipment', 'Edit courier / tracking no.', () => open('shipment'), 'btn-secondary')}
+        <p className="mb-3 text-sm">
+          {o.shipment?.courier} <span className="font-mono">{o.shipment?.tracking_number}</span> · Check the courier’s tracking page and post each new status here – the customer sees it on their tracking timeline.
+          {' '}After you mark it delivered, the order stays in the customer’s <b>To Receive</b> tab until they tap “Order received” (confirmed automatically after 3 days).
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {o.status === 'shipped' && b('tracking', 'Mark in transit', () => open('tracking:in_transit'), 'btn-secondary')}
+          {o.status !== 'out_for_delivery' && b('tracking', 'Mark out for delivery', () => open('tracking:out_for_delivery'), o.status === 'in_transit' ? 'btn-accent' : 'btn-secondary')}
+          {b('tracking', 'Mark delivered', () => open('tracking:delivered'), o.status === 'out_for_delivery' ? 'btn-accent' : 'btn-secondary')}
+          {o.status === 'out_for_delivery' && b('tracking', 'Delivery failed – back in transit', () => open('tracking:in_transit'), 'btn-secondary')}
+          <button type="button" onClick={() => open('shipment')} disabled={Boolean(busy)} className="ml-auto text-xs font-semibold text-accent-ink hover:underline">Edit courier / tracking no.</button>
         </div>
       </Box>
     );
   } else if (o.status === 'delivered') {
-    main = <Box title="Delivered"><p className="text-sm text-muted">Waiting for the customer to confirm receipt and rate. The order completes automatically after the confirmation period.</p></Box>;
+    main = (
+      <Box title="Delivered – waiting for the customer’s confirmation">
+        <p className="text-sm text-muted">
+          The order is in the customer’s To Receive tab with an “Order received” button. {o.auto_confirm_at ? <>If they don’t confirm, it is confirmed automatically on <b className="text-fg">{fmtDate(o.auto_confirm_at)}</b> ({timeLeft(o.auto_confirm_at)}).</> : 'It is confirmed automatically 3 days after delivery.'} The 7-day return/refund period starts at confirmation.
+        </p>
+      </Box>
+    );
   }
 
   return (
     <div className="space-y-3">
       {blocks}
       {main}
-      {canCancel && o.cancel_request?.status !== 'pending' && (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => open('cancel')} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger hover:underline"><CloseIcon className="h-3.5 w-3.5" /> {o.status === 'pending' ? 'Reject order' : 'Cancel order'}</button>
+      {canCancel && o.cancel_request?.status !== 'pending' && !(o.status === 'pending' && cleared(o) && o.payment_status !== 'verifying') && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-danger/25 px-4 py-3">
+          <p className="text-xs text-muted">{o.status === 'pending' ? 'Can’t accept this order? Reject it with a reason – the customer is notified and the stock is released.' : 'Need to stop this order? The customer is notified, stock is restored and any payment is refunded.'}</p>
+          <button type="button" onClick={() => open('cancel')} disabled={Boolean(busy)} className="btn btn-danger-outline h-9 shrink-0 px-4 text-sm"><CloseIcon className="h-4 w-4" /> {o.status === 'pending' ? 'Reject order' : 'Cancel order'}</button>
         </div>
       )}
     </div>
@@ -568,10 +604,11 @@ function ActionModal({ kind, o, onClose, act, busy }) {
     reason: '', other: '', note: '', reference: '',
     courier: COURIERS.includes(o.shipment?.courier) ? o.shipment.courier : o.shipment?.courier ? 'Other' : COURIERS[0],
     courierOther: COURIERS.includes(o.shipment?.courier) ? '' : o.shipment?.courier || '',
-    tracking_number: o.shipment?.tracking_number || '',
+    tracking_number: /^\d{1,12}$/.test(o.shipment?.tracking_number || '') ? o.shipment.tracking_number : '',
     details: o.shipment?.details || '',
-    estimated_delivery: o.shipment?.estimated_delivery ? String(o.shipment.estimated_delivery).slice(0, 10) : tomorrow,
-    stage: o.status === 'shipped' ? 'in_transit' : o.status === 'in_transit' ? 'out_for_delivery' : 'delivered',
+    // default = the date promised to the customer at checkout (same-day / next-day rule), if it hasn't passed
+    estimated_delivery: o.shipment?.estimated_delivery ? String(o.shipment.estimated_delivery).slice(0, 10) : o.eta?.by && manilaDay(o.eta.by) >= manilaDay(Date.now()) ? manilaDay(o.eta.by) : tomorrow,
+    stage: (typeof kind === 'string' && kind.split(':')[1]) || (o.status === 'shipped' ? 'in_transit' : o.status === 'in_transit' ? 'out_for_delivery' : 'delivered'),
     location: '',
     at: localNow(),
     cod_collected: false,
@@ -581,7 +618,7 @@ function ActionModal({ kind, o, onClose, act, busy }) {
     key: `adj-${Date.now().toString(36)}`, // one idempotency key per dialog → a double click can't create two refunds
   });
   const target = typeof kind === 'object' ? kind.refund : null; // { kind: 'rf-…', refund }
-  const k = typeof kind === 'object' ? kind.kind : kind;
+  const [k, presetStage] = String(typeof kind === 'object' ? kind.kind : kind).split(':'); // 'tracking:delivered' = one-step update
   const max = localNow();
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -610,12 +647,12 @@ function ActionModal({ kind, o, onClose, act, busy }) {
       run: () => {
         const courier = f.courier === 'Other' ? f.courierOther.trim() : f.courier;
         if (courier.length < 2) return setErr('Choose or enter the courier.');
-        if (!/^[A-Za-z0-9-]{4,40}$/.test(f.tracking_number.trim())) return setErr('Enter a valid tracking number (4–40 letters, digits or dashes).');
+        if (!/^\d{4,12}$/.test(f.tracking_number.trim())) return setErr('Enter the tracking number – numbers only, up to 12 digits.');
         return act('shipment', { courier, tracking_number: f.tracking_number.trim(), details: f.details, estimated_delivery: f.estimated_delivery });
       },
     },
     tracking: {
-      title: 'Add tracking update',
+      title: presetStage ? { in_transit: o.status === 'out_for_delivery' ? 'Delivery failed – back in transit' : 'Mark in transit', out_for_delivery: 'Mark out for delivery', delivered: o.delivery_method === 'pickup' ? 'Mark picked up' : 'Mark delivered' }[presetStage] : 'Add tracking update',
       cta: f.stage === 'delivered' ? 'Mark delivered' : 'Post update',
       run: () => act('tracking', { stage: f.stage, location: f.location, note: f.note, at: toIso(f.at), ...(f.stage === 'delivered' && o.payment_method === 'cod' ? { cod_collected: f.cod_collected } : {}) }),
     },
@@ -680,7 +717,8 @@ function ActionModal({ kind, o, onClose, act, busy }) {
     const r = CFG.run();
     if (r && typeof r.then === 'function' && (await r)) onClose();
   };
-  const stages = [['in_transit', 'In transit'], ['out_for_delivery', 'Out for delivery'], ['delivered', 'Delivered']];
+  // only the stages the order can move to next – never the current one (no "In transit" while already in transit)
+  const stages = [['in_transit', o.status === 'out_for_delivery' ? 'Failed – back in transit' : 'In transit'], ['out_for_delivery', 'Out for delivery'], ['delivered', 'Delivered']].filter(([s]) => s !== o.status && !(o.status === 'in_transit' && s === 'in_transit'));
 
   return (
     <Modal open onClose={onClose} title={CFG.title} footer={<><button type="button" onClick={onClose} className="btn btn-secondary h-10 text-sm">Back</button><button type="button" onClick={submit} disabled={Boolean(busy)} className={`btn h-10 text-sm ${CFG.danger ? 'bg-danger text-white hover:opacity-90' : 'btn-accent'}`}>{busy ? 'Saving…' : CFG.cta}</button></>}>
@@ -712,7 +750,7 @@ function ActionModal({ kind, o, onClose, act, busy }) {
                 <select className="field" value={f.courier} onChange={set('courier')}>{[...COURIERS, 'Other'].map((c) => <option key={c}>{c}</option>)}</select>
               </label>
               {f.courier === 'Other' && <label className="block"><span className="mb-1 block font-medium">Courier name *</span><input className="field" maxLength={40} value={f.courierOther} onChange={set('courierOther')} /></label>}
-              <label className="block"><span className="mb-1 block font-medium">Tracking number *</span><input className="field font-mono uppercase" maxLength={40} value={f.tracking_number} onChange={(e) => setF((x) => ({ ...x, tracking_number: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} /></label>
+              <label className="block"><span className="mb-1 block font-medium">Tracking number *</span><input className="field font-mono" inputMode="numeric" pattern="[0-9]*" maxLength={12} placeholder="e.g. 987654321123" value={f.tracking_number} onChange={(e) => setF((x) => ({ ...x, tracking_number: e.target.value.replace(/\D/g, '').slice(0, 12) }))} /><span className="mt-1 block text-xs text-muted">Numbers only · up to 12 digits ({f.tracking_number.length}/12)</span></label>
               <label className="block"><span className="mb-1 block font-medium">Estimated delivery</span><input type="date" className="field" min={new Date().toISOString().slice(0, 10)} value={f.estimated_delivery} onChange={set('estimated_delivery')} /></label>
             </div>
             <label className="block"><span className="mb-1 block font-medium">Shipment details</span><textarea className="field min-h-[60px]" maxLength={300} placeholder="e.g. 1 box, 2.4 kg, insured ₱20,000" value={f.details} onChange={set('details')} /></label>
@@ -720,14 +758,14 @@ function ActionModal({ kind, o, onClose, act, busy }) {
         )}
         {k === 'tracking' && (
           <>
-            <fieldset className="grid grid-cols-3 gap-2">
+            {!presetStage && <fieldset className={`grid gap-2 ${stages.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <legend className="mb-2 font-medium">Shipping status *</legend>
               {stages.map(([k, label]) => (
                 <label key={k} className={`flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-semibold ${f.stage === k ? 'border-accent bg-accent text-on-accent' : 'border-line hover:bg-raised'}`}>
                   <input type="radio" name="stage" className="sr-only" checked={f.stage === k} onChange={() => setF((x) => ({ ...x, stage: k }))} /> {label}
                 </label>
               ))}
-            </fieldset>
+            </fieldset>}
             <input className="field" maxLength={120} placeholder="Location (e.g. Cavite Sorting Hub)" value={f.location} onChange={set('location')} aria-label="Location" />
             <input className="field" maxLength={200} placeholder="Note (optional)" value={f.note} onChange={set('note')} aria-label="Note" />
             <label className="block"><span className="mb-1 block font-medium">{f.stage === 'delivered' ? 'Delivery date & time' : 'Update date & time'}</span><input type="datetime-local" className="field" max={max} value={f.at} onChange={set('at')} /></label>

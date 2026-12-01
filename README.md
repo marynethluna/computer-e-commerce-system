@@ -27,6 +27,7 @@ mern-app/
 │   ├── server.js              ← connects to Atlas, Mongo-backed sessions, starts API
 │   ├── app.js                 ← Express app (express-session, routes, serves client/dist in prod)
 │   ├── seed.js                ← loads janshop products + catalog additions + demo coupons into Atlas
+│   ├── scripts/embedProducts.js  ← AI assistant: Gemini embeddings for products (npm run embed)
 │   ├── config/                ← db.js (Atlas connection), settings.js (delivery fee rules)
 │   ├── models/                ← Product, CartItem, User, CustomerAddress, Promotion, ClaimedCoupon, Order, Review
 │   ├── services/
@@ -36,6 +37,7 @@ mern-app/
 │   ├── controllers/           ← product, cart, auth, checkout, coupon, order, review, home, session
 │   ├── middleware/            ← customerAuth (Laravel 'customer.auth'), error handler
 │   ├── routes/api.js          ← all /api routes
+│   ├── services/shoppingAssistant.js, vectorSearch.js, productEmbeddings.js ← AI Shopping Assistant (RAG)
 │   ├── data/janshop_products.json   ← the 30 original Project B products (unchanged)
 │   ├── data/catalog_additions.json  ← 8 keyboards + 8 headsets (ids 43–58) with explicit brands
 │   ├── data/product_specs.json      ← manufacturer spec sheets for all 46 products (shown on the product page)
@@ -53,6 +55,7 @@ mern-app/
         ├── lib/format.js      ← money/peso formatting, image fallback, brand + stock helpers
         ├── context/           ← ThemeContext (light/dark), SessionContext (user + cart badge),
         │                        ToastContext, ConfirmContext
+        ├── components/ChatWidget.jsx ← "Chat with us" → HEXORA AI assistant (POST /api/chat/ask)
         ├── components/        ← Layout, Header, ThemeToggle, Logo, Footer, HomeHero, ProductCard,
         │                        Rating (stars), ProductReviews, AddToCartButton, CategoryGrid, PromoBanner, CouponSection,
         │                        HowItWorks, PageHeader (breadcrumb/section/empty/error), Icons…
@@ -85,7 +88,7 @@ All colours live in **one place**: `client/src/index.css`. Each theme defines th
 
 ## 2. Prerequisites
 
-* **Node.js 18.18+** (20 LTS recommended) and npm
+* **Node.js 22+** (22 or 24 LTS recommended) and npm. The AI assistant's Gemini SDK (`@google/genai`) needs Node 22 or newer.
 * Works on Windows with **Smart App Control** enabled: the front-end toolchain uses WebAssembly builds instead of native binaries (see Troubleshooting).
 * A free **MongoDB Atlas** account. **You don't need to install a local MongoDB server**, and the app won't accept a non-Atlas URI.
 
@@ -151,7 +154,7 @@ FREE_DELIVERY_KEYWORD=Paragon Village
 
 # Order lifecycle (all optional – these are the defaults)
 PAYMENT_DEADLINE_HOURS=24
-AUTO_COMPLETE_DAYS=7
+AUTO_COMPLETE_DAYS=3
 RETURN_WINDOW_DAYS=7
 LOW_STOCK_ALERT=5
 STORE_ACCOUNT_NAME=HEXORA TECH
@@ -178,12 +181,15 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | `CLIENT_ORIGIN` | Only needed if you serve the React app from a different origin without the proxy |
 | `ORDER_PREFIX` *(optional)* | Order number prefix (default `JS`, e.g. `JS-0427`) |
 | `PAYMENT_DEADLINE_HOURS` | How long an unpaid GCash / Maya / bank-transfer order waits under **To Pay** before it is cancelled automatically (default 24) |
-| `AUTO_COMPLETE_DAYS` | Days after delivery before an unconfirmed order completes on its own (default 7) |
-| `RETURN_WINDOW_DAYS` | Return / refund period after delivery (default 7) |
+| `AUTO_COMPLETE_DAYS` | Days after **Delivered** before the server confirms receipt for a customer who did not press **Order received** (default 3). Done by the background job, not a browser timer |
+| `RETURN_WINDOW_DAYS` | Return / refund period, counted from the **receipt confirmation** (not from delivery). Default 7 |
 | `LOW_STOCK_ALERT` | Admin gets a *Low stock* notification when an order leaves a product at or below this level (default 5) |
 | `STORE_ACCOUNT_NAME`, `STORE_GCASH`, `STORE_MAYA`, `STORE_BANK_NAME`, `STORE_BANK_ACCOUNT` | Account details shown in the customer's **Pay now** dialog |
 | `PAYMENT_RETRY_HOURS` | After the seller rejects a payment reference, the customer gets this many hours to resubmit (default 12) |
 | `PAYMENT_SIMULATION` | `true` (default) shows a **Simulate payment** button so you can test the GCash / Maya / bank flow without real money. Simulated records are labelled SIMULATED everywhere. Set it to `false` for a live store |
+| `MESSAGE_WEBHOOK_URL` *(optional)* | Where **back-in-stock alerts and password-reset codes** (email / SMS) are delivered. While it is unset and `NODE_ENV` is not `production`, *Forgot password* runs in **demo mode** and shows the 6-digit code on screen. Each message is POSTed as JSON `{ id, channel: "email"\|"sms", to, subject, body, link, kind }` – point it at your email/SMS provider or a small relay (Zapier/Make, Semaphore, SendGrid, Twilio…). When unset, messages are only kept in the `outbound_messages` collection with status **logged** and visible to the admin |
+| `MESSAGE_WEBHOOK_TOKEN` *(optional)* | Sent as `Authorization: Bearer …` to the webhook |
+| `PUBLIC_URL` *(optional)* | Public address of the store (e.g. `https://hexoratech.ph`) so alert messages contain a full product link |
 
 > **Transactions:** every order status and inventory change runs in a MongoDB transaction. Atlas clusters (including the free M0) support this out of the box. A self-hosted MongoDB must run as a replica set.
 
@@ -204,7 +210,7 @@ npm run seed
 #   (re-run any time; reviews are never deleted, and ratings are recalculated from them)
 #   → 🎟  Upserted 3 claimable coupons: GEAR10, SAVE500, FREESHIP
 #   → 📋 Specification sheets loaded for 46 products.
-#   → 🧩 16 variations on 5 products; 57 opening-stock ledger rows.
+#   → 📦 46 opening-stock ledger rows.
 #   → 🔐 Admin created → admin@hexoratech.ph / Hexora@2026  (log in at /admin/login and change it)
 #   → ❓ 28 FAQs available (28 added) – run "npm run seed:faqs" to reset them to data/faqs.json
 #   (optional: set ADMIN_EMAIL / ADMIN_PASSWORD in server/.env before the first seed to choose your own)
@@ -216,6 +222,13 @@ npm run dev
 Open **http://localhost:5173** for the store and **http://localhost:5173/admin/login** for the admin panel.
 
 **Admin login (created by `npm run seed`):** `admin@hexoratech.ph` / `Hexora@2026`. Change the password under *Admin → My profile* after your first login.
+
+**Customer and admin in the same browser – different tabs.** You can be signed in as a customer in one tab and as the admin in another tab at the same time, but the admin panel can never be opened from the customer's tab:
+- A tab where the store is used while signed in as a customer becomes a *customer tab* (remembered per tab in `sessionStorage`, see `client/src/lib/tabRole.js`). Typing any `/admin/...` address in that tab – including `/admin/login` – shows **403 Access denied** with *Back to store* / *My account*.
+- Open the admin panel in its own tab (e.g. a new tab → `/admin/login`). That tab becomes an *admin tab*.
+- **Vice versa:** in an admin tab the store is view-only. The customer-only pages – `/account/...`, `/orders`, `/orders/:number`, `/checkout`, `/cart`, `/login`, `/register`, password reset – show **403 Access denied** with *Back to admin panel* / *Browse products*, and the header shows an *Admin panel* button instead of the customer's account menu, bell and cart (the chat bubble is hidden too). Product, category and info pages stay open.
+- The server enforces it too: every API call carries the tab's role (`X-Tab-Role`), and `/api/admin/*` calls (and admin login) from a customer tab return **403**. In the other direction, customer APIs (account, orders, checkout, addresses, notifications, coupons, returns, reviews, cart, live chat, customer login/register/password reset) called from an admin tab return **403** (`middleware/customerAuth.js`). Without an admin session the admin API is 401 as before, so nobody gets in without the admin password.
+- Logging out of one side keeps the other: customer logout keeps the admin signed in, admin logout keeps the customer signed in. When the customer logs out, that tab stops being a customer tab; when the admin logs out, the admin tab becomes a normal store tab again.
 
 Running them separately also works:
 ```bash
@@ -238,8 +251,10 @@ Set `NODE_ENV=production` and `COOKIE_SECURE=true` when you deploy behind HTTPS.
 
 ### Tests
 ```bash
-npm test           # 52 unit tests: cart rules (incl. variations), review eligibility, password rules, order + return lifecycle,
-                   # promo limits, refund state machine and refundable amounts (no DB required)
+npm test           # 75 unit tests: cart rules, review eligibility, password rules, order + return lifecycle,
+                   # promo limits, refund state machine, refundable amounts, the out-of-stock / discontinued
+                   # catalogue rules and the AI assistant (input limits, relevance threshold, embedding text/hash,
+                   # error mapping, rate limiter, Gemini SDK against an offline mock) – no DB or API key required
 ```
 
 ---
@@ -259,23 +274,32 @@ Pending confirmation → Preparing → Ready to ship → Shipped → In transit 
 |---|---|---|
 | To Pay | Online-payment orders not yet verified | **Pay now** (store account, deadline countdown, reference no.), **Cancel** |
 | To Ship | Paid or COD orders the seller is confirming, preparing or packing | Seller progress; **Cancel** while pending, otherwise **Request cancellation** (the seller approves or declines) |
-| To Receive | Shipped orders, or pick-up orders that are ready | Courier, tracking no., ETA; **Track order** (Shipped → In transit → Out for delivery → Delivered); **Order received** |
-| To Review | Delivered orders with unrated items | **Rate**: stars, text, up to 3 photos. One review per item; the order leaves the tab once every item is rated |
-| Returns | Return / refund requests | Submit within the return period (reason, description, 1–4 photos), follow the 10 statuses, reply to the seller, enter the return tracking no. |
+| To Receive | Shipped, in transit, out for delivery and **delivered** orders, or pick-up orders that are ready | Courier, tracking no., ETA; **Track order** (Shipped → In transit → Out for delivery → Delivered). **Order received** appears only once the order is *Out for delivery* or *Delivered* (pick-up: *Ready*); a delivered order shows when it will be confirmed automatically |
+| To Review | Confirmed (completed) orders with unrated items | **Rate**: stars, text, up to 3 photos. One review per item; the order leaves the tab once every item is rated |
+| Returns | Return / refund requests | Submit within 7 days of the receipt confirmation (the order shows *Return or refund until …*; the button is disabled afterwards) (reason, description, 1–4 photos), follow the 10 statuses, reply to the seller, enter the return tracking no. |
 
 | Admin section | Seller actions |
 |---|---|
 | New | Verify or reject a submitted payment · **Confirm** (blocked when stock is short) · **Reject** with a reason |
 | Preparing | Checklist: *Inventory verified* → *Packed* → **Ready to ship**; progress notes |
-| Ready to ship | **Arrange shipment** (courier, tracking no., details, ETA, entered manually) → **Mark shipped** only at handover. Pick-up orders: **Mark picked up** |
-| Shipped | Manual tracking updates: In transit / Out for delivery / Delivered, with a location and note |
+| Ready to ship | **Arrange shipment** (courier, tracking no. – digits only, 4–12, e.g. `784512369014` – details, ETA, entered manually) → **Mark shipped** only at handover. Pick-up orders: **Mark picked up** |
+| Shipped | **Add tracking update**: only the next valid stages are offered (an order already *In transit* cannot be set to In transit again), with a location and note |
 | Delivered | Delivery date, who confirmed it, review and return status, full history |
 | Cancelled | Reason, date, who cancelled, stock restored, refund (process, then complete with a reference) |
 | Returns & refunds | Start review · Request info · Approve (item must come back, or refund only) · Reject (reason required) · Confirm item received (optional restock) · Process refund → Complete refund (reference required) · Close |
 
-**Inventory:** stock is reserved at checkout with a `stock ≥ qty` guard (per variation SKU when the product has variations), so the store never oversells. Confirmation commits that reservation without deducting a second time. A cancellation or expiry releases exactly what was taken, and only once. A returned item that is received in resellable condition goes back into stock once. Bundles use `stock_multiplier` and `stock_product_id`.
+**Inventory:** stock updates automatically the moment an order is placed – it is reserved at checkout, inside the same transaction as the order, with a `stock ≥ qty` guard, so the store never oversells. Confirmation commits that reservation without deducting a second time. A cancellation or expiry releases exactly what was taken, and only once. A returned item that is received in resellable condition goes back into stock once. Bundles use `stock_multiplier` and `stock_product_id`.
 
-**Background jobs** (`server/services/orderJobs.js`, every 60 s and before the admin order list loads) expire unpaid orders and complete delivered orders after `AUTO_COMPLETE_DAYS`.
+**Delivery confirmation and returns**
+1. The seller marks the order **Delivered** → it stays in the customer's **To Receive** tab with an **Order received** button.
+2. The customer presses **Order received** → status `completed`, `received_at` and `received_by: "customer"` are saved, and the order moves to **To Review**.
+3. No confirmation within `AUTO_COMPLETE_DAYS` (3) of `delivered_at` → the server job confirms it (`received_by: "auto"`).
+4. **Store pick-up:** when the admin marks the order **Picked up & cash collected** (or **Mark as picked up** for an order already paid online, or confirms the cash later), the order is **completed by the store** at once (`received_by: "store"`). It counts in revenue immediately, opens To Review / returns, and the customer does **not** need to press Order received. A pick-up marked as picked up while the cash is still unconfirmed completes the moment the cash is confirmed.
+5. In every case `return_deadline = received_at + RETURN_WINDOW_DAYS` (7). Return / refund requests are accepted until then; a request filed in time keeps being processed after the deadline. Order status and return status are stored separately, and each keeps its own timestamps.
+
+**Background jobs** (`server/services/orderJobs.js`, every 60 s and before the admin order list loads) expire unpaid orders, complete pick-up orders that are already picked up and paid (including ones marked before this rule existed), and auto-confirm delivered orders after `AUTO_COMPLETE_DAYS`.
+
+**Revenue** (dashboard and analytics) only counts orders that are **completed** (received by the customer, or picked up and paid at the store) **and paid** (`paid` or `partially_refunded`), net of completed refunds, dated by the receipt confirmation. Everything else that is not cancelled appears as **Pending revenue**.
 
 **Logs:** each order keeps `status_history` (status, time, who) and `activity` (payments, packing, tracking, cancellation requests, refunds and return decisions). Customers see staff entries as "HEXORA TECH". Return requests keep their own decision `history`.
 
@@ -285,19 +309,34 @@ Pending confirmation → Preparing → Ready to ship → Shipped → In transit 
 
 **Design:** the order screens use an orange accent (`accent` tokens in `index.css`, with light and dark values). The rest of the store keeps the blue brand colour.
 
+**Removing old product variations:** products are sold as single items – there are no variations, SKUs or option pickers. If your database still contains variation data (from an earlier seed, or variations added in the admin panel), it is cleaned up **automatically the first time the server starts** (`server/services/variationCleanup.js`). You can also run it by hand:
+```bash
+npm run remove-variations --prefix server             # clean up now
+npm run remove-variations --prefix server -- --dry    # preview only – shows what would change, writes nothing
+```
+What it does:
+- **Products:** removes `variants`/`sku`; the product keeps one price (the lowest active option, or its existing price) and one stock figure = the sum of its active options. Units of *inactive* options are not carried over; they are written off with an `adjustment` row in the stock ledger that names the options.
+- **Carts:** lines for different options of the same product are merged into one line per product (quantities added).
+- **Orders, returns, restock orders and the stock ledger:** `sku`, `variation` and `attributes` fields are removed. Past orders keep the option in the product name snapshot (e.g. *Corsair Vengeance RGB 32GB DDR5 (64GB (2×32GB) · White)*) so receipts stay accurate. Totals, prices and quantities are never changed.
+- Drops the old SKU indexes. It is idempotent – a second run reports *nothing to do*. Re-running `npm run seed` also restores the 46 catalogue products without variations.
+
 **Upgrading an existing database:** when the server starts it converts old orders (`active`, `ready`) and returns (`pending`, `denied`) to the new statuses once. It also creates `payments` / `refunds` records for orders placed before those collections existed (`server/services/orderMigration.js`). Both steps are idempotent, so restarting is safe.
 
 ---
 
-## Variations, stock ledger, payments and refunds
+## Stock, payments and refunds
 
-### Product variations
-- A product can have **variations** (for example capacity × colour, or switch type), each with its own **SKU, price, stock and optional image**. Admin → Products → Edit → *Has variations*. The product price shown in listings is the lowest active variation, and the product stock is the sum of its variations.
-- The storefront shows a picker on the product page. Sold-out combinations are disabled, and *Add to cart* / *Buy now* stay locked until a full combination is chosen. Each variation is its own cart line, order line, return line and stock bucket.
-- Order lines keep a **snapshot** of the name, variation, SKU and price, so later product edits never change past orders.
+Order lines keep a **snapshot** of the product name and price, so later product edits never change past orders.
 
-### Stock ledger
-Every stock change writes a row to `stock_movements` in the **same transaction** as the stock update: opening stock, reservation at checkout, release on cancel/expiry, restock from a return, and manual adjustments. Admin → Products → 📦 opens **Stock**: available / reserved / on hand per variation, a form to **receive or remove** stock (reason required), and the ledger (filterable by variation). Each admin order also shows its own stock movements.
+### How stock changes (one place per job)
+| What happens | Where | Ledger row |
+|---|---|---|
+| Opening stock of a new product | *Add product* form (the only time stock is typed in) | `initial` |
+| Customer checks out / order cancelled or expires / return restocked | Automatic | `reserve`, `release`, `return_restock` |
+| New units arrive | **Admin → Products** → *Restock* → *Confirm* | `restock` |
+| Damaged, lost or missing units | **Admin → Products** → click the stock number → *Write off* (reason required) | `adjustment` (shown as *Write-off*) |
+
+The product **edit** form shows stock read-only, so a stale form can never overwrite the live counter, and `POST /products/:id/stock` only accepts write-offs (negative quantities). Every change writes a row to `stock_movements` in the **same transaction** as the stock update. Clicking a product's stock number opens the **Stock** popup: available / reserved / on hand, the write-off form, the full **stock history**, and the shoppers waiting for a back-in-stock alert. Each admin order also shows its own stock movements.
 
 ### Payments (`payments` collection)
 - GCash, Maya and bank transfer: the order waits under **To Pay** until the customer submits a reference. The seller then verifies it (*Payment received*) or rejects it, and a rejected customer gets `PAYMENT_RETRY_HOURS` to resubmit.
@@ -315,6 +354,63 @@ requested → under review → approved → processing → completed
 
 ---
 
+## Out-of-stock and discontinued products
+
+The rules live in `server/services/catalogRules.js` (pure functions, unit-tested) and `server/services/stockAlertService.js`.
+
+| Situation | Listings & search | Product page | URL |
+| --- | --- | --- | --- |
+| **In stock** | Normal order | Add to Cart / Buy Now | 200 |
+| **Temporarily out of stock** (stock 0) | Still listed and searchable, but always **after every in-stock item** for any sort (`featured`, price, newest, rating…), on category pages, search, brand filters and the home rows. Cards show *Out of stock*, *Back ~date* and a **Notify me** link | Disabled **Out of Stock** button, the **expected restock date** (if set), a **Notify me when available** form (email or SMS), and a **Similar in-stock alternatives** carousel (same category first, then closest price/brand) | 200 – stays indexable |
+| **Discontinued** (older products only – the admin now uses *Deactivate*) | Removed from every collection, search, the home page, carts, checkout, new reviews and admin low-stock alerts | Not rendered | **301** → the chosen replacement product, else the *closest active match* (same category, nearest price, same brand preferred), else the **parent category** (`/category/gpu`). Old slugs (`previous_slugs`) 301 to the current one. Chains of replacements are followed |
+| **Inactive** (*Deactivate* in Admin → Products) | Hidden | – | 404 |
+
+**Restock dates.** Set *Expected restock date* in Admin → Products → Edit → Availability. It applies to the whole product. Dates must be in the future; once a date passes it is hidden automatically instead of showing a stale promise.
+
+**Back-in-stock alerts.** `POST /api/products/:id/notify` stores one waiting alert per product and contact. Guests can subscribe; logged-in customers get the email pre-filled and also receive a bell notification. As soon as the item can be ordered again – immediately after an admin edit or stock adjustment, and within a minute for stock released by cancellations, expired payments or return restocks (background job) – each waiting shopper is messaged **once** (alerts are claimed atomically so two servers never double-send). If the product is discontinued instead, waiting shoppers are told so, with a link to the replacement. Admin → Products → *Stock & ledger* lists every alert with its delivery status, and the products table shows how many shoppers are waiting.
+
+**Deactivating a product.** Admin → Products → Edit → Availability → **Deactivate** (applies when you save), or the power button in the products list. The product is hidden from the storefront but kept in past orders, and you can **Reactivate** it anytime. The admin panel no longer offers *Discontinued*; products that were discontinued earlier are shown as *Inactive* (their old links still redirect), and **Reactivate** puts them back on sale.
+
+**301 redirects.** Express answers `GET /product/:slug` with a real HTTP 301 (production, single server). The Vite dev and preview servers do the same through the `productRedirects()` plugin in `client/vite.config.js`, and the React page also follows the redirect returned by the API for in-app navigation.
+
+---
+
+## Delivery ETA (same-day before 2 PM)
+
+Every order carries a real **estimated delivery** (`order.eta`). It is worked out by one shared module, so the shop, the checkout, the server and the admin always agree: `server/services/deliveryEta.js`. `client/src/lib/deliveryEta.js` is a **byte-identical copy**; the unit tests fail if the two drift. After any edit, run `cp server/services/deliveryEta.js client/src/lib/deliveryEta.js`.
+
+| Ordered (Manila time) | Same-day area* | Rest of Cavite, Metro Manila, Laguna | Batangas, Rizal, Bulacan, Pampanga |
+|---|---|---|---|
+| before 2:00 PM | **today by 8:00 PM** | tomorrow by 8:00 PM | 2–5 business days |
+| 2:00 PM or later | tomorrow by 8:00 PM | in 2 days by 8:00 PM | 2–5 business days (from the next day) |
+
+\* Trece Martires, General Trias, Tanza, Naic, Indang, Amadeo, Dasmariñas.
+
+- **Preferred time slot:** the slot's end time replaces 8:00 PM. A slot that ends less than 2 hours from now moves to the next day; checkout labels it "(tomorrow)".
+- **Store pick-up:** before 9 AM → ready by 12:00 NN; until 6 PM → ready in about 3 h (rounded up to the quarter hour); later → tomorrow 12:00 NN.
+- **When the clock starts:** COD and pick-up count from placing the order. GCash, Maya and bank transfer count from **payment submission**: an unpaid online order shows a live "pay now for same-day…" preview, and `submitPayment` re-times the ETA. If the date changes, it logs an `eta_updated` activity.
+- **Where it shows:**
+  - product page: personal countdown to 2 PM for the default address;
+  - checkout: countdown plus "Estimated delivery" in the summary;
+  - success message and order-placed notification;
+  - My Orders and order detail;
+  - admin order list chip (green for same-day, red when overdue) and the detail row;
+  - the admin "Mark shipped" form defaults its ETA to the promised date.
+- Once the courier ETA is set at shipping, it takes over.
+- Orders placed before this feature have `eta: null` and simply show nothing.
+- The browser countdown uses the server clock: `GET /api/checkout` returns `serverTime`, so a wrong PC clock can't show a false same-day promise.
+- To change the rules (cut-off, cities, days), edit `ETA_RULES` at the top of `deliveryEta.js` and copy it to the client. Also update the wording in `client/src/config/policies.js`.
+- Tests: `cd server && npm test` (pinned clocks: 13:59 vs 14:00, zones, slots, weekends, pick-up).
+
+## Restocking (Admin → Products)
+
+Restocking is part of the Products page; there is no separate Restocking page (`/admin/restocking` redirects to Products filtered to *Needs restock*).
+
+- **Find what needs stock:** the *Low stock* / *Out of stock* cards, or the **Stock → Needs restock** filter (stock at or below `LOW_STOCK_ALERT`).
+- **Restock:** click **Restock** on the product row (blue when the product is low or out) → a small box shows the product, current stock and units sold in the last 30 days, with the quantity pre-filled with the suggestion (about 30 days of sales plus a safety buffer; change it if needed) and an optional note → **Confirm**. The units are added immediately in a transaction, a `restock` row is written to the stock ledger and waiting back-in-stock alerts are sent. Each confirmation carries a one-time key, so a double click or a retried request adds the units only once.
+- **History and write-offs:** click the stock number in the list to see every stock change (restocks included, with who did it and the note) and to write off damaged or missing units.
+- Inactive products can be restocked too. Products that share another product's stock can't (restock the product that holds the stock instead).
+
 ## Promo codes: claiming, using and Max uses
 
 1. The admin creates a code (*Admin → Promo codes*). Active codes appear on the home page (up to 3 that the customer hasn't claimed yet).
@@ -328,13 +424,170 @@ requested → under review → approved → processing → completed
 
 ---
 
+## AI Shopping Assistant (Gemini RAG + Atlas Vector Search)
+
+The **"Chat with us"** button (bottom-right on every store page) opens the HEXORA AI assistant. It recommends products **from the live catalogue only**, answers store questions from the system's own facts and FAQs, and answers general tech questions briefly. **Talk to a person** in the assistant hands over to the existing live chat. It works by *Retrieval-Augmented Generation (RAG)*:
+
+```
+shopper question ──► gemini-embedding-001 (3072-dim query vector)
+                 ──► MongoDB Atlas $vectorSearch on products.embedding  (index "vector_index", 50 candidates → top 4)
+                 ──► relevance threshold (AI_MIN_SCORE) ──► reload those products from MongoDB (current price + stock, active only)
+                 ──► Gemini chat model (default gemini-3.5-flash-lite) answers using ONLY those products (+ the last few chat turns)
+                     and returns JSON { reply, product_ids }
+                 ──► { reply, products }  →  chat bubble + cards for the products it recommended (DB records, ids checked
+                     against the retrieved set – an invented id is ignored; "we don't sell that" → no cards)
+```
+
+### How it fits the existing project
+
+| Piece | File | Notes |
+|---|---|---|
+| Gemini client + settings | `server/config/ai.js` | Official `@google/genai` SDK. Key read from `GEMINI_API_KEY` on the server only. Timeouts, retry with backoff on 429/5xx, error → friendly message mapping (no keys/URLs/stack traces reach the browser). |
+| Product embeddings | `server/services/productEmbeddings.js` | Embeds **name, brand, category, description, specs** (not price/stock). Stores `embedding` (3072 numbers), `embedding_hash` (SHA-256 of the text + model + dims) and `embedded_at`. All three are `select: false` and stripped from `toJSON`, so vectors never appear in API responses. |
+| Auto re-embedding | `server/models/Product.js` (hooks at the bottom) | `save`, `insertMany`, `findOneAndUpdate`/`findByIdAndUpdate`, `updateOne`/`updateMany`/`replaceOne`. Queued **after** the write succeeds, debounced and batched in the background. A price or stock change doesn't touch searchable fields. If the text hasn't really changed (same hash), Gemini isn't called. If Gemini fails, the product write is unaffected and the previous vector is kept. |
+| Vector search | `server/services/vectorSearch.js` | Atlas `$vectorSearch` (filter `is_active: true`). It falls back to exact in-app cosine similarity when `$vectorSearch` isn't available (see "Local MongoDB" below). |
+| RAG + prompt | `server/services/shoppingAssistant.js` | Input validation, the HEXORA system prompt (recommend only retrieved inventory, state stock, short comparisons, no invented products, never claim an order/cart action, treat descriptions & history as untrusted), product-card payload. **Chat model:** `GEMINI_CHAT_MODEL`, default `gemini-3.5-flash-lite`. `gemini-2.5-flash` is deprecated and closed to new API keys. If a model is retired or not enabled for your key (404), or Google reports it overloaded (503 "high demand"), the next one in `CHAT_MODEL_FALLBACKS` is tried automatically: `gemini-3.5-flash-lite` → `gemini-3.6-flash` → `gemini-3.1-flash-lite`, all with a free tier. The log says which one is used. **If the chat model fails** after products were found, it lists only the products that plainly match the question by keyword, never unrelated items. Otherwise the shopper gets a friendly "try again". The technical reason is logged as `AI assistant: chat model failed – …`. |
+| Endpoint | `POST /api/chat/ask` → `server/controllers/assistantController.js` | Separate from the live-support `GET/POST /api/chat`. Rate-limited per session **and** IP (`server/middleware/rateLimit.js`, default 8/min and 60/hour). Body capped at 24 KB, message ≤ 500 chars, history ≤ 12 turns × 1,500 chars. Guests and admin tabs may use it; it is read-only. |
+| Batch script | `server/scripts/embedProducts.js` | `npm run embed` / `npm run embed:reindex`. |
+| Relevance check | `server/scripts/searchProducts.js` | `npm run ai:search -- "question"` prints the top matches with scores. |
+| Health check | `server/scripts/aiCheck.js` | `npm run ai:check` tests the key, SDK, embedding model, every chat model, the stored embeddings, the Atlas index and one full chat answer, with timings, and prints the exact error for anything that fails. |
+| Store knowledge | `server/services/storeKnowledge.js` | Every question also gets the store facts, a "How the website works" summary generated from the code's own settings (fees, cut-offs, return window, payment rules), the FAQs from Admin → FAQs and a compact list of every active product (id, name, brand, category, price, stock). This lets the assistant answer delivery, payment and policy questions and "do you have …?" accurately. It is rebuilt in the background every 30 s and preloaded at start-up. |
+| Chat UI | `client/src/components/ChatWidget.jsx` (mounted in `App.jsx`) | Reuses `AddToCartButton` → `SessionContext.addToCart` → `/api/cart/add` (server-side stock check, out-of-stock disabled), `peso()`, `imgSrc()`, `stockInfo()` and product links `/product/:slug`. A safe mini Markdown renderer (`client/src/lib/miniMarkdown.jsx`) builds React nodes only, with no HTML injection. Theme colours are `.hx-ai` variables in `index.css` and follow the existing light/dark toggle. |
+
+**UI behaviour.**
+- **Layout:** a 380 × 560 panel on desktop and a full-screen drawer below 640 px.
+- **One launcher:** the store's "Chat with us" pill opens the assistant, and the old separate AI button is gone. "Talk to a person" closes it and opens the live-chat slide-over (`ChatContext`), which the Support and Contact pages still open directly. The panel (400×600) sits in the corner, and its height is capped so it never runs under the 72 px header.
+- **Inside the widget:**
+  - three starter questions;
+  - Enter to send (Shift+Enter for a new line);
+  - a typing indicator, a "Try again" button on errors, and auto-scroll to each new answer;
+  - **Clear**, **Minimize** (collapses to a small bar) and **Close** (Esc) buttons.
+- **Conversation:** kept for the browser tab (`sessionStorage`), so moving between pages doesn't lose it.
+- **Admin pages:** the widget is hidden inside `/admin`. In an admin tab, product cards show *View product* instead of *Add to Cart*, because that tab can't use the cart.
+
+### Setup – step by step
+
+**1. Dependencies.** `@google/genai` is already in `server/package.json`, and the client needs nothing new.
+```bash
+npm run install:all          # or: npm install --prefix server
+```
+
+**2. Gemini API key.** Open <https://aistudio.google.com/apikey>, click **Create API key**, then copy it into **`server/.env`**:
+```env
+GEMINI_API_KEY=AIza...your-key...
+```
+Keep it only in `server/.env`. That file is git-ignored and is not part of the zip. Never put the key in `client/` or in a `VITE_*` variable, because anything in the client is sent to every visitor. The other AI settings are optional and documented in `server/.env.example`.
+
+**3. Embed the products** (needs `MONGODB_URI` + `GEMINI_API_KEY`):
+```bash
+cd server
+npm run embed                # only products without an up-to-date embedding (safe to re-run)
+#  🧠 Model gemini-embedding-001 · 3072 dimensions · batch 20
+#  📦 46 products · 46 to embed · 0 already up to date (skipped)
+#     [ 43%] 20/46  ✓ 20
+#     [ 87%] 40/46  ✓ 20
+#     [100%] 46/46  ✓ 6
+#  ──────── Embedding summary ────────
+#     Products: 46 · Embedded: 46 · Skipped: 0 · Failed: 0
+npm run embed:reindex        # re-embed everything (e.g. after changing GEMINI_EMBED_DIMENSIONS)
+node scripts/embedProducts.js --dry-run --batch=50   # preview / custom batch size
+```
+After that, new and edited products are embedded automatically. `npm run seed` re-inserts the products without vectors, so run `npm run embed` again after seeding.
+
+**4. Create the Atlas Vector Search index.**
+1. Sign in at <https://cloud.mongodb.com> and open the project that holds your cluster.
+2. Click your cluster's name, then open the **Atlas Search** tab. Newer UIs call it **Search & Vector Search**, or you'll find it in the left menu under *Data Services → Search*.
+3. Click **Create Search Index**.
+4. Under *Search Type*, choose **Vector Search**. Under *Configuration Method*, choose **JSON Editor**. Then click **Next**.
+5. Set **Index Name** to `vector_index`, exactly that.
+6. Under **Database and Collection**, pick the database from your `MONGODB_URI` (e.g. `janshop`), then the **`products`** collection.
+7. Replace the editor contents with this JSON:
+   ```json
+   {
+     "fields": [
+       { "type": "vector", "path": "embedding", "numDimensions": 3072, "similarity": "cosine" },
+       { "type": "filter", "path": "is_active" }
+     ]
+   }
+   ```
+   The `filter` field lets Atlas skip deactivated products during the search. If you create the index without it, the app still works: it searches unfiltered and drops inactive products afterwards.
+8. Click **Next**, then **Create Search Index**.
+9. Wait until the status changes from *Pending/Building* to **Active (READY)**. That usually takes under a minute for 46 products. The free M0 tier supports Vector Search.
+
+**5. Start the app** with `npm run dev`, open <http://localhost:5173>, and click the ✦ button at the bottom right.
+
+### Local MongoDB vs Atlas
+
+`$vectorSearch` is an **Atlas-only** aggregation stage. A normal local or self-managed `mongod` (Community Server) rejects it with error code 6047401: *"$vectorSearch stage is only allowed on MongoDB Atlas"*. Your options:
+- **Atlas, recommended.** This project already requires an Atlas `mongodb+srv://` URI, so steps 1–5 above are all you need.
+- **Built-in fallback.** When `$vectorSearch` is unavailable, or the index is missing or still building, the server logs `AI product search: … → using the built-in cosine similarity fallback` once and computes exact cosine similarity in Node over the stored vectors. That is fine for a catalogue of hundreds of products, and the automated tests use it. Set `VECTOR_SEARCH_MODE=atlas` to *disable* the fallback in production, or `local` to always use it.
+- **Atlas Local (Docker), for offline development with real `$vectorSearch`.** Run `docker run -p 27017:27017 mongodb/mongodb-atlas-local`, or use `atlas deployments setup --type local` from the Atlas CLI, then create the same index there. This project's `connectDB` only accepts a non-Atlas URI with `ALLOW_LOCAL_MONGO=1`, which is meant for testing.
+
+### Beginner checklist
+
+1. **Files added:**
+   - `server/config/ai.js`
+   - `server/services/productEmbeddings.js`, `vectorSearch.js` and `shoppingAssistant.js`
+   - `server/controllers/assistantController.js`
+   - `server/middleware/rateLimit.js`
+   - `server/scripts/embedProducts.js` and `searchProducts.js`
+   - `server/test/shoppingAssistant.test.js` and `mockGemini.js`
+   - `client/src/components/ChatWidget.jsx` and `client/src/lib/miniMarkdown.jsx`
+
+   **Files changed:** `Product.js` (embedding fields + hooks), `routes/api.js` (`POST /chat/ask`), `app.js` (24 KB body limit for that route), `errorHandler.js` (413 text), `seed.js` (hint), `package.json` scripts, `client/src/App.jsx` (mounts the widget), `lib/api.js` (`AssistantAPI`) and `index.css` (`.hx-ai` palette).
+2. **Install dependencies:** `npm run install:all`. This installs `@google/genai` on the server; no new client packages are needed.
+3. **Set the environment:** put `GEMINI_API_KEY=…` in `server/.env`, next to your existing `MONGODB_URI`, and restart the server after editing.
+4. **Know the commands:**
+   - `npm run dev` runs the app;
+   - `npm run ai:check` tests every part of the assistant and shows the exact error;
+   - `npm test --prefix server` runs the unit tests;
+   - `npm run embed`, `npm run embed:reindex`, `npm run ai:check` and `npm run ai:search -- "…"` work from the project folder **or** from `server/`.
+5. **Run the embed script:** `cd server && npm run embed`. The summary should end with `Failed: 0`.
+6. **Create the Atlas index:** follow step 4 above (`vector_index`, `products`, path `embedding`, 3072, cosine) and wait for **READY**.
+7. **Verify the embeddings are stored:** in Atlas, open *Browse Collections → products* and filter with `{ "embedding.0": { "$exists": true } }`. All products should match, and opening one shows `embedding` as an array of 3072 numbers. Running `npm run embed` again should report `0 to embed · 46 already up to date`.
+8. **Test end-to-end:**
+   - Open the store, click ✦ and try *"Best GPU for 1440p gaming?"*. The answer should list GPUs with current prices and stock, plus cards that link to the product pages.
+   - Click **Add to Cart** on a card. The cart badge goes up. An out-of-stock card's button is disabled.
+   - From a terminal:
+     ```bash
+     curl -s -X POST http://localhost:5000/api/chat/ask -H "Content-Type: application/json" -d "{\"message\":\"Recommend a mechanical keyboard.\",\"history\":[]}"
+     ```
+9. **Verify vector relevance:** run `npm run ai:search -- "best GPU for 1440p gaming"`.
+   - It should say `Search engine: Atlas $vectorSearch (index "vector_index")`, list graphics cards first, and mark ✅ on the ones that pass the threshold.
+   - If good matches are missing, lower `AI_MIN_SCORE` (e.g. `0.65`).
+   - If unrelated items get through, raise it.
+10. **Common errors** – see the table below.
+
+| Symptom | Cause / fix |
+|---|---|
+| `Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@google/genai'` | The new dependency isn't installed in your copy yet. Run `npm install` **inside the `server` folder** (or `npm run install:all` from the project root), then run `npm run embed` again. Needs Node.js 22+. Until you install it, the store still runs and only the assistant shows *"not installed correctly"*. |
+| Every answer starts with *"I'm having trouble writing a full answer…"* (older version) or *"I can't write a full answer right now"* | The chat model call is failing. Run `npm run ai:check` (step 3 shows the error). The usual cause is the deprecated `gemini-2.5-flash`. Remove `GEMINI_CHAT_MODEL` from `.env` (the default `gemini-3.5-flash-lite` is used) or set a model that step 3 marks ✅. |
+| `[web] http proxy error: /api/chat/ask … ECONNREFUSED` | The website (Vite) was up but the API on port 5000 wasn't listening yet. The API connects to Atlas and runs its start-up checks before it listens, which takes a few seconds, and `node --watch` restarts it whenever a server file changes. Wait for `🚀 API ready` in the `[api]` lines. The chat now retries by itself, and Vite prints one short `⏳ API not reachable` line instead of the stack trace. If it never becomes ready, the `[api]` lines above show why (for example a MongoDB error). |
+| Slow answers | Every answer prints a timing line in the `[api]` log: `🤖 AI assistant answered in 2.1 s – question embedding 0.4 s · product search 0.3 s · gemini-3.5-flash-lite 1.4 s`. A slow model time usually means Google is busy: the assistant then switches to the next model at once, with no retry on an overloaded one. A slow product search points to the Atlas connection. `npm run ai:check` step 6 times a full answer. The first question after a restart is a little slower while the store overview loads. |
+| The AI states a wrong store policy | It answers store questions from the generated "How the website works" facts (`server/services/storeKnowledge.js`, built from `config/settings.js` and `deliveryEta.js`) and from **Admin → FAQs**. Correct the FAQ in the admin panel, or run `npm run seed:faqs` to reload `server/data/faqs.json`. That replaces all FAQs, including your own edits. |
+| `npm run ai:check` shows ⚠️ for some chat models | Normal, as long as step 3 ends with *"The assistant will answer with …"*. `503 … high demand` means Google is temporarily overloaded, and the assistant then uses the next model. `404 … no longer available to new users` means Google closed that model to new keys, and it is skipped. You only have a problem if **no** model answers. |
+| Chat says *"The AI assistant is offline right now"* | `GEMINI_API_KEY` is missing in `server/.env`, or the server wasn't restarted after you added it. |
+| *"…is not configured correctly"*; the server log shows 400 `API key not valid` or 403 | Wrong or revoked key, or the Generative Language API isn't enabled for that key's project. Create a new key in AI Studio. |
+| *"…is busy right now"* (HTTP 503, `Retry-After: 60`); the log shows 429 `RESOURCE_EXHAUSTED` | Gemini free-tier rate or daily quota reached. Wait, or enable billing. `npm run embed` pauses between batches; add `--pause=2000 --batch=10` if embedding hits the limit. |
+| *"You're sending questions a bit fast"* (429) | The app's own limiter. Tune `AI_RATE_PER_MIN` / `AI_RATE_PER_HOUR`. |
+| Server log: `$vectorSearch is not supported by this MongoDB deployment` | You aren't on Atlas. The fallback is used (see "Local MongoDB vs Atlas"). |
+| Server log: `Atlas index "vector_index" returned no results although products have embeddings` | The index is missing, still building, misnamed, or on the wrong database/collection. Check step 4. Until it's fixed, the fallback answers. |
+| Atlas error mentioning `numDimensions` / vector length | The index's `numDimensions` must equal `GEMINI_EMBED_DIMENSIONS` (3072). If you change either one, update the index and run `npm run embed:reindex`. |
+| `npm error Missing script: "ai:search"` (or `ai:check`) | Your root `package.json` is older than these shortcuts. Run the command inside `server/` (`cd server`), or update the root `package.json`. |
+| Every question gets "couldn't find a suitable match" | No embeddings yet (`npm run embed`), or `AI_MIN_SCORE` is too high. Check with `npm run ai:search`. |
+| Newly added or edited product isn't recommended | It's embedded about 1 s after saving. If Gemini was unavailable at that moment, the log shows `Could not embed product(s) …`; run `npm run embed` to catch up. |
+
+---
+
 ## 5. API reference
 
 ### Products (Project B data)
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/products` | All active products. Optional query: `search` (name/brand/category), `category`, `brand`, `filter=available\|best_seller`, `sort=featured\|price_asc\|price_desc\|newest\|name\|rating`, `limit` |
-| GET | `/api/products/:id` | Numeric Project B id (e.g. `19`) **or** slug (`nvidia-geforce-rtx-5090`). Includes `related` |
+| GET | `/api/products/:id` | Numeric Project B id (e.g. `19`) **or** slug (`nvidia-geforce-rtx-5090`). Includes `related` (in stock first), plus `alternatives` (≤10 in-stock items) when it is out of stock. For a discontinued product or an old slug it returns `{ redirect: { status: 301, url, type: "product"\|"category", reason }, discontinued }`; an inactive product is 404 |
+| POST | `/api/products/:id/notify` | `{ channel: "email"\|"sms", contact }` – back-in-stock alert (per product). 201 created · 200 already subscribed · 409 it is in stock · 404 unavailable/discontinued · 422 invalid contact · 429 more than 10 sign-ups in 10 minutes |
+| GET | `/product/:slug` | (Express page route) 301 to the replacement or category for discontinued products and old slugs |
 | GET | `/api/products/category/:cat` | Case-insensitive: `cpu`, `GPU`, `monitor`, `ram`, `keyboard`, `mouse`, `headset` |
 | GET | `/api/categories` | Categories with product counts |
 | GET | `/api/brands?category=` | Brands with product counts `[{ name, count }]`, optionally within one category |
@@ -361,7 +614,7 @@ requested → under review → approved → processing → completed
 | GET | `/api/orders`, `/api/orders/:orderNumber` | 🔒 Own orders only. Each includes `tab`, `actions`, `shipment`, `tracking_events`, `payment_deadline`, `payment_accounts`, `reviewed_product_ids`, `returns` |
 | POST | `/api/orders/:orderNumber/pay` | 🔒 `{ reference }` → payment `verifying` (the seller verifies it) |
 | POST | `/api/orders/:orderNumber/cancel` | 🔒 `{ reason }`. Cancels directly while pending, otherwise files a cancellation request |
-| POST | `/api/orders/:orderNumber/receive` | 🔒 "Order received" (shipped, out for delivery, delivered or ready for pick-up) → `completed` |
+| POST | `/api/orders/:orderNumber/receive` | 🔒 "Order received" (out for delivery, delivered or ready for pick-up; 409 while shipped / in transit) → `completed`, records `received_at` and `return_deadline` |
 | POST | `/api/orders/:orderNumber/reviews` | 🔒 `{ product_id, rating, review, photos[≤3] }`, once per item |
 | GET | `/api/notifications?limit=` | 🔒 `{ unread, notifications }` · POST `/api/notifications/:id/read` · POST `/api/notifications/read-all` |
 | POST | `/api/coupons/claim` | 🔒 `{ promotion_id }` |
@@ -373,7 +626,7 @@ requested → under review → approved → processing → completed
 | GET | `/api/products/:id/reviews` | `{ average, count, breakdown{5..1}, reviews[], viewer{ isLoggedIn, eligibility } }`, newest first. `eligibility` = `login \| eligible \| not_received \| not_purchased \| reviewed` |
 | POST | `/api/products/:id/reviews` | 🔒 `{ rating: 1–5, review }`. 201 on success · 403 not eligible · 409 already reviewed · 422 invalid |
 
-**Rules:** a logged-in customer can review an item once it is **Delivered** (marked by the seller's tracking update or the customer's **Order received**), once per product per order. Reviews accept up to 3 photos and update the product's `rating_avg` / `rating_count`. The store **starts with no reviews**.
+**Rules:** a logged-in customer can review an item once the order is **confirmed received** (the customer's **Order received**, or the automatic confirmation 3 days after delivery), once per product per order. Reviews accept up to 3 photos and update the product's `rating_avg` / `rating_count`. The store **starts with no reviews**.
 
 **Customer flow:** My Purchases → **To Review** → **Rate** each item (or use the product page's review form). The order leaves To Review once every item is rated.
 
@@ -385,31 +638,34 @@ requested → under review → approved → processing → completed
 | POST | `/api/account/password` | 🔒 `{ current_password, new_password, confirm_password }` |
 | POST/DELETE | `/api/account/avatar` | 🔒 `{ image: dataURL }` (JPG/PNG/WebP, max 3 MB) |
 | GET | `/api/account/coupons` | 🔒 Claimed coupons with their expiry |
+| POST | `/api/auth/forgot` | `{ login: email or 09XXXXXXXXX }`. Always answers with the same generic message. Sends a 6-digit code + a reset link (`/reset-password?token=…`) by email, plus SMS when a mobile number was entered. Codes expire in 15 min, are single-use, lock after 5 wrong tries, max 3 requests per 15 min; only SHA-256 hashes are stored. Demo mode adds `demo_code` |
+| POST | `/api/auth/reset/verify` | `{ login, code }` or `{ token }` |
+| POST | `/api/auth/reset` | New password (same rules as registration, must differ from the current one). Signs out every session and emails a "password changed" notice |
 | GET/POST/PUT/DELETE | `/api/addresses[/:id]`, POST `/api/addresses/:id/default` | 🔒 Address book |
 | GET | `/api/faqs` | Public FAQ list (managed in the admin panel) |
 | GET/POST | `/api/feedback/options`, `/api/feedback` | Store feedback (guests allowed) |
-| GET/POST | `/api/chat` | Live chat. The first message gets an automatic reply; staff answer from *Admin → Live Chat* |
-| GET | `/api/tickets/options` | Ticket categories and priorities |
-| GET/POST | `/api/tickets`, GET `/api/tickets/:id` | 🔒 Support tickets (optional `attachment` data URL) |
-| POST | `/api/tickets/:id/reply`, `/close`, `/reopen` | 🔒 |
-| GET | `/api/returns/eligible` | 🔒 `{ windowDays, reasons, conditions, orders }` (delivered orders inside the return window) |
+| POST | `/api/chat/ask` | **AI Shopping Assistant** (public, rate-limited). `{ message (≤500 chars), history: [{ role: 'user'\|'assistant', content }] (≤12) }` → `{ reply, products: [{ id, name, brand, category, price, stock, in_stock, image_url, slug, url }] }`. Products are live DB records. Errors: 422 invalid input, 413 body > 24 KB, 429 too many questions, 503/504 AI unavailable (friendly `message`, `Retry-After` on quota) |
+| GET/POST | `/api/chat` | Live chat. POST `{ message, attachments: [{ data: dataURL, name }] }` – up to 3 files (JPG, PNG, WebP, GIF, PDF, TXT; 5 MB each, file type checked by content); a message may be files only. Photos are shrunk in the browser before upload. The first message gets an automatic reply; staff answer (with attachments too) from *Admin → Live Chat* |
+| GET | `/api/returns/eligible` | 🔒 `{ windowDays, reasons, conditions, orders }` (confirmed orders whose `return_deadline` has not passed) |
 | GET/POST | `/api/returns` | 🔒 Requests with `history`, `admin_note`, `instructions`, `info_request`. POST `{ order_number, product_id, quantity, request_type: refund\|return\|replacement, reason_category, reason (≥15 chars), product_condition, photos[1–4] }` |
 | POST | `/api/returns/:id/ship` | 🔒 `{ courier, tracking_number }` once the request is approved and the item must come back |
 | POST | `/api/returns/:id/respond` | 🔒 `{ message, photos[] }` answers the seller's "request info" |
-| GET | `/api/support/history` | 🔒 Tickets, returns and feedback in one timeline |
+
+> Support tickets and the request-history page were removed. Customers use **Live chat** (with attachments) and **Feedback**; returns live in My Purchases → Returns.
 
 ### Admin API (`/api/admin`, admin session required except login)
 | Area | Endpoints |
 |---|---|
 | Auth & profile | POST `/login` `{ email, password }` · POST `/logout` · GET `/me` · PUT `/profile` · POST/DELETE `/profile/avatar` |
 | Overview | GET `/dashboard` · GET `/reports?from=&to=` (revenue series, best sellers, category sales, delivery vs pick-up, low sellers) |
-| Products | GET/POST `/products` · PUT/DELETE `/products/:id` · POST `/products/:id/toggle` (a new product needs an `image` data URL; `variants: [{sku, options, price, stock, image?, is_active}]`) · GET `/products/:id/stock` (levels + ledger) · POST `/products/:id/stock` `{ sku, quantity (+ receive / − remove), note }` |
+| Products | GET/POST `/products` (list filters `?stock=attention\|available\|low\|out&status=active\|inactive`; inactive includes older discontinued products) · PUT/DELETE `/products/:id` · POST `/products/:id/toggle` (deactivate / reactivate; reactivating an older discontinued product puts it back on sale) (a new product needs an `image` data URL) · GET `/products/:id/stock` (levels + ledger) · POST `/products/:id/stock` `{ quantity (negative = write-off; positive → 422, use Restocking), note }` · PUT ignores `stock` (opening stock is set on create only) · availability fields on create/update: `restock_date` (`YYYY-MM-DD` or null), `discontinued` (bool), `replacement` (`"auto"` \| `"category"` \| product id), `discontinued_reason`, `previous_slugs` · list filter `status=discontinued` · GET `/products/:id/replacement` (suggested closest match) |
+| Restocking | GET `/restocks/monitor?level=attention\|out\|low\|all&search=&product_id=` (product_id = the Restock box on the Products page; on hand, held, sold in 30 days, days left, suggested quantity) · POST `/restocks/quick` `{ product_id, qty (1–10000), note?, key? }` (adds stock immediately, writes a `restock` ledger row, sends back-in-stock alerts; the same `key` twice adds once → 201 `{ message, restock, stock }`) · GET `/restocks?search=&status=` (history with a summary) · POST `/restocks/:id/receive` `{ lines: [{ product_id, qty }], note? }` and POST `/restocks/:id/cancel` `{ reason }` (only for open supplier orders from the previous version) |
+| Restock alerts | GET `/stock-alerts?product_id=&status=waiting\|notified\|closed` → `{ alerts, counts, transport }` · POST `/stock-alerts/run` (send now instead of waiting for the next minute) |
 | Orders | GET `/orders?section=new\|preparing\|ready\|shipping\|delivered\|cancelled&payment=&method=&flag=cancel_request&search=&page=` → `{ orders (with stock check), counts, flags }` · GET `/orders/:id` · POST `/orders/:id/:action`: `confirm`, `cancel {reason}`, `payment {decision: verify\|reject, note}`, `preparation {inventory_verified, packed, note}`, `ready`, `shipment {courier, tracking_number, details, estimated_delivery}`, `ship {shipped_at}`, `tracking {stage, location, note, at, cod_collected}`, `cod {reference}`, `cancel-request {decision: approve\|decline, note}`, `refund {action: create\|review\|approve\|reject\|process\|complete\|fail, refund_id, amount, reason, reference}` · GET `/refunds?status=open\|<status>&search=` |
 | Customers | GET `/customers` · GET `/customers/:id` · POST `/customers/:id/toggle` |
 | Promo codes | GET/POST `/promotions` · PUT/DELETE `/promotions/:id` |
 | Reviews | GET `/reviews?rating=&replied=yes\|no&search=` · PUT `/reviews/:id` (reply) · DELETE `/reviews/:id` |
-| Notifications | GET `/notifications?filter=unread\|order\|ticket\|return\|chat\|feedback` · POST `/notifications/:id/read` · POST `/notifications/read-all` · DELETE `/notifications/:id` |
-| Tickets | GET `/tickets` · GET `/tickets/:id` · POST `/tickets/:id/reply` `{ message, status? }` · PUT `/tickets/:id/status` |
+| Notifications | GET `/notifications?filter=unread\|order\|return\|chat\|feedback` · POST `/notifications/:id/read` · POST `/notifications/read-all` · DELETE `/notifications/:id` |
 | Returns | GET `/returns?status=open\|<status>&search=` · POST `/returns/:id/:action`: `review`, `request_info {note}`, `approve {require_return, instructions, note}`, `reject {note}`, `receive {restock, note}`, `refund_start {amount, method}`, `refund_complete {reference}`, `complete {note}` |
 | Live chat | GET `/live-chat` · GET/POST/DELETE `/live-chat/:key` |
 | Feedback | GET `/feedback?rating=&subject=&search=` · DELETE `/feedback/:id` |
@@ -427,9 +683,9 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 
 ## 6. Front-end routes
 
-`/` · `/products` · `/category/:cat` (`monitor`, `gpu`, `cpu`, `ram`, `keyboard`, `mouse`, `headset`; the old `/cpu.php` URLs redirect here) · `/product/:slug` (`#reviews` jumps to reviews) · `/products?brand=Redragon&sort=rating` · `/cart` · `/checkout` · `/login` · `/register` · `/orders` · `/orders/:orderNumber` · `/about` · `/faq` · `/contact` · `/privacy` · `/terms`
+`/` · `/products` · `/category/:cat` (`monitor`, `gpu`, `cpu`, `ram`, `keyboard`, `mouse`, `headset`; the old `/cpu.php` URLs redirect here) · `/product/:slug` (`#reviews` jumps to reviews) · `/products?brand=Redragon&sort=rating` · `/cart` · `/checkout` · `/login` · `/register` · `/forgot-password` · `/reset-password?token=` · `/orders` · `/orders/:orderNumber` · `/about` · `/faq` · `/contact` · `/privacy` · `/terms`
 
-**My account:** `/account` (overview) · `/account/orders` (**My Purchases**, `?tab=to_pay|to_ship|to_receive|to_review|returns`) · `/orders/:orderNumber` (order detail + tracking) · `/account/addresses` · `/account/coupons` · `/account/support` (`?section=chat|feedback|history`; old `?section=returns` links open My Purchases → Returns) · `/account/profile`
+**My account:** `/account` (overview) · `/account/orders` (**My Purchases**, `?tab=to_pay|to_ship|to_receive|to_review|returns`) · `/orders/:orderNumber` (order detail + tracking) · `/account/addresses` · `/account/coupons` · `/account/support` (`?section=chat|feedback`; old `?section=returns` links open My Purchases → Returns) · `/account/profile`
 
 **Admin sidebar** (`client/src/admin/AdminSidebar.jsx`, styles under *Admin sidebar* in `index.css`):
 - On desktop it is a 72px icon rail.
@@ -438,7 +694,7 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 - Below 1024px the same component opens as a drawer from the menu button.
 - Colours come from the theme tokens. The active-item accent is `--hx-sidebar-accent`, which defaults to the brand colour.
 
-**Admin panel** (loaded on demand, separate from the store bundle): `/admin/login` · `/admin/dashboard` · `/admin/analytics` · `/admin/products` · `/admin/orders` · `/admin/customers` · `/admin/promotions` · `/admin/tickets` · `/admin/returns` · `/admin/live-chat` · `/admin/reviews` · `/admin/feedback` · `/admin/faqs` · `/admin/notifications` · `/admin/profile`
+**Admin panel** (loaded on demand, separate from the store bundle): `/admin/login` · `/admin/dashboard` · `/admin/analytics` · `/admin/products` · `/admin/orders` · `/admin/customers` · `/admin/promotions` · `/admin/returns` · `/admin/live-chat` · `/admin/reviews` · `/admin/feedback` · `/admin/faqs` · `/admin/notifications` · `/admin/profile`
 
 ---
 

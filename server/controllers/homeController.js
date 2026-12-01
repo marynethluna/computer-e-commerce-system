@@ -3,12 +3,15 @@ import Promotion from '../models/Promotion.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
 import { canBeClaimed, heldSlots, isLimited } from '../services/promoService.js';
+import { storefront, shopList } from '../services/catalogRules.js';
 
 /** Port of Project A HomeController@index: up to 12 featured products + up to 3 claimable coupons. */
 export const getHome = asyncHandler(async (req, res) => {
   const sort = { is_best_seller: -1, created_at: -1, _id: 1 };
-  let featured = await Product.find({ is_active: true, is_featured: true }).sort(sort).limit(12);
-  if (featured.length === 0) featured = await Product.find({ is_active: true }).sort(sort).limit(12);
+  // discontinued items never appear; out-of-stock ones go after the in-stock ones
+  let docs = await Product.find(storefront({ is_featured: true })).sort(sort);
+  if (docs.length === 0) docs = await Product.find(storefront()).sort(sort);
+  const featured = await shopList(docs, 12);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);

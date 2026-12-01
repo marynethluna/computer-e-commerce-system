@@ -11,11 +11,11 @@ import {
 
 const order = (id, status, ids) => ({ _id: id, status, items: ids.map((product_id) => ({ product_id })) });
 
-test('only DELIVERED / COMPLETED orders containing the product are reviewable', () => {
+test('only COMPLETED (confirmed received) orders containing the product are reviewable', () => {
   const orders = [order('o1', 'pending', [43]), order('o2', 'completed', [51]), order('o3', 'completed', [43, 51])];
   assert.equal(pickReviewableOrder(orders, [], 43)?._id, 'o3');
   assert.equal(pickReviewableOrder(orders, [], 99), null);
-  assert.equal(pickReviewableOrder([order('d1', 'delivered', [7])], [], 7)?._id, 'd1');
+  assert.equal(pickReviewableOrder([order('d1', 'delivered', [7])], [], 7), null); // delivered but not yet confirmed
   assert.equal(pickReviewableOrder([order('s1', 'shipped', [7])], [], 7), null);
 });
 
@@ -69,7 +69,8 @@ test('displayName and canMarkReceived', () => {
   assert.equal(canMarkReceived('preparing'), false);
   assert.equal(canMarkReceived('ready_to_ship'), false);
   assert.equal(canMarkReceived('ready_to_ship', 'pickup'), true);
-  assert.equal(canMarkReceived('shipped'), true);
+  assert.equal(canMarkReceived('shipped'), false);
+  assert.equal(canMarkReceived('in_transit'), false);
   assert.equal(canMarkReceived('Out_for_delivery'), true);
   assert.equal(canMarkReceived('Delivered'), true);
   assert.equal(canMarkReceived('completed'), false);

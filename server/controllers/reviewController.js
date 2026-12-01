@@ -8,8 +8,8 @@ import { pickReviewableOrder, reviewEligibility, validateReview, summarize, disp
 /** Resolve :id (numeric product id or slug) → active product. */
 async function findProduct(id) {
   return /^\d+$/.test(String(id))
-    ? Product.findOne({ _id: Number(id), is_active: true })
-    : Product.findOne({ slug: id, is_active: true });
+    ? Product.findOne({ _id: Number(id), is_active: true, discontinued_at: null })
+    : Product.findOne({ slug: id, is_active: true, discontinued_at: null });
 }
 
 /** Recompute the denormalised rating on the product (used by cards, sorting and the detail header). */

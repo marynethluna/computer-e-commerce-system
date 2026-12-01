@@ -18,6 +18,8 @@ import { settings } from '../config/settings.js';
 import { OrderError } from './errors.js';
 import * as pay from './paymentService.js';
 import * as refunds from './refundService.js';
+import { deliveryEta, etaText, serviceName } from './deliveryEta.js';
+
 
 export { OrderError };
 
@@ -65,6 +67,7 @@ async function mutate(filter, fn) {
 function markDelivered(o, actor, by, at = now()) {
   o.delivered_at = at;
   o.delivered_by = by;
+  o.auto_confirm_at = new Date(new Date(at).getTime() + settings.autoCompleteDays * 864e5);
   if (o.payment_method === 'cod' && o.payment_status === 'cod_pending') log(o, 'cod_awaiting', `Cash on Delivery: ${peso(o.total)} awaiting collection confirmation by the store.`, SYSTEM);
 }
 
@@ -139,12 +142,19 @@ export async function submitPayment(orderNumber, userId, actor, reference, { sim
     if (o.payment_deadline && o.payment_deadline < now()) throw new OrderError('The payment deadline has passed. This order will be cancelled automatically.', 409);
     await pay.submit(o, session, actor, { reference: ref, simulated, account: o.payment_account });
     o.payment_submitted_at = now();
+    // online orders: the same-day clock starts when the customer pays
+    if (o.eta) {
+      const e = deliveryEta({ now: o.payment_submitted_at, method: o.delivery_method, province: o.delivery_province, city: o.delivery_city, slot: o.delivery_method === 'pickup' ? '' : o.preferred_delivery_time });
+      if (+new Date(o.eta.by) !== +e.by) log(o, 'eta_updated', `Delivery estimate re-timed at payment: ${serviceName(e)} · ${etaText(e)}`, actor);
+      o.eta = { ...e, awaiting_payment: false };
+    }
     o.payment_note = '';
     log(o, 'payment_submitted', `${simulated ? 'SIMULATED ' : ''}${PAY[o.payment_method]} payment submitted · ref ${ref} · ${peso(o.total)}`, actor);
   });
   await notifyAdmin('payment', `${simulated ? 'Simulated payment' : 'Payment'} submitted for ${order.order_number}`, `${PAY[order.payment_method]} ref ${ref} · ${peso(order.total)} – please verify.${simulated ? ' (SIMULATED – no money moved)' : ''}`, { customer_name: order.customer_name, link: adminLink(order) });
   await notifyCustomer(order.user_id, 'payment', `Payment submitted for ${order.order_number}`, 'We are verifying your payment. Your order moves to To Ship once it is confirmed.', customerLink(order));
-  return { order, message: 'Payment submitted. We’ll verify it shortly – usually within an hour during store hours.' };
+  const when = order.eta ? ` ${serviceName(order.eta)}${order.eta.method === 'pickup' ? '' : ' delivery'}: ${etaText(order.eta)}.` : '';
+  return { order, message: `Payment submitted. We’ll verify it shortly – usually within an hour during store hours.${when}` };
 }
 
 export async function customerCancel(orderNumber, userId, actor, reason) {
@@ -173,30 +183,45 @@ export async function customerCancel(orderNumber, userId, actor, reason) {
 export async function confirmReceived(orderNumber, userId, actor) {
   const { order } = await mutate({ order_number: orderNumber, user_id: userId }, async (o) => {
     if (o.status === 'completed') throw new OrderError('You already confirmed this order.', 409);
-    if (!L.canConfirmReceived(o)) throw new OrderError(o.status === 'cancelled' ? 'This order was cancelled.' : 'You can confirm receipt once your order has been shipped or is ready for pick-up.', 409);
+    if (!L.canConfirmReceived(o)) throw new OrderError(o.status === 'cancelled' ? 'This order was cancelled.' : 'You can confirm receipt once your order is out for delivery (or ready for pick-up).', 409);
     if (o.status !== 'delivered') {
       setStatus(o, 'delivered', actor, 'Receipt confirmed by the customer');
       // the customer's confirmation never marks COD as paid – the store confirms the collection
       markDelivered(o, actor, o.delivery_method === 'pickup' ? 'pickup' : 'customer');
       if (o.delivery_method !== 'pickup') o.tracking_events.push({ stage: 'delivered', note: 'Delivery confirmed by the customer', at: now(), actor_name: actor.name });
     }
-    setStatus(o, 'completed', actor, 'Order received');
-    o.completed_at = now();
+    setStatus(o, 'completed', actor, 'Order received – confirmed by the customer');
+    confirmReceipt(o, 'customer', actor);
   });
-  return { order, message: 'Thanks for confirming! You can now rate the items.' };
+  return { order, message: `Thanks for confirming! You can now rate the items. Return/refund requests are open until ${fmtDeadline(order.return_deadline)}.` };
 }
 
-/** Called after a review is posted on a delivered order: receiving is implied. */
-export async function completeAfterReview(orderId, actor) {
-  try {
-    await mutate({ _id: orderId, status: 'delivered' }, async (o) => {
-      setStatus(o, 'completed', actor, 'Completed after the customer rated the order');
-      o.completed_at = now();
-    });
-  } catch (e) {
-    if (e.status !== 404) throw e;
-  }
+/** Official receipt confirmation → To Review; starts the return/refund period. */
+function confirmReceipt(o, by, actor) {
+  const at = now();
+  o.completed_at = at;
+  o.received_at = at;
+  o.received_by = by;
+  o.auto_confirm_at = null;
+  o.return_deadline = new Date(at.getTime() + settings.returnWindowDays * 864e5);
+  const why = { auto: `Confirmed automatically – no confirmation ${settings.autoCompleteDays} days after delivery`, store: 'Picked up at the store and paid – confirmed by the store' }[by] || 'Customer confirmed the order was received';
+  log(o, 'received', `${why}. Return/refund period open until ${fmtDeadline(o.return_deadline)}.`, actor);
 }
+
+/**
+ * Store pick-up: once the store has handed the items over (status delivered = picked up) AND the payment is settled
+ * (cash collected at the counter, or an online payment already verified), the order is complete right away – it
+ * counts as revenue immediately and the customer does not need to tap "Order received". Returns true if completed.
+ */
+function completePickupIfPaid(o, actor) {
+  if (o.delivery_method !== 'pickup' || o.status !== 'delivered' || !['paid', 'partially_refunded'].includes(o.payment_status)) return false;
+  setStatus(o, 'completed', actor, 'Picked up and paid at the store');
+  confirmReceipt(o, 'store', actor);
+  return true;
+}
+const pickupDoneNote = (order) => [`Order ${order.order_number} picked up – thank you!`, `Your order is complete. You can now rate your items. Return/refund requests are open until ${fmtDeadline(order.return_deadline)}.`];
+const fmtDeadline = (d) => (d ? new Date(d).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
+
 
 /* ───────── seller (admin) operations ───────── */
 export async function confirmOrder(id, actor) {
@@ -300,11 +325,11 @@ export async function markReady(id, actor) {
 
 export async function arrangeShipment(id, actor, b = {}) {
   const courier = clean(b.courier, 40);
-  const tracking = String(b.tracking_number ?? '').trim().toUpperCase();
+  const tracking = String(b.tracking_number ?? '').trim();
   const details = clean(b.details, 300);
   const eta = b.estimated_delivery ? new Date(`${String(b.estimated_delivery).slice(0, 10)}T18:00:00+08:00`) : null;
   if (courier.length < 2) throw new OrderError('Please choose or enter the courier.');
-  if (!/^[A-Z0-9-]{4,40}$/.test(tracking)) throw new OrderError('Enter a valid tracking number (4–40 letters, digits or dashes).');
+  if (!/^\d{4,12}$/.test(tracking)) throw new OrderError('The tracking number must be numbers only (up to 12 digits).');
   if (eta && (Number.isNaN(eta.getTime()) || eta < new Date(Date.now() - 864e5))) throw new OrderError('The estimated delivery date cannot be in the past.');
   const { order, out: edit } = await mutate({ _id: id }, async (o) => {
     if (o.delivery_method === 'pickup') throw new OrderError('Store pick-up orders do not need a shipment.');
@@ -349,11 +374,17 @@ export async function trackingUpdate(id, actor, b = {}) {
       log(o, 'cod_collected', `${peso(o.total)} Cash on Delivery collection confirmed${pickup ? ' (paid at the store)' : ''}.`, actor);
     }
     if (sameTransit) log(o, 'tracking', `In transit${location ? ` · ${location}` : ''}${note ? ` · ${note}` : ''}`, actor);
+    if (stage === 'delivered') completePickupIfPaid(o, actor);
     return !sameTransit;
   });
+  if (changed && order.received_by === 'store' && order.status === 'completed') {
+    const [t, m] = pickupDoneNote(order);
+    await notifyCustomer(order.user_id, 'order', t, m, customerLink(order));
+    return { order, message: `Order ${order.order_number} picked up and paid – completed and counted in revenue.` };
+  }
   if (changed && stage === 'out_for_delivery') await notifyCustomer(order.user_id, 'shipping', `Order ${order.order_number} is out for delivery`, `Our courier ${order.shipment.courier} will deliver it today. Please keep your phone nearby.`, customerLink(order));
   if (stage === 'delivered')
-    await notifyCustomer(order.user_id, 'shipping', `Order ${order.order_number} ${order.delivery_method === 'pickup' ? 'picked up' : 'delivered'}`, 'Please confirm you received it and rate your items.', customerLink(order));
+    await notifyCustomer(order.user_id, 'shipping', `Order ${order.order_number} ${order.delivery_method === 'pickup' ? 'picked up' : 'delivered'}`, order.delivery_method === 'pickup' ? 'Thank you! Your order is completed as soon as the store confirms your payment.' : `Please tap “Order received” once you have it. If you don’t, it is confirmed automatically on ${fmtDeadline(order.auto_confirm_at)}.`, customerLink(order));
   return { order, message: stage === 'delivered' ? (order.delivery_method === 'pickup' ? 'Marked as picked up.' : 'Marked as delivered.') : 'Shipping status updated.' };
 }
 
@@ -384,12 +415,18 @@ export async function respondCancelRequest(id, actor, approve, note) {
 export async function collectCod(id, actor, b = {}) {
   const reference = String(b.reference ?? '').trim().toUpperCase();
   if (reference && !/^[A-Z0-9-]{4,40}$/.test(reference)) throw new OrderError('The receipt / remittance number may only contain letters, digits and dashes (4–40).');
-  const { order } = await mutate({ _id: id }, async (o, session) => {
+  const { order, out: done } = await mutate({ _id: id }, async (o, session) => {
     if (o.payment_method !== 'cod') throw new OrderError('This order is not Cash on Delivery.', 409);
     if (!['delivered', 'completed'].includes(o.status)) throw new OrderError('Confirm the COD collection after the order has been delivered or picked up.', 409);
     await pay.collectCod(o, session, actor, { reference, note: clean(b.note, 200) });
     log(o, 'cod_collected', `${peso(o.total)} Cash on Delivery collection confirmed${reference ? ` · receipt ${reference}` : ''}.`, actor);
+    return completePickupIfPaid(o, actor);
   });
+  if (done) {
+    const [t, m] = pickupDoneNote(order);
+    await notifyCustomer(order.user_id, 'order', t, `We received your payment of ${peso(order.total)}. ${m}`, customerLink(order));
+    return { order, message: 'Payment collected – the pick-up order is completed and counted in revenue.' };
+  }
   await notifyCustomer(order.user_id, 'payment', `Payment received for ${order.order_number}`, `We confirmed your Cash on Delivery payment of ${peso(order.total)}. Thank you!`, customerLink(order));
   return { order, message: 'COD payment confirmed as collected.' };
 }
@@ -446,16 +483,33 @@ export async function expireOrder(id) {
 
 export async function autoComplete(id) {
   try {
-    await mutate({ _id: id, status: 'delivered' }, async (o) => {
-      setStatus(o, 'completed', SYSTEM, `Completed automatically ${settings.autoCompleteDays} days after delivery`);
-      o.completed_at = now();
+    const { order } = await mutate({ _id: id, status: 'delivered' }, async (o) => {
+      setStatus(o, 'completed', SYSTEM, `Confirmed automatically ${settings.autoCompleteDays} days after delivery`);
+      confirmReceipt(o, 'auto', SYSTEM);
     });
+    await notifyCustomer(order.user_id, 'order', `Order ${order.order_number} confirmed`, `We confirmed your order automatically ${settings.autoCompleteDays} days after delivery. You can now rate your items. Return/refund requests are open until ${fmtDeadline(order.return_deadline)}.`, customerLink(order));
     return true;
   } catch (e) {
     if (e.status === 404) return false;
     throw e;
   }
 }
+
+/** Job: a pick-up order that is picked up and paid but still open → completed by the store. */
+export async function completePaidPickup(id) {
+  try {
+    const { order, out: done } = await mutate({ _id: id, status: 'delivered', delivery_method: 'pickup' }, (o) => completePickupIfPaid(o, SYSTEM_STORE));
+    if (done) {
+      const [t, m] = pickupDoneNote(order);
+      await notifyCustomer(order.user_id, 'order', t, m, customerLink(order));
+    }
+    return done;
+  } catch (e) {
+    if (e.status === 404) return false;
+    throw e;
+  }
+}
+const SYSTEM_STORE = { type: 'admin', id: '', name: 'HEXORA TECH' }; // acts as the store (the admin already confirmed pick-up + payment)
 
 /* ───────── serialisation ───────── */
 const maskName = (h) => ({ ...h, actor_name: ['admin', 'system'].includes(h.actor_type) ? 'HEXORA TECH' : h.actor_name });
@@ -491,6 +545,10 @@ export function customerView(order, { reviewedIds = [], returns = [], payments =
     tab: actions.tab,
     actions,
     return_until: win.until || null,
+    return_window_days: settings.returnWindowDays,
+    auto_confirm_days: settings.autoCompleteDays,
+    auto_confirm_at: o.status === 'delivered' ? o.auto_confirm_at || L.autoConfirmAt(o, settings.autoCompleteDays) : null,
+    return_deadline: o.status === 'completed' ? o.return_deadline || win.until || null : null,
     payment_accounts: actions.pay || o.payment_status === 'verifying' ? settings.paymentAccounts[o.payment_method] : undefined,
   };
 }

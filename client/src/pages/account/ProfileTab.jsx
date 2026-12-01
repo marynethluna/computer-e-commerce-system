@@ -147,7 +147,7 @@ export default function ProfileTab() {
           <Field label="Email address" htmlFor="pf-email" error={show('email')} required>
             <input id="pf-email" type="email" className={`field ${show('email') ? 'border-danger' : ''}`} maxLength={100} value={form.email} onChange={set('email')} />
           </Field>
-          <Field label="Mobile number" htmlFor="pf-phone" error={show('phone')} help="11 digits, e.g. 09123456789" required>
+          <Field label="Mobile number" htmlFor="pf-phone" error={show('phone')} required>
             <input id="pf-phone" type="tel" inputMode="numeric" maxLength={11} className={`field ${show('phone') ? 'border-danger' : ''}`} value={form.phone} onChange={set('phone', (v) => digitsOnly(v, 11))} />
           </Field>
         </div>

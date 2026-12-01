@@ -9,7 +9,7 @@ import { PasswordInput } from '../components/form/Fields';
 import { Modal, Loading } from './ui';
 import AdminSidebar, { useAdminSidebar } from './AdminSidebar';
 import {
-  GridIcon, ChartIcon, BoxIcon, OrdersIcon, UsersIcon, TagIcon, WrenchIcon, ReturnIcon, ChatIcon, StarIcon, MailIcon,
+  GridIcon, ChartIcon, BoxIcon, OrdersIcon, UsersIcon, TagIcon, ReturnIcon, ChatIcon, StarIcon, MailIcon,
   QuestionIcon, BellIcon, MenuIcon, LogoutIcon, UserIcon, ChevronDown, AlertIcon,
 } from '../components/Icons';
 import Dashboard from './pages/Dashboard';
@@ -18,13 +18,13 @@ import Orders from './pages/Orders';
 import Analytics from './pages/Analytics';
 import Customers from './pages/Customers';
 import Promotions from './pages/Promotions';
-import { Reviews, Notifications, Tickets, Returns, LiveChat, Feedback, Faqs } from './pages/Service';
+import { Reviews, Notifications, Returns, LiveChat, Feedback, Faqs } from './pages/Service';
 import Profile from './pages/Profile';
 
 export const NAV = [
   ['Overview', [['/admin/dashboard', 'Dashboard', GridIcon], ['/admin/analytics', 'Sales Analytics', ChartIcon]]],
   ['Store', [['/admin/products', 'Products', BoxIcon], ['/admin/orders', 'Orders', OrdersIcon], ['/admin/customers', 'Customers', UsersIcon], ['/admin/promotions', 'Promo Codes', TagIcon]]],
-  ['Customer service', [['/admin/tickets', 'Support Tickets', WrenchIcon], ['/admin/returns', 'Returns & Refunds', ReturnIcon], ['/admin/live-chat', 'Live Chat', ChatIcon], ['/admin/reviews', 'Reviews', StarIcon], ['/admin/feedback', 'Feedback', MailIcon], ['/admin/faqs', 'FAQs', QuestionIcon], ['/admin/notifications', 'Notifications', BellIcon]]],
+  ['Customer service', [['/admin/returns', 'Returns & Refunds', ReturnIcon], ['/admin/live-chat', 'Live Chat', ChatIcon], ['/admin/reviews', 'Reviews', StarIcon], ['/admin/feedback', 'Feedback', MailIcon], ['/admin/faqs', 'FAQs', QuestionIcon], ['/admin/notifications', 'Notifications', BellIcon]]],
 ];
 
 /** /admin/* – separate SPA shell for the HEXORA TECH admin panel. */
@@ -46,8 +46,9 @@ export default function AdminApp() {
           <Route path="orders" element={<Orders />} />
           <Route path="customers" element={<Customers />} />
           <Route path="promotions" element={<Promotions />} />
-          <Route path="tickets" element={<Tickets />} />
-          <Route path="tickets/:id" element={<Tickets />} />
+          {/* support tickets were removed – old links go to live chat */}
+          <Route path="tickets/*" element={<Navigate to="/admin/live-chat" replace />} />
+          <Route path="restocking" element={<Navigate to="/admin/products?stock=attention" replace />} />
           <Route path="returns" element={<Returns />} />
           <Route path="live-chat" element={<LiveChat />} />
           <Route path="reviews" element={<Reviews />} />
@@ -96,10 +97,31 @@ export function AdminAvatar({ admin, size = 'h-9 w-9' }) {
   );
 }
 
+/** Shown on every /admin URL (login included) in a tab that is being used as a signed-in customer (lib/tabRole.js). */
+function AccessDenied() {
+  useEffect(() => {
+    document.title = 'Access denied · HEXORA TECH';
+  }, []);
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+      <div className="flex max-w-md flex-col items-center text-center">
+        <p className="font-display text-7xl font-semibold tracking-tight text-danger">403</p>
+        <h1 className="mt-4 text-2xl font-semibold">Access denied</h1>
+        <p className="mt-2 text-sm text-muted">This page is for store staff only. This tab is signed in with a customer account, so the admin panel can't be opened here.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <a href="/" className="btn btn-primary h-11 px-5">Back to store</a>
+          <a href="/account" className="btn btn-secondary h-11 px-5">My account</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RequireAdmin() {
-  const { loading, admin } = useAdmin();
+  const { loading, admin, customer } = useAdmin();
   const { pathname } = useLocation();
   if (loading) return <div className="min-h-screen bg-canvas"><Loading label="Checking admin session…" /></div>;
+  if (customer) return <AccessDenied />;
   if (!admin) return <Navigate to="/admin/login" replace state={{ from: pathname }} />;
   return <AdminShell />;
 }
@@ -210,13 +232,14 @@ function AdminShell() {
 }
 
 function AdminLogin() {
-  const { admin, loading, setAdmin } = useAdmin();
+  const { admin, loading, setAdmin, customer } = useAdmin();
   const navigate = useNavigate();
   const { state } = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (loading) return <div className="min-h-screen bg-canvas"><Loading /></div>;
+  if (customer) return <AccessDenied />;
   if (admin) return <Navigate to={state?.from || '/admin/dashboard'} replace />;
 
   const submit = async (e) => {
@@ -238,8 +261,9 @@ function AdminLogin() {
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-[#0b1218] lg:block">
-        <img src="/images/products/hero-gaming.jpg" alt="" className="absolute inset-0 h-full w-full object-cover object-[78%_center] opacity-70" />
-        <div className="absolute inset-0 bg-linear-to-t from-[#0b1218] via-[#0b1218]/40 to-[#0b1218]/30" />
+        {/* scaled so the whole group of parts (GPU, monitor, CPU box, PC case, keyboard) sits in the middle of the panel */}
+        <div aria-hidden="true" className="absolute inset-0 bg-no-repeat opacity-90" style={{ backgroundImage: 'url(/images/products/hero-gaming.jpg)', backgroundSize: '190% auto', backgroundPosition: '97% 40%' }} />
+        <div className="absolute inset-0 bg-linear-to-t from-[#0b1218] via-transparent to-[#0b1218]/60" />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <Logo tone="dark" className="h-10" linked={false} />
           <div>

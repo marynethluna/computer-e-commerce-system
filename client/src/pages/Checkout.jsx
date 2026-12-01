@@ -8,6 +8,8 @@ import { Field, ProvinceCitySelect } from '../components/form/Fields';
 import { digitsOnly, mobileProblem } from '../lib/validators';
 import { TruckIcon, StoreIcon, CashIcon, AlertIcon, PinIcon, CheckIcon, ClockIcon, ShieldIcon } from '../components/Icons';
 import { site } from '../config/site';
+import { useNow, countdown } from '../components/DeliveryPromise';
+import { deliveryEta, deliveryZone, etaText, serviceName, msUntilCutoff, slotReachableToday } from '../lib/deliveryEta';
 
 const PAYMENTS = [
   { id: 'cod', label: 'Cash on Delivery', logo: null, hint: 'Pay in cash when your order arrives or at pick-up.' },
@@ -63,17 +65,20 @@ export default function Checkout() {
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState(null);
   const [placing, setPlacing] = useState(false);
+  const [clockOffset, setClockOffset] = useState(0); // store clock − device clock
+  const now = useNow(30_000, clockOffset);
 
   useEffect(() => {
     api
       .get(`/checkout${search}`)
       .then((d) => {
         setData(d);
+        if (d.serverTime) setClockOffset(d.serverTime - Date.now());
         setForm((f) => ({ ...f, address: d.defaultAddress, city: d.defaultCity, province: d.defaultProvince, zip: d.defaultZip }));
         if (!d.defaultAddress) setEditing(true);
       })
       .catch((e) => {
-        if (e.status === 401) navigate('/login?redirect=cart', { replace: true, state: { flash: { type: 'error', message: 'Please log in to checkout.' } } });
+        if (e.status === 401) navigate('/login?redirect=cart', { replace: true, state: { flash: { type: 'info', title: 'Log in to continue', message: 'Please log in to checkout.' } } });
         else navigate(e.data?.redirect || '/cart', { replace: true, state: { flash: { type: 'error', message: e.message } } });
       });
   }, [search, navigate]);
@@ -94,6 +99,12 @@ export default function Checkout() {
     }
     return { fee, discount, total: Math.max(0, data.subtotal + fee - discount) };
   }, [data, isPickup, form.address]);
+
+  // Live delivery promise – same rules (lib/deliveryEta.js) the server stores on the order when it is placed
+  const zone = deliveryZone(form.province, form.city);
+  const left = msUntilCutoff(now);
+  const sameDayToday = !isPickup && zone === 'same_day' && left > 0;
+  const eta = isPickup || (form.province && form.city) ? deliveryEta({ now, method: form.delivery_method, province: form.province, city: form.city, slot: isPickup ? '' : form.preferred_time }) : null;
 
   const errors = useMemo(() => {
     const e = {};
@@ -125,7 +136,8 @@ export default function Checkout() {
     try {
       const d = await api.post('/checkout', { ...form, preferred_time: isPickup ? '' : form.preferred_time, payment_reference: form.payment_method === 'cod' ? '' : form.payment_reference });
       await refresh();
-      navigate(d.redirect, { state: { justPlaced: true, flash: { type: 'success', message: `Order ${d.order_number} placed successfully!` } } });
+      const when = d.eta_text ? ` ${d.service}${isPickup ? '' : ' delivery'}: ${d.eta_text}${form.payment_method === 'cod' ? '' : ' (once paid)'}.` : '';
+      navigate(d.redirect, { state: { justPlaced: true, flash: { type: 'success', message: `Order ${d.order_number} placed successfully!${when}` } } });
     } catch (err) {
       setError(err.message);
       if (err.data?.redirect) navigate(err.data.redirect, { state: { flash: { type: 'error', message: err.message } } });
@@ -159,7 +171,7 @@ export default function Checkout() {
                   <span>
                     <span className="block font-semibold">Delivery</span>
                     <span className="block text-xs text-muted">₱{data.baseDeliveryFee} flat fee · free in Paragon Village</span>
-                    <span className="mt-1 block text-xs font-medium text-primary-ink">Same-day in Cavite if ordered before 2:00 PM</span>
+                    <span className="mt-1 block text-xs font-medium text-primary-ink">{left ? `Same-day in Cavite · order within ${countdown(left)}` : 'Same-day in Cavite before 2:00 PM · today’s cut-off passed'}</span>
                   </span>
                 </span>
               </RadioCard>
@@ -250,9 +262,9 @@ export default function Checkout() {
           <Card step={3} title="Additional information" subtitle="Optional details to help us deliver smoothly.">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {!isPickup && (
-                <Field label="Preferred delivery time" htmlFor="co-time" help="Same-day slots apply to orders confirmed before 2:00 PM.">
+                <Field label="Preferred delivery time" htmlFor="co-time" help={sameDayToday ? 'Slots marked “tomorrow” can no longer be reached today.' : zone === 'same_day' && !isPickup ? 'Same-day slots apply to orders placed before 2:00 PM – this order arrives tomorrow.' : 'The rider aims for this window on your delivery day.'}>
                   <select id="co-time" className="field cursor-pointer" value={form.preferred_time} onChange={set('preferred_time')}>
-                    {TIMES.map((t) => <option key={t} value={t}>{t}</option>)}
+                    {TIMES.map((t) => <option key={t} value={t}>{t}{sameDayToday && !slotReachableToday(t, now) ? ' (tomorrow)' : ''}</option>)}
                   </select>
                 </Field>
               )}
@@ -311,7 +323,6 @@ export default function Checkout() {
                 <span className="media-thumb h-14 w-14 p-1"><img src={imgSrc(ci)} alt="" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{ci.name}</p>
-                  {ci.variation && <p className="truncate text-xs text-fg"><span className="text-muted">Option:</span> {ci.variation}</p>}
                   <p className="text-xs text-muted">{ci.qty} × {peso(ci.price)}</p>
                 </div>
                 <p className="text-sm font-semibold">{peso(ci.line_total)}</p>
@@ -328,6 +339,19 @@ export default function Checkout() {
               </div>
             )}
           </dl>
+          <div className={`mt-5 flex items-start gap-3 rounded-xl px-3.5 py-3 text-sm ${eta?.same_day ? 'bg-primary-soft' : 'bg-subtle'}`} aria-live="polite">
+            {isPickup ? <StoreIcon className="mt-0.5 h-4.5 w-4.5 shrink-0 text-primary" /> : <TruckIcon className="mt-0.5 h-4.5 w-4.5 shrink-0 text-primary" />}
+            {eta ? (
+              <div className="min-w-0">
+                <p className="text-xs text-muted">{isPickup ? 'Ready for pick-up' : 'Estimated delivery'} · <span className="font-semibold text-primary-ink">{serviceName(eta)}</span></p>
+                <p className="font-semibold text-fg">{etaText(eta, now)}</p>
+                {form.payment_method !== 'cod' && <p className="mt-0.5 text-xs text-muted">Counted from when you pay{eta.same_day ? ` – pay within ${countdown(left)} to keep same-day` : ''}.</p>}
+                {!isPickup && zone === 'same_day' && !eta.same_day && left === 0 && <p className="mt-0.5 text-xs text-muted">Today’s 2:00 PM same-day cut-off has passed.</p>}
+              </div>
+            ) : (
+              <p className="text-xs text-muted">Choose your province and city to see the delivery date.</p>
+            )}
+          </div>
           <div className="my-5 flex items-baseline justify-between border-t border-line pt-5">
             <span className="font-medium">Total</span>
             <span className="font-display text-2xl font-semibold">{peso(totals.total)}</span>
