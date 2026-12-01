@@ -7,16 +7,16 @@ import { peso, imgSrc } from '../../lib/format';
 import { Spinner } from '../../components/PageHeader';
 import OrderTimeline, { StatusBadge } from '../../components/OrderTimeline';
 import { TabHeader, ErrorBox } from './AccountLayout';
-import { OrdersIcon, ClockIcon, BoxIcon, TruckIcon, CheckBadgeIcon, CheckIcon, CloseIcon, ChatIcon, WrenchIcon, StarIcon, ArrowRight } from '../../components/Icons';
+import { OrdersIcon, ClockIcon, BoxIcon, TruckIcon, CheckIcon, ChatIcon, WrenchIcon, StarIcon, ArrowRight, ReturnIcon } from '../../components/Icons';
 
 const COUNTERS = [
-  { key: 'total', label: 'Total orders', icon: OrdersIcon, tone: 'text-fg bg-raised' },
-  { key: 'active', label: 'Active', icon: ClockIcon, tone: 'text-primary-ink bg-primary-soft' },
-  { key: 'preparing', label: 'Preparing', icon: BoxIcon, tone: 'text-warning bg-warning/15' },
-  { key: 'ready', label: 'Ready', icon: TruckIcon, tone: 'text-primary-ink bg-primary-soft' },
-  { key: 'delivered', label: 'Delivered', icon: CheckBadgeIcon, tone: 'text-success bg-success-soft' },
+  { key: 'to_pay', label: 'To Pay', icon: ClockIcon, tone: 'text-accent-ink bg-accent-soft' },
+  { key: 'to_ship', label: 'To Ship', icon: BoxIcon, tone: 'text-accent-ink bg-accent-soft' },
+  { key: 'to_receive', label: 'To Receive', icon: TruckIcon, tone: 'text-primary-ink bg-primary-soft' },
+  { key: 'to_review', label: 'To Review', icon: StarIcon, tone: 'text-warning bg-warning/15' },
+  { key: 'returns', label: 'Returns', icon: ReturnIcon, tone: 'text-danger bg-danger-soft' },
   { key: 'completed', label: 'Completed', icon: CheckIcon, tone: 'text-success bg-success-soft' },
-  { key: 'cancelled', label: 'Cancelled', icon: CloseIcon, tone: 'text-danger bg-danger-soft' },
+  { key: 'total', label: 'All orders', icon: OrdersIcon, tone: 'text-fg bg-raised' },
 ];
 
 /** Dashboard → Overview: order counters, current order, support overview. */
@@ -35,7 +35,7 @@ export default function Overview() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
         {COUNTERS.map((c) => (
-          <Link key={c.key} to={c.key === 'total' ? '/account/orders' : `/account/orders?status=${c.key}`} className="card group p-4 transition-colors hover:border-primary-soft-line">
+          <Link key={c.key} to={['total', 'completed'].includes(c.key) ? '/account/orders' : `/account/orders?tab=${c.key}`} className="card group p-4 transition-colors hover:border-accent-soft-line">
             <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${c.tone}`}><c.icon className="h-[18px] w-[18px]" /></span>
             <p className="mt-3 font-display text-2xl font-semibold">{data.counts[c.key] ?? 0}</p>
             <p className="text-xs font-medium text-muted group-hover:text-fg">{c.label}</p>
@@ -47,7 +47,7 @@ export default function Overview() {
         <section className="card p-5 sm:p-6" aria-labelledby="current-h">
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2 id="current-h" className="text-lg font-semibold">Current order</h2>
-            {o && <StatusBadge status={o.status} />}
+            {o && <StatusBadge status={o.status} method={o.delivery_method} />}
           </div>
           {o ? (
             <>
@@ -65,8 +65,8 @@ export default function Overview() {
               </div>
               <OrderTimeline order={o} compact />
               <div className="mt-6 flex flex-wrap gap-2">
-                <Link to={`/account/orders?order=${encodeURIComponent(o.order_number)}`} className="btn btn-primary h-10 px-4 text-sm">Track order</Link>
-                <Link to={`/orders/${encodeURIComponent(o.order_number)}`} className="btn btn-secondary h-10 px-4 text-sm">View details</Link>
+                <Link to={`/orders/${encodeURIComponent(o.order_number)}`} className="btn btn-accent h-10 px-4 text-sm">View order</Link>
+                <Link to="/account/orders" className="btn btn-secondary h-10 px-4 text-sm">My Purchases</Link>
               </div>
             </>
           ) : (

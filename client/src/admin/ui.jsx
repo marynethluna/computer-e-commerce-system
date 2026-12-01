@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
 import { Stars as RatingStars } from '../components/Rating';
-import { CloseIcon, SearchIcon } from '../components/Icons';
+import { SearchIcon } from '../components/Icons';
 import { peso } from '../lib/format';
 
 export const money = (v) => peso(v || 0).replace(/\.00$/, '');
@@ -51,7 +50,9 @@ export function StatCard({ label, value, icon: Icon, tone = 'primary', hint, onC
 const STATUS_TONE = {
   active: 'primary', preparing: 'warning', ready: 'primary', delivered: 'success', completed: 'success', cancelled: 'danger',
   open: 'primary', in_progress: 'warning', resolved: 'success', closed: 'neutral',
-  pending: 'warning', approved: 'primary', denied: 'danger', refunded: 'success',
+  pending: 'warning', approved: 'success', denied: 'danger', refunded: 'success', rejected: 'danger',
+  ready_to_ship: 'warning', shipped: 'primary', in_transit: 'primary', out_for_delivery: 'primary',
+  submitted: 'warning', under_review: 'primary', awaiting_shipment: 'warning', returned: 'primary', refund_processing: 'warning',
   inactive: 'neutral', yes: 'success', no: 'neutral',
 };
 const STATUS_LABEL = { active: 'Active', in_progress: 'In progress' };
@@ -116,31 +117,8 @@ export function Table({ head, children, empty, colSpan }) {
 }
 export const td = 'px-3 py-3 align-middle first:pl-4 last:pr-4';
 
-export function Modal({ open, onClose, title, children, footer, size = 'max-w-lg' }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-overlay p-4 sm:items-center" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="modal-title" className={`my-8 w-full ${size} rounded-2xl border border-line bg-surface shadow-float`} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 id="modal-title" className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-raised hover:text-fg" aria-label="Close"><CloseIcon className="h-5 w-5" /></button>
-        </div>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
-      </div>
-    </div>
-  );
-}
+/** Shared dialog (also used by the storefront order screens). */
+export { default as Modal } from '../components/Modal';
 
 export function Toggle({ checked, onChange, label, hint }) {
   return (

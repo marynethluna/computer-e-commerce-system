@@ -13,8 +13,11 @@ import { CartIcon, TrashIcon, MinusIcon, PlusIcon, TagIcon, ChevronDown } from '
  *  - server data from GET /api/cart (CartController@index)
  *  - checkbox selection + recalc() done client-side (same formula as the Blade JS)
  *  - qty / remove / coupon via POST /api/cart-ajax actions
- *  - "Proceed to Checkout" submits the selected ids (sel[]) to /checkout
+ *  - "Proceed to Checkout" submits the selected line keys (sel[]) to /checkout
+ *  - HEXORA: a line is identified by its KEY ("19", or "47:SKU" for a chosen variation), so two variations of
+ *    one product are separate lines with their own price and stock limit
  */
+const K = (ci) => ci.key ?? String(ci.id);
 export default function Cart() {
   const navigate = useNavigate();
   const { isLoggedIn, setCartCount } = useSession();
@@ -34,7 +37,7 @@ export default function Cart() {
       const d = await CartAPI.index();
       setData(d);
       setItems(d.cartItems);
-      setSelected(new Set(d.cartItems.filter((c) => c.selected).map((c) => c.id)));
+      setSelected(new Set(d.cartItems.filter((c) => c.selected).map(K)));
       setPromo(d.promo);
       setCartCount(d.cartItems.length);
     } catch (e) {
@@ -50,7 +53,7 @@ export default function Cart() {
   const totals = useMemo(() => {
     let st = 0;
     let cnt = 0;
-    for (const it of items) if (selected.has(it.id)) { st += it.price * it.qty; cnt++; }
+    for (const it of items) if (selected.has(K(it))) { st += it.price * it.qty; cnt++; }
     let df = data?.isFreeDeliveryZone ? 0 : cnt === 0 ? 0 : (data?.baseDeliveryFee ?? 50);
     if (promo && promo.is_free_delivery) df = 0;
     let d = 0;
@@ -59,34 +62,35 @@ export default function Cart() {
     return { st, cnt, df, d, total: Math.max(0, st + df - d) };
   }, [items, selected, promo, data]);
 
-  const allChecked = items.length > 0 && totals.cnt === items.length;
-  const toggleAll = (checked) => setSelected(checked ? new Set(items.map((i) => i.id)) : new Set());
+  const buyable = items.filter((i) => !i.unavailable);
+  const allChecked = buyable.length > 0 && totals.cnt === buyable.length;
+  const toggleAll = (checked) => setSelected(checked ? new Set(buyable.map(K)) : new Set());
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const updateQty = async (id, delta) => {
-    const it = items.find((i) => i.id === id);
+  const updateQty = async (key, delta) => {
+    const it = items.find((i) => K(i) === key);
     if (!it) return;
     const q = it.qty + delta;
     if (q < 1) return;
-    setBusyId(id);
+    setBusyId(key);
     try {
-      const d = await CartAPI.ajax('update', { id, qty: q });
+      const d = await CartAPI.ajax('update', { key, qty: q });
       if (d.success) {
-        if (d.qty !== q) showToast(`Only ${d.qty} unit${d.qty > 1 ? 's' : ''} available for this item.`, false, 'Stock limit reached');
-        setItems((L) => L.map((i) => (i.id === id ? { ...i, qty: d.qty, line_total: i.price * d.qty } : i)));
+        if (d.qty !== q) showToast(d.available > 0 ? `Only ${d.available} unit${d.available > 1 ? 's' : ''} available${it.variation ? ` for ${it.variation}` : ' for this item'}.` : 'This item is out of stock.', false, 'Stock limit reached');
+        setItems((L) => L.map((i) => (K(i) === key ? { ...i, qty: d.qty, stock: d.available ?? i.stock, line_total: i.price * d.qty } : i)));
       }
     } finally {
       setBusyId(null);
     }
   };
 
-  const removeItem = async (id) => {
+  const removeItem = async (key) => {
     if (!(await confirm({ title: 'Remove item?', message: 'This item will be removed from your cart.', confirmText: 'Remove', danger: true }))) return;
-    const d = await CartAPI.ajax('remove', { id });
+    const d = await CartAPI.ajax('remove', { key });
     if (d.success) {
-      const left = items.filter((i) => i.id !== id);
+      const left = items.filter((i) => K(i) !== key);
       setItems(left);
-      setSelected((s) => { const n = new Set(s); n.delete(id); return n; });
+      setSelected((s) => { const n = new Set(s); n.delete(key); return n; });
       setCartCount(left.length);
       if (left.length === 0) load(); // Project A: location.reload()
     }
@@ -116,7 +120,9 @@ export default function Cart() {
     e.preventDefault();
     if (selected.size === 0) return showToast('Please select at least one item before checkout.', false, 'No items selected');
     const qs = new URLSearchParams();
-    items.filter((i) => selected.has(i.id)).forEach((i) => qs.append('sel[]', i.id));
+    const short = items.find((i) => selected.has(K(i)) && i.qty > i.stock);
+    if (short) return showToast(short.stock > 0 ? `Only ${short.stock} left of ${short.name}${short.variation ? ` (${short.variation})` : ''}. Lower the quantity to continue.` : `${short.name}${short.variation ? ` (${short.variation})` : ''} is out of stock. Remove it to continue.`, false, 'Not enough stock');
+    items.filter((i) => selected.has(K(i))).forEach((i) => qs.append('sel[]', K(i)));
     navigate(`/checkout?${qs}`);
   };
 
@@ -152,10 +158,12 @@ export default function Cart() {
 
               <ul className="divide-y divide-line">
                 {items.map((ci) => {
+                  const key = K(ci);
                   const st = stockInfo(ci.stock);
+                  const short = !ci.unavailable && ci.qty > ci.stock;
                   return (
-                    <li key={ci.id} className={`flex gap-3 p-4 transition-colors sm:gap-4 sm:p-5 ${selected.has(ci.id) ? '' : 'bg-subtle/60'}`}>
-                      <input type="checkbox" checked={selected.has(ci.id)} onChange={() => toggle(ci.id)} aria-label={`Select ${ci.name}`} className="mt-6 h-4 w-4 shrink-0 sm:mt-9" />
+                    <li key={key} className={`flex gap-3 p-4 transition-colors sm:gap-4 sm:p-5 ${selected.has(key) ? '' : 'bg-subtle/60'}`}>
+                      <input type="checkbox" checked={selected.has(key)} disabled={ci.unavailable} onChange={() => toggle(key)} aria-label={`Select ${ci.name}`} className="mt-6 h-4 w-4 shrink-0 disabled:opacity-40 sm:mt-9" />
                       <Link to={`/product/${ci.slug || ci.id}`} className="media-thumb h-16 w-16 p-1.5 sm:h-24 sm:w-24 sm:p-2">
                         <img src={imgSrc(ci)} onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }} alt={ci.name} />
                       </Link>
@@ -163,18 +171,29 @@ export default function Cart() {
                         <div className="min-w-0">
                           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">{brandOf(ci)} · {ci.category}</p>
                           <Link to={`/product/${ci.slug || ci.id}`} className="mt-0.5 block font-medium text-fg hover:text-primary-ink">{ci.name}</Link>
-                          <p className={`mt-1 text-xs font-medium ${toneText[st.tone]}`}>{st.label}</p>
+                          {ci.variation && (
+                            <p className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-md bg-raised px-2 py-0.5 text-xs text-fg">
+                              {ci.attributes?.length ? ci.attributes.map((a) => <span key={a.name}><span className="text-muted">{a.name}:</span> {a.value}</span>) : ci.variation}
+                            </p>
+                          )}
+                          {ci.unavailable ? (
+                            <p className="mt-1 text-xs font-medium text-danger">No longer available – please remove it{ci.sku ? '' : ' and choose an option on the product page'}.</p>
+                          ) : short ? (
+                            <p className="mt-1 text-xs font-medium text-danger">{ci.stock > 0 ? `Only ${ci.stock} left – lower the quantity` : 'Out of stock'}</p>
+                          ) : (
+                            <p className={`mt-1 text-xs font-medium ${toneText[st.tone]}`}>{st.label}</p>
+                          )}
                           <p className="mt-1 text-sm text-muted">{peso(ci.price)} each</p>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex-col sm:flex-nowrap sm:items-end">
                           <p className="font-display text-lg font-semibold text-fg">₱{money(ci.price * ci.qty)}</p>
                           <div className="flex items-center gap-2">
-                            <span className={`inline-flex h-9 items-center rounded-lg border border-line bg-surface ${busyId === ci.id ? 'opacity-60' : ''}`}>
-                              <button type="button" className={qtyBtn} onClick={() => updateQty(ci.id, -1)} aria-label={`Decrease quantity of ${ci.name}`}><MinusIcon className="h-3.5 w-3.5" /></button>
+                            <span className={`inline-flex h-9 items-center rounded-lg border border-line bg-surface ${busyId === key ? 'opacity-60' : ''}`}>
+                              <button type="button" className={qtyBtn} onClick={() => updateQty(key, -1)} aria-label={`Decrease quantity of ${ci.name}`}><MinusIcon className="h-3.5 w-3.5" /></button>
                               <span className="w-9 border-x border-line text-center text-sm font-semibold leading-9" aria-live="polite">{ci.qty}</span>
-                              <button type="button" className={qtyBtn} onClick={() => updateQty(ci.id, 1)} aria-label={`Increase quantity of ${ci.name}`}><PlusIcon className="h-3.5 w-3.5" /></button>
+                              <button type="button" className={`${qtyBtn} disabled:opacity-40`} disabled={ci.qty >= ci.stock} onClick={() => updateQty(key, 1)} aria-label={`Increase quantity of ${ci.name}`}><PlusIcon className="h-3.5 w-3.5" /></button>
                             </span>
-                            <button type="button" onClick={() => removeItem(ci.id)} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger" aria-label={`Remove ${ci.name}`} title="Remove">
+                            <button type="button" onClick={() => removeItem(key)} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger" aria-label={`Remove ${ci.name}`} title="Remove">
                               <TrashIcon className="h-4 w-4" />
                             </button>
                           </div>

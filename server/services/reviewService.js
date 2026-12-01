@@ -3,18 +3,20 @@
  * Ported from JanShop product.php / add_review.php / orders.php.
  */
 
-export const REVIEWABLE_STATUS = 'completed';
+import { REVIEWABLE, canConfirmReceived } from './orderLifecycle.js';
+
+/** Delivered (by the courier/store) or completed (customer confirmed) orders can be rated. */
+export const REVIEWABLE_STATUSES = REVIEWABLE;
+export const isReviewable = (status) => REVIEWABLE_STATUSES.includes(String(status || '').toLowerCase());
 export const FINAL_STATUSES = ['completed', 'cancelled'];
 
-/** JanShop receive_order.php: any order that isn't Completed/Cancelled can be marked as received. */
-/** “Order received” is available once the order is out for delivery / ready for pick-up, or delivered. */
-export const RECEIVABLE_STATUSES = ['ready', 'delivered'];
-export const canMarkReceived = (status) => RECEIVABLE_STATUSES.includes(String(status || '').toLowerCase());
+/** “Order received” is available once the order has shipped / is ready for pick-up, or was delivered. */
+export const canMarkReceived = (status, method = 'delivery') => canConfirmReceived({ status: String(status || '').toLowerCase(), delivery_method: method });
 
 const sameId = (a, b) => String(a) === String(b);
 
 /**
- * JanShop: SELECT id FROM orders WHERE user_id=? AND product_id=? AND status='Completed'
+ * JanShop: SELECT id FROM orders WHERE user_id=? AND product_id=? AND status IN ('Delivered','Completed')
  *          AND id NOT IN (SELECT order_id FROM reviews) LIMIT 1
  * Here `reviews` are the user's existing reviews ({order_id, product_id}).
  * Returns the first eligible order, or null.
@@ -24,7 +26,7 @@ export function pickReviewableOrder(orders = [], reviews = [], productId) {
   return (
     orders.find(
       (o) =>
-        String(o.status).toLowerCase() === REVIEWABLE_STATUS &&
+        isReviewable(o.status) &&
         (o.items || []).some((it) => Number(it.product_id) === pid) &&
         !reviews.some((r) => sameId(r.order_id, o._id ?? o.id) && Number(r.product_id) === pid)
     ) || null
@@ -45,11 +47,11 @@ export function reviewEligibility({ isLoggedIn, orders = [], reviews = [], produ
   const pid = Number(productId);
   const withProduct = orders.filter((o) => (o.items || []).some((it) => Number(it.product_id) === pid));
   if (withProduct.length === 0) return 'not_purchased';
-  if (withProduct.some((o) => String(o.status).toLowerCase() === REVIEWABLE_STATUS)) return 'reviewed';
+  if (withProduct.some((o) => isReviewable(o.status))) return 'reviewed';
   return withProduct.every((o) => String(o.status).toLowerCase() === 'cancelled') ? 'not_purchased' : 'not_received';
 }
 
-/** Validate the submitted form (JanShop: rating select 1–5 + required textarea). */
+/** Validate the submitted form (JanShop: rating select 1–5 + required textarea; up to 3 photos). */
 export function validateReview({ rating, review } = {}) {
   const r = Number(rating);
   const text = String(review ?? '').trim();

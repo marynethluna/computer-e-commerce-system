@@ -30,7 +30,7 @@ export function PageIntro({ crumbs, eyebrow, title, subtitle, aside }) {
         <div className="min-w-0">
           {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
           <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
-          {subtitle && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
+          {subtitle && <p className="mt-2 text-[15px] leading-relaxed text-muted text-pretty">{subtitle}</p>}
         </div>
         {aside && <div className="shrink-0">{aside}</div>}
       </div>

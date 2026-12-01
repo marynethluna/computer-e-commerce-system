@@ -169,3 +169,11 @@ export const PowerIcon = (p) => (
 export const ExternalIcon = (p) => (
   <svg {...base} {...p}><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
 );
+
+/** Thumbtack for "pin sidebar". `filled` = pinned state. */
+export const PushPinIcon = ({ filled = false, ...p }) => (
+  <svg {...base} strokeWidth={1.8} {...p}>
+    <path d="M12 17v5" />
+    <path fill={filled ? 'currentColor' : 'none'} d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+  </svg>
+);

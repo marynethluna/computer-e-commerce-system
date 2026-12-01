@@ -10,6 +10,7 @@ import { getHome } from '../controllers/homeController.js';
 import { getSession, clearRecentSearches } from '../controllers/sessionController.js';
 import * as account from '../controllers/accountController.js';
 import * as support from '../controllers/supportController.js';
+import * as notifications from '../controllers/notificationController.js';
 import { customerAuth } from '../middleware/customerAuth.js';
 
 const r = Router();
@@ -49,10 +50,16 @@ r.post('/auth/logout', auth.logout);
 /* ── customer.auth protected ── */
 r.get('/checkout', customerAuth, checkout.index);
 r.post('/checkout', customerAuth, checkout.store);
+/* My Purchases – customers only reach their own orders (user_id from the session) */
 r.get('/orders', customerAuth, orders.myOrders);
 r.get('/orders/:orderNumber', customerAuth, orders.showOrder);
+r.post('/orders/:orderNumber/pay', customerAuth, orders.payOrder);
+r.post('/orders/:orderNumber/cancel', customerAuth, orders.cancelOrder);
 r.post('/orders/:orderNumber/receive', customerAuth, orders.receiveOrder);
-r.post('/orders/:orderNumber/cancel', customerAuth, account.cancelOrder);
+r.post('/orders/:orderNumber/reviews', customerAuth, orders.reviewItem);
+r.get('/notifications', customerAuth, notifications.list);
+r.post('/notifications/read-all', customerAuth, notifications.readAll);
+r.post('/notifications/:id/read', customerAuth, notifications.read);
 r.post('/coupons/claim', customerAuth, coupons.claim);
 
 /* ── Customer dashboard (Project A ProfileController & friends) ── */
@@ -85,6 +92,8 @@ r.post('/tickets/:id/reopen', customerAuth, support.setTicketOpen(true));
 r.get('/returns/eligible', customerAuth, support.returnEligible);
 r.get('/returns', customerAuth, support.listReturns);
 r.post('/returns', customerAuth, support.createReturn);
+r.post('/returns/:id/ship', customerAuth, support.returnStep('ship'));
+r.post('/returns/:id/respond', customerAuth, support.returnStep('respond'));
 r.get('/support/history', customerAuth, support.supportHistory);
 
 export default r;

@@ -14,10 +14,10 @@ import {
 
 // Every info page shares the same container as the rest of the store (left edge lines up with the logo);
 // reading pages keep a comfortable line length by limiting the content column, not the whole page.
-const Shell = ({ pill, title, subtitle, crumb, wide = false, children }) => (
+const Shell = ({ pill, title, subtitle, crumb, wide = false, center = false, children }) => (
   <div className="container-page py-8">
     <PageIntro crumbs={[{ to: '/', label: 'Home' }, { label: crumb || title }]} eyebrow={pill} title={title} subtitle={subtitle} />
-    <div className={wide ? '' : 'max-w-4xl'}>{children}</div>
+    <div className={wide ? '' : center ? 'mx-auto max-w-4xl' : 'max-w-4xl'}>{children}</div>
   </div>
 );
 
@@ -149,7 +149,7 @@ export function Faq() {
   const toggle = (id) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   return (
-    <Shell pill="Help centre" crumb="FAQ" title="Frequently asked questions" subtitle="Answers about our catalogue, warranties, delivery, pick-up, payments and returns.">
+    <Shell center pill="Help centre" crumb="FAQ" title="Frequently asked questions" subtitle="Answers about our catalogue, warranties, delivery, pick-up, payments and returns.">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="relative flex-1">
           <span className="sr-only">Search FAQs</span>
@@ -159,9 +159,10 @@ export function Faq() {
       </div>
       {faqs && cats.length > 2 && (
         <div className="scrollbar-none -mx-5 mb-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-          <div role="tablist" aria-label="FAQ categories" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {/* One row: tabs share the full width (scrolls sideways only if a screen is too narrow) */}
+          <div role="tablist" aria-label="FAQ categories" className="flex w-max gap-1.5 sm:w-full sm:min-w-max">
             {cats.map((c) => (
-              <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={`h-9 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${cat === c ? 'border-fg bg-inverse text-on-inverse' : 'border-line bg-surface text-muted hover:text-fg'}`}>{c}</button>
+              <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition-colors sm:flex-1 ${cat === c ? 'border-fg bg-inverse text-on-inverse' : 'border-line bg-surface text-muted hover:text-fg'}`}>{c}</button>
             ))}
           </div>
         </div>
@@ -221,7 +222,7 @@ export function Contact() {
   ];
   const TOPICS = [
     { icon: WrenchIcon, label: 'Submit a support ticket', text: 'Order issues, warranty claims, technical help', to: acct('/account/support?new=ticket') },
-    { icon: BoxIcon, label: 'Return & refund request', text: `Within ${POLICIES.returnDays} days of delivery`, to: acct('/account/support?new=return') },
+    { icon: BoxIcon, label: 'Return & refund request', text: `Within ${POLICIES.returnDays} days of delivery`, to: acct('/account/orders?tab=returns') },
     { icon: OrdersIcon, label: 'Track existing requests', text: 'Tickets, returns and feedback history', to: acct('/account/support?section=history') },
     { icon: QuestionIcon, label: 'FAQ', text: 'Delivery, warranty, payments', to: '/faq' },
     { icon: ChatIcon, label: 'Live chat', text: 'Talk to us right now', onClick: chat.open },

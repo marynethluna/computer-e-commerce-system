@@ -7,19 +7,21 @@ import User from '../models/User.js';
 import Order from '../models/Order.js';
 import CustomerAddress from '../models/CustomerAddress.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
+import { hasUsesLeft } from '../services/promoService.js';
 import Ticket from '../models/Ticket.js';
 import ReturnRequest from '../models/ReturnRequest.js';
 import Feedback from '../models/Feedback.js';
 import ChatMessage from '../models/ChatMessage.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
 import { saveDataUrl, removeUpload } from '../helpers/uploads.js';
-import { notifyAdmin } from '../helpers/notify.js';
+import Review from '../models/Review.js';
+import { purchaseTab } from '../services/orderLifecycle.js';
+import { OPEN_RETURN_STATUSES } from '../services/returnLifecycle.js';
 import { passwordProblem, isValidEmail, isMobile } from '../services/passwordRules.js';
 
 const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
 const NAME_RE = /^[\p{L}\s\-.']{1,50}$/u;
-export const ORDER_STATUSES = ['active', 'preparing', 'ready', 'delivered', 'completed', 'cancelled'];
-const OPEN = ['active', 'preparing', 'ready', 'delivered'];
+const OPEN = ['pending', 'preparing', 'ready_to_ship', 'shipped', 'in_transit', 'out_for_delivery', 'delivered'];
 
 const me = (req) => req.session.user_id;
 const addrJSON = (a) => ({ id: a._id, label: a.label, address: a.address, city: a.city, province: a.province, zip: a.zip, is_default: a.is_default });
@@ -27,15 +29,21 @@ const addrJSON = (a) => ({ id: a._id, label: a.label, address: a.address, city: 
 /** GET /api/account/overview – order counters, current order, support overview */
 export const overview = asyncHandler(async (req, res) => {
   const uid = me(req);
-  const [orders, tickets, returns, feedback, chats] = await Promise.all([
+  const [orders, reviews, tickets, returns, feedback, chats] = await Promise.all([
     Order.find({ user_id: uid }).sort({ created_at: -1 }).lean(),
+    Review.find({ user_id: uid }, { order_id: 1, product_id: 1 }).lean(),
     Ticket.find({ user_id: uid }).select('status').lean(),
     ReturnRequest.find({ user_id: uid }).select('status').lean(),
     Feedback.countDocuments({ user_id: uid }),
     ChatMessage.countDocuments({ chat_key: `u:${uid}` }),
   ]);
-  const counts = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0]));
-  orders.forEach((o) => { counts[o.status] = (counts[o.status] || 0) + 1; });
+  // My Purchases tab counters (to_pay, to_ship, to_receive, to_review, completed, cancelled)
+  const counts = { to_pay: 0, to_ship: 0, to_receive: 0, to_review: 0, completed: 0, cancelled: 0 };
+  orders.forEach((o) => {
+    const tab = purchaseTab(o, reviews.filter((r) => String(r.order_id) === String(o._id)).map((r) => r.product_id));
+    counts[tab] += 1;
+  });
+  counts.returns = returns.filter((r) => OPEN_RETURN_STATUSES.includes(r.status)).length;
   const current = orders.find((o) => OPEN.includes(o.status)) || null;
   res.json({
     counts: { total: orders.length, ...counts },
@@ -43,7 +51,7 @@ export const overview = asyncHandler(async (req, res) => {
     support: {
       openTickets: tickets.filter((t) => ['open', 'in_progress'].includes(t.status)).length,
       totalTickets: tickets.length,
-      pendingReturns: returns.filter((r) => r.status === 'pending').length,
+      pendingReturns: returns.filter((r) => OPEN_RETURN_STATUSES.includes(r.status)).length,
       totalReturns: returns.length,
       feedback,
       chatMessages: chats,
@@ -177,7 +185,7 @@ export const myCoupons = asyncHandler(async (req, res) => {
       .map((c) => {
         const p = c.promotion_id;
         const expiry = [c.expires_at, p.expires_at].filter(Boolean).map((d) => new Date(d)).sort((a, b) => a - b)[0] || null;
-        const status = c.used_at ? 'used' : (expiry && expiry < now) || !p.is_active ? 'expired' : 'available';
+        const status = c.used_at ? 'used' : (expiry && expiry < now) || !p.is_active || !hasUsesLeft(p) ? 'expired' : 'available';
         return {
           id: c._id,
           code: p.code,
@@ -195,21 +203,3 @@ export const myCoupons = asyncHandler(async (req, res) => {
   );
 });
 
-/* ───────────── Orders ───────────── */
-/** POST /api/orders/:orderNumber/cancel { reason } – Project A: only while status is still "active" */
-export const cancelOrder = asyncHandler(async (req, res) => {
-  const order = await Order.findOne({ order_number: req.params.orderNumber, user_id: me(req) });
-  if (!order) return fail(res, 'Order not found', 404);
-  if (order.status !== 'active') return fail(res, 'This order can no longer be cancelled because it is already being prepared.');
-  const reason = String(req.body?.reason ?? '').trim().slice(0, 255);
-  order.status = 'cancelled';
-  order.cancelled_at = new Date();
-  order.cancellation_reason = reason || 'Cancelled by customer';
-  order.status_history.push({ status: 'cancelled', at: new Date() });
-  await order.save();
-  // Return reserved stock (checkout decremented it)
-  const Product = (await import('../models/Product.js')).default;
-  await Promise.all(order.items.map((it) => Product.updateOne({ _id: it.product_id }, { $inc: { stock: it.quantity } })));
-  await notifyAdmin('order', `Order ${order.order_number} cancelled`, reason || 'Cancelled by customer', { customer_name: order.customer_name, link: `/admin/orders?search=${order.order_number}` });
-  res.json({ success: true, message: 'Your order has been cancelled.', order });
-});

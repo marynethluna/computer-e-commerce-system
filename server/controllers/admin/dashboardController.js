@@ -6,9 +6,10 @@ import Ticket from '../../models/Ticket.js';
 import ReturnRequest from '../../models/ReturnRequest.js';
 import Feedback from '../../models/Feedback.js';
 import { asyncHandler } from '../../helpers/asyncHandler.js';
+import { ORDER_STATUSES as STATUSES } from '../../services/orderLifecycle.js';
+import { OPEN_RETURN_STATUSES } from '../../services/returnLifecycle.js';
 
 export const TZ = 'Asia/Manila';
-const STATUSES = ['active', 'preparing', 'ready', 'delivered', 'completed', 'cancelled'];
 export const LOW_STOCK = 5;
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const startOf = (s) => new Date(`${s}T00:00:00+08:00`);
@@ -20,7 +21,7 @@ export const dashboard = asyncHandler(async (_req, res) => {
     Order.aggregate([{ $match: { created_at: { $gte: startOf(today), $lte: endOf(today) }, status: { $ne: 'cancelled' } } }, { $group: { _id: null, revenue: { $sum: '$total' }, orders: { $sum: 1 } } }]),
     User.countDocuments(),
     Ticket.countDocuments({ status: { $in: ['open', 'in_progress'] } }),
-    ReturnRequest.countDocuments({ status: 'pending' }),
+    ReturnRequest.countDocuments({ status: { $in: OPEN_RETURN_STATUSES } }),
     Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     Order.aggregate([{ $match: { status: { $ne: 'cancelled' } } }, { $group: { _id: '$delivery_method', count: { $sum: 1 }, revenue: { $sum: '$total' } } }]),
     Feedback.find().sort({ created_at: -1 }).limit(5),

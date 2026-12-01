@@ -7,6 +7,7 @@ import Product from '../models/Product.js';
 import CartItem from '../models/CartItem.js';
 import Promotion from '../models/Promotion.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
+import { hasUsesLeft } from './promoService.js';
 import CustomerAddress from '../models/CustomerAddress.js';
 
 const isObjectId = (v) => mongoose.isValidObjectId(v);
@@ -52,6 +53,7 @@ export const mongoRepo = {
     if (!claim) return null;
     if (claim.used_at) return null;
     if (claim.expires_at && new Date(claim.expires_at) < new Date()) return null;
+    if (!hasUsesLeft(promo)) return null; // Max uses reached
     return promo;
   },
 
@@ -67,7 +69,7 @@ export const mongoRepo = {
       .lean();
     return claims
       .map((c) => c.promotion_id)
-      .filter((p) => p && !(p.expires_at && new Date(p.expires_at) < startOfToday()));
+      .filter((p) => p && hasUsesLeft(p) && !(p.expires_at && new Date(p.expires_at) < startOfToday()));
   },
 
   /** CartHelper::syncToDb – delete the user's rows, then updateOrCreate each session row. */
@@ -75,8 +77,8 @@ export const mongoRepo = {
     if (!isObjectId(userId)) return;
     await CartItem.deleteMany({ user_id: userId });
     const byProduct = new Map();
-    for (const item of cart) byProduct.set(Number(item.id), Number(item.qty)); // updateOrCreate → last wins
-    const docs = [...byProduct].map(([product_id, quantity]) => ({ user_id: userId, product_id, quantity }));
+    for (const item of cart) byProduct.set(`${Number(item.id)}|${item.sku || ''}`, { product_id: Number(item.id), sku: item.sku || '', quantity: Number(item.qty) }); // updateOrCreate → last wins
+    const docs = [...byProduct.values()].map((r) => ({ user_id: userId, ...r }));
     if (docs.length) await CartItem.insertMany(docs);
   },
 
@@ -84,6 +86,6 @@ export const mongoRepo = {
   async loadFromDb(userId) {
     if (!isObjectId(userId)) return [];
     const rows = await CartItem.find({ user_id: userId }).sort({ _id: 1 }).lean();
-    return rows.map((r) => ({ id: Number(r.product_id), qty: Number(r.quantity) }));
+    return rows.map((r) => (r.sku ? { id: Number(r.product_id), sku: r.sku, qty: Number(r.quantity) } : { id: Number(r.product_id), qty: Number(r.quantity) }));
   },
 };

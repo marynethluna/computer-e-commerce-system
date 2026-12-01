@@ -88,6 +88,14 @@
   --hx-danger-soft: #fef2f2;
   --hx-danger-line: #fecaca;
 
+  /* Marketplace order accent (My Purchases + admin order management). Orange, AA on white: 5.18:1 */
+  --hx-accent: #c2410c;
+  --hx-accent-hover: #9a3412;
+  --hx-accent-ink: #c2410c;
+  --hx-on-accent: #ffffff;
+  --hx-accent-soft: #fff4ed;
+  --hx-accent-soft-line: #fed7aa;
+
   --hx-inverse: #101820; /* inverse buttons/badges (dark on light) */
   --hx-on-inverse: #ffffff;
 
@@ -128,6 +136,13 @@
   --hx-danger-soft: rgb(248 113 113 / 0.12);
   --hx-danger-line: rgb(248 113 113 / 0.32);
 
+  --hx-accent: #fb923c;
+  --hx-accent-hover: #fdba74;
+  --hx-accent-ink: #fdba74;
+  --hx-on-accent: #101820;
+  --hx-accent-soft: rgb(251 146 60 / 0.12);
+  --hx-accent-soft-line: rgb(251 146 60 / 0.32);
+
   --hx-inverse: #ffffff;
   --hx-on-inverse: #101820;
 
@@ -166,6 +181,12 @@
   --color-danger: var(--hx-danger);
   --color-danger-soft: var(--hx-danger-soft);
   --color-danger-line: var(--hx-danger-line);
+  --color-accent: var(--hx-accent);
+  --color-accent-hover: var(--hx-accent-hover);
+  --color-accent-ink: var(--hx-accent-ink);
+  --color-on-accent: var(--hx-on-accent);
+  --color-accent-soft: var(--hx-accent-soft);
+  --color-accent-soft-line: var(--hx-accent-soft-line);
   --color-inverse: var(--hx-inverse);
   --color-on-inverse: var(--hx-on-inverse);
   --color-footer: var(--hx-footer);
@@ -240,6 +261,11 @@
   background-color: var(--hx-primary);
   color: var(--hx-on-primary);
   &:hover:not(:disabled) { background-color: var(--hx-primary-hover); }
+}
+@utility btn-accent {
+  background-color: var(--hx-accent);
+  color: var(--hx-on-accent);
+  &:hover:not(:disabled) { background-color: var(--hx-accent-hover); }
 }
 @utility btn-secondary {
   border: 1px solid var(--hx-line);
@@ -321,3 +347,88 @@
   background-color: var(--color-media);
   & > img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 }
+
+/* ---------- Admin sidebar: collapsed rail · hover overlay · pinned (Mailtrap-style) ----------
+   Colours come only from the theme tokens above, so light/dark switching restyles the sidebar
+   instantly without touching its width animation. */
+:root {
+  --hx-sidebar-bg: var(--hx-surface);
+  --hx-sidebar-hover: var(--hx-raised);
+  --hx-sidebar-accent: var(--hx-primary); /* active item + pin + badge; change here to re-accent the sidebar */
+  --hx-sidebar-accent-ink: var(--hx-primary-ink);
+  --hx-sidebar-accent-soft: var(--hx-primary-soft);
+  --hx-sidebar-on-accent: var(--hx-on-primary);
+  --hx-sidebar-rail: 72px;
+  --hx-sidebar-full: 256px;
+  --hx-sidebar-duration: 280ms;
+  --hx-sidebar-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dark {
+  --hx-sidebar-bg: var(--hx-subtle);
+}
+
+.hx-sidebar {
+  width: var(--hx-sidebar-rail);
+  overflow: hidden; /* clips the labels while the width animates */
+  background: var(--hx-sidebar-bg);
+  border-right: 1px solid var(--hx-line);
+  box-shadow: none;
+  transition:
+    width var(--hx-sidebar-duration) var(--hx-sidebar-ease),
+    box-shadow var(--hx-sidebar-duration) var(--hx-sidebar-ease);
+}
+.hx-sidebar[data-expanded='true'] { width: var(--hx-sidebar-full); }
+.hx-sidebar[data-mode='overlay'] { box-shadow: var(--hx-shadow-lg); } /* floats over the page */
+.hx-sidebar[data-variant='drawer'] { width: 100%; border-right: 0; transition: none; }
+
+/* Content is always laid out at full width, so nothing re-wraps and icons never move during the animation. */
+.hx-sidebar__inner { width: var(--hx-sidebar-full); }
+.hx-sidebar[data-variant='drawer'] .hx-sidebar__inner { width: 100%; }
+
+/* Labels fade in slightly after the width starts growing, and fade out immediately when collapsing. */
+.hx-sidebar .hx-fade { opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.hx-sidebar[data-expanded='true'] .hx-fade { opacity: 1; pointer-events: auto; transition: opacity 200ms ease 90ms; }
+.hx-sidebar .hx-fade-out { opacity: 1; transition: opacity 200ms ease 60ms; }
+.hx-sidebar[data-expanded='true'] .hx-fade-out { opacity: 0; transition: opacity 120ms ease; }
+
+.hx-nav-item { color: var(--hx-muted); transition: background-color 150ms ease, color 150ms ease; }
+.hx-nav-item:hover { background: var(--hx-sidebar-hover); color: var(--hx-fg); }
+.hx-nav-item[aria-current='page'] { background: var(--hx-sidebar-accent-soft); color: var(--hx-sidebar-accent-ink); }
+.hx-nav-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--hx-sidebar-accent);
+}
+.hx-nav-item:focus-visible, .hx-pin:focus-visible { outline: 2px solid var(--hx-sidebar-accent); outline-offset: -2px; }
+
+.hx-pin { color: var(--hx-muted); transition: background-color 150ms ease, color 150ms ease; }
+.hx-pin:hover { background: var(--hx-sidebar-hover); color: var(--hx-fg); }
+.hx-pin[aria-pressed='true'] { background: var(--hx-sidebar-accent-soft); color: var(--hx-sidebar-accent-ink); }
+.hx-pin svg { transition: transform 200ms var(--hx-sidebar-ease); }
+.hx-pin[aria-pressed='false'] svg { transform: rotate(45deg); }
+
+.hx-sidebar-badge { background: var(--hx-sidebar-accent); color: var(--hx-sidebar-on-accent); }
+.hx-sidebar-dot { background: var(--hx-sidebar-accent); box-shadow: 0 0 0 2px var(--hx-sidebar-bg); }
+
+/* Main column: leaves room for the rail; only a pinned sidebar pushes it further (hover overlays instead). */
+.hx-sidebar-push { transition: padding-left var(--hx-sidebar-duration) var(--hx-sidebar-ease); }
+@media (min-width: 1024px) {
+  .hx-sidebar-push { padding-left: var(--hx-sidebar-rail); }
+  .hx-sidebar-push[data-pinned='true'] { padding-left: var(--hx-sidebar-full); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hx-sidebar, .hx-sidebar-push, .hx-sidebar .hx-fade, .hx-sidebar .hx-fade-out, .hx-pin svg {
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* Sidebar nav scrolls on short screens; the scrollbar stays hidden until the list is hovered. */
+.hx-sidebar__scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.hx-sidebar__scroll:hover { scrollbar-color: var(--hx-line) transparent; }

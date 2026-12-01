@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { SupportAPI } from '../../lib/api';
 import { useLoad } from '../../lib/useLoad';
 import { useToast } from '../../context/ToastContext';
@@ -8,11 +8,11 @@ import { Spinner } from '../../components/PageHeader';
 import { Field, ImagePicker } from '../../components/form/Fields';
 import FeedbackForm from '../../components/support/FeedbackForm';
 import { TabHeader } from './AccountLayout';
+import { ReturnBadge } from '../../components/OrderTimeline';
 import { WrenchIcon, BoxIcon, ChatIcon, StarIcon, ClockIcon, PlusIcon, ArrowRight, ChevronRight } from '../../components/Icons';
 
 const SECTIONS = [
   { id: 'tickets', label: 'Tickets', icon: WrenchIcon },
-  { id: 'returns', label: 'Returns & refunds', icon: BoxIcon },
   { id: 'chat', label: 'Live chat', icon: ChatIcon },
   { id: 'feedback', label: 'Feedback', icon: StarIcon },
   { id: 'history', label: 'Request history', icon: ClockIcon },
@@ -27,15 +27,24 @@ const dt = (d) => new Date(d).toLocaleString('en-PH', { month: 'short', day: 'nu
 /** Dashboard → Support: tickets, returns/refunds, live chat, feedback, request history. */
 export default function SupportTab() {
   const [params, setParams] = useSearchParams();
-  const initial = params.get('new') === 'ticket' ? 'tickets' : params.get('new') === 'return' ? 'returns' : params.get('section');
+  const navigate = useNavigate();
+  const initial = params.get('new') === 'ticket' ? 'tickets' : params.get('section');
   const [section, setSection] = useState(SECTIONS.some((s) => s.id === initial) ? initial : 'tickets');
+  // Returns live in My Purchases → Returns (one workflow); keep old links working.
+  if (params.get('new') === 'return' || params.get('section') === 'returns') return <Navigate to="/account/orders?tab=returns" replace />;
   const go = (id) => {
+    if (id === 'returns') return navigate('/account/orders?tab=returns');
     setSection(id);
     setParams(id === 'tickets' ? {} : { section: id }, { replace: true });
   };
   return (
     <>
-      <TabHeader title="Support" text="Get help with orders, warranty claims and returns. Our team replies daily, 9:00 AM – 8:00 PM." />
+      <TabHeader title="Support" text="Get help with orders and warranty claims. Our team replies daily, 9:00 AM – 8:00 PM." />
+      <Link to="/account/orders?tab=returns" className="mb-5 flex items-center gap-3 rounded-xl border border-accent-soft-line bg-accent-soft px-4 py-3 text-sm text-accent-ink hover:opacity-90">
+        <BoxIcon className="h-5 w-5 shrink-0" />
+        <span className="flex-1"><b>Returns & refunds</b> are handled in My Purchases → Returns, where you can follow every step.</span>
+        <ChevronRight className="h-4 w-4 shrink-0" />
+      </Link>
       <div className="mb-6 flex gap-2 overflow-x-auto pb-1" role="tablist">
         {SECTIONS.map((s) => (
           <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => go(s.id)} className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors ${section === s.id ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-muted hover:text-fg'}`}>
@@ -44,7 +53,6 @@ export default function SupportTab() {
         ))}
       </div>
       {section === 'tickets' && <Tickets startNew={params.get('new') === 'ticket'} />}
-      {section === 'returns' && <Returns startNew={params.get('new') === 'return'} />}
       {section === 'chat' && <ChatCard />}
       {section === 'feedback' && (
         <div className="card p-5 sm:p-6">
@@ -228,125 +236,6 @@ function TicketThread({ id, onBack }) {
   );
 }
 
-/* ───────── Returns & refunds ───────── */
-const CONDITIONS = ['Unopened', 'Opened – like new', 'Used', 'Damaged'];
-
-function Returns({ startNew }) {
-  const { showToast } = useToast();
-  const { data: list, reload } = useLoad(() => SupportAPI.returns());
-  const { data: elig } = useLoad(() => SupportAPI.returnEligible());
-  const [creating, setCreating] = useState(startNew);
-  const [form, setForm] = useState({ order_number: '', product_id: '', request_type: 'replacement', reason_category: '', reason: '', product_condition: 'Opened – like new', photo: '' });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  useEffect(() => {
-    setErr('');
-  }, [creating]);
-
-  if (!list || !elig) return <Spinner label="Loading requests…" />;
-  const order = elig.orders.find((o) => o.order_number === form.order_number);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!form.order_number || !form.product_id) return setErr('Please choose the order and product.');
-    if (!form.reason_category) return setErr('Please choose a reason.');
-    if (form.reason.trim().length < 15) return setErr('Please describe the problem (at least 15 characters).');
-    setBusy(true);
-    setErr('');
-    try {
-      const d = await SupportAPI.createReturn({ ...form, product_id: Number(form.product_id) });
-      showToast(d.message, true, 'Request submitted');
-      setCreating(false);
-      setForm((f) => ({ ...f, order_number: '', product_id: '', reason_category: '', reason: '', photo: '' }));
-      reload();
-    } catch (e2) {
-      setErr(e2.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="rounded-xl border border-line bg-subtle p-4 text-sm text-muted">
-        <span className="font-semibold text-fg">{elig.windowDays}-day return policy:</span> request a replacement, return or refund within {elig.windowDays} days of delivery for defective, damaged, wrong or incomplete items. Change-of-mind returns must be unopened. After {elig.windowDays} days, submit a <em>Warranty Claim</em> ticket instead.
-      </div>
-      {creating ? (
-        <form onSubmit={submit} noValidate className="card p-5 sm:p-6">
-          <h2 className="mb-5 text-lg font-semibold">Return & refund request</h2>
-          {err && <p role="alert" className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">{err}</p>}
-          {elig.orders.length === 0 ? (
-            <p className="text-sm text-muted">You have no delivered orders within the {elig.windowDays}-day return window.</p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Order" htmlFor="rr-order" required>
-                <select id="rr-order" className="field cursor-pointer" value={form.order_number} onChange={(e) => setForm((f) => ({ ...f, order_number: e.target.value, product_id: '' }))}>
-                  <option value="">Select an order</option>
-                  {elig.orders.map((o) => <option key={o.order_number} value={o.order_number}>{o.order_number} · {new Date(o.created_at).toLocaleDateString('en-PH')}</option>)}
-                </select>
-              </Field>
-              <Field label="Product" htmlFor="rr-product" required>
-                <select id="rr-product" className="field cursor-pointer" value={form.product_id} onChange={set('product_id')} disabled={!order}>
-                  <option value="">{order ? 'Select a product' : 'Select an order first'}</option>
-                  {order?.items.map((i) => <option key={i.product_id} value={i.product_id}>{i.product_name}</option>)}
-                </select>
-              </Field>
-              <Field label="Request type" className="sm:col-span-2" required>
-                <div className="grid grid-cols-3 gap-2" role="radiogroup">
-                  {[['replacement', 'Replacement'], ['return', 'Return'], ['refund', 'Refund']].map(([v, l]) => (
-                    <button key={v} type="button" role="radio" aria-checked={form.request_type === v} onClick={() => setForm((f) => ({ ...f, request_type: v }))} className={`rounded-lg border px-3 py-2.5 text-sm font-medium ${form.request_type === v ? 'border-primary bg-primary-soft text-primary-ink' : 'border-line hover:bg-raised'}`}>{l}</button>
-                  ))}
-                </div>
-              </Field>
-              <Field label="Reason" htmlFor="rr-reason" required>
-                <select id="rr-reason" className="field cursor-pointer" value={form.reason_category} onChange={set('reason_category')}>
-                  <option value="">Select a reason</option>
-                  {elig.reasons.map((r) => <option key={r}>{r}</option>)}
-                </select>
-              </Field>
-              <Field label="Item condition" htmlFor="rr-cond">
-                <select id="rr-cond" className="field cursor-pointer" value={form.product_condition} onChange={set('product_condition')}>
-                  {CONDITIONS.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </Field>
-              <Field label="Details" htmlFor="rr-details" className="sm:col-span-2" help="e.g. “Fans spin but no display on two monitors; tested on another PC.”" required>
-                <textarea id="rr-details" rows={4} maxLength={2000} className="field min-h-[100px] py-2.5" placeholder="Describe the problem and how you tested it." value={form.reason} onChange={set('reason')} />
-              </Field>
-              <Field label="Photo of the item / damage (optional)" className="sm:col-span-2">
-                <ImagePicker value={form.photo} onChange={(photo) => setForm((f) => ({ ...f, photo }))} onError={setErr} label="Upload photo" />
-              </Field>
-            </div>
-          )}
-          <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => setCreating(false)} className="btn btn-secondary h-10 px-4 text-sm">Cancel</button>
-            {elig.orders.length > 0 && <button disabled={busy} className="btn btn-primary h-10 px-5 text-sm">{busy ? 'Submitting…' : 'Submit request'}</button>}
-          </div>
-        </form>
-      ) : (
-        <div className="flex justify-end"><button type="button" onClick={() => setCreating(true)} className="btn btn-primary h-10 px-4 text-sm"><PlusIcon className="h-4 w-4" /> New request</button></div>
-      )}
-      {list.length === 0 ? (
-        !creating && <p className="card px-6 py-12 text-center text-sm text-muted">No return or refund requests yet.</p>
-      ) : (
-        <ul className="card divide-y divide-line">
-          {list.map((r) => (
-            <li key={r.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1">
-                <p className="font-mono text-xs text-muted">{r.request_number} · Order {r.order_number} · <span className="capitalize">{r.request_type}</span></p>
-                <p className="truncate font-medium">{r.product_name}</p>
-                <p className="text-xs text-faint">{r.reason_category} · {dt(r.created_at)}</p>
-                {r.admin_note && <p className="mt-1.5 rounded-lg bg-subtle px-3 py-2 text-xs"><span className="font-semibold">HEXORA:</span> {r.admin_note}</p>}
-              </div>
-              <Pill status={r.status} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 /* ───────── Live chat ───────── */
 function ChatCard() {
   const chat = useChat();
@@ -395,7 +284,7 @@ function History({ onOpen }) {
                     <p className="truncate font-medium">{h.title}</p>
                     {h.meta && <p className="truncate text-xs text-faint">{h.meta}</p>}
                   </div>
-                  {['open', 'in_progress', 'resolved', 'closed', 'pending', 'approved', 'denied', 'refunded'].includes(h.status) ? <Pill status={h.status} /> : <span className="text-xs text-muted">{h.status}</span>}
+                  {h.kind === 'return' ? <ReturnBadge status={h.status} /> : ['open', 'in_progress', 'resolved', 'closed'].includes(h.status) ? <Pill status={h.status} /> : <span className="text-xs text-muted">{h.status}</span>}
                 </button>
               </li>
             );

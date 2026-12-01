@@ -5,6 +5,12 @@
 import crypto from 'node:crypto';
 import Ticket, { TICKET_CATEGORIES } from '../models/Ticket.js';
 import ReturnRequest, { RETURN_REASONS } from '../models/ReturnRequest.js';
+import Refund from '../models/Refund.js';
+import { refundView } from '../services/orderService.js';
+import { OPEN_RETURN_STATUSES } from '../services/returnLifecycle.js';
+import { returnWindow } from '../services/orderLifecycle.js';
+import { returnAction, savePhotos } from '../services/returnService.js';
+import { settings } from '../config/settings.js';
 import Feedback, { FEEDBACK_SUBJECTS } from '../models/Feedback.js';
 import ChatMessage from '../models/ChatMessage.js';
 import Faq from '../models/Faq.js';
@@ -12,12 +18,12 @@ import Order from '../models/Order.js';
 import User from '../models/User.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
 import { saveDataUrl } from '../helpers/uploads.js';
-import { notifyAdmin, refNumber } from '../helpers/notify.js';
+import { notifyAdmin, notifyCustomer, refNumber } from '../helpers/notify.js';
 import { isValidEmail } from '../services/passwordRules.js';
 
 const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
+const RETURN_CONDITIONS = ['Unopened', 'Opened – like new', 'Used', 'Damaged'];
 const str = (v, max = 5000) => String(v ?? '').trim().slice(0, max);
-const RETURN_WINDOW_DAYS = 7;
 
 async function currentUser(req) {
   if (!req.session?.user_id) return null;
@@ -93,59 +99,104 @@ export const setTicketOpen = (open) =>
     res.json({ success: true, message: open ? 'Ticket reopened.' : 'Ticket closed.', ticket: t });
   });
 
-/* ───────────── Returns & refunds ───────────── */
-/** GET /api/returns/eligible – delivered/completed orders still inside the return window, with their items */
+/* ───────────── Returns & refunds (My Purchases → Returns) ───────────── */
+const openReturnFor = (uid, orderNumber) => ReturnRequest.find({ user_id: uid, order_number: orderNumber, status: { $in: OPEN_RETURN_STATUSES } }, { product_id: 1, sku: 1 }).lean();
+
+/** GET /api/returns/eligible – delivered orders still inside the return period, with items that have no open request */
 export const returnEligible = asyncHandler(async (req, res) => {
-  const since = new Date(Date.now() - RETURN_WINDOW_DAYS * 864e5);
-  const orders = await Order.find({ user_id: req.session.user_id, status: { $in: ['delivered', 'completed'] }, updated_at: { $gte: since } })
-    .sort({ created_at: -1 })
-    .lean();
-  res.json({
-    windowDays: RETURN_WINDOW_DAYS,
-    reasons: RETURN_REASONS,
-    orders: orders.map((o) => ({ order_number: o.order_number, created_at: o.created_at, items: o.items.map((i) => ({ product_id: i.product_id, product_name: i.product_name })) })),
-  });
+  const uid = req.session.user_id;
+  const windowDays = settings.returnWindowDays;
+  const orders = await Order.find({ user_id: uid, status: { $in: ['delivered', 'completed'] } }).sort({ created_at: -1 }).lean();
+  const open = await ReturnRequest.find({ user_id: uid, status: { $in: OPEN_RETURN_STATUSES } }, { order_number: 1, product_id: 1, sku: 1 }).lean();
+  const eligible = orders
+    .map((o) => ({ o, w: returnWindow(o, windowDays) }))
+    .filter(({ w }) => w.eligible)
+    .map(({ o, w }) => ({
+      order_number: o.order_number,
+      created_at: o.created_at,
+      delivered_at: o.delivered_at,
+      return_until: w.until,
+      items: o.items
+        .filter((i) => !open.some((r) => r.order_number === o.order_number && r.product_id === i.product_id && (r.sku || '') === (i.sku || '')))
+        .map((i) => ({ product_id: i.product_id, sku: i.sku || '', product_name: i.product_name, image: i.image, price: i.price, quantity: i.quantity, variation: i.variation })),
+    }))
+    .filter((o) => o.items.length);
+  res.json({ windowDays, reasons: RETURN_REASONS, conditions: RETURN_CONDITIONS, orders: eligible });
 });
 
+/** GET /api/returns – the customer's requests with seller responses, instructions and history */
 export const listReturns = asyncHandler(async (req, res) => {
-  res.json(await ReturnRequest.find({ user_id: req.session.user_id }).sort({ created_at: -1 }));
+  const rows = await ReturnRequest.find({ user_id: req.session.user_id }).sort({ created_at: -1 }).lean();
+  const [orders, refundRows] = await Promise.all([
+    Order.find({ user_id: req.session.user_id, order_number: { $in: [...new Set(rows.map((r) => r.order_number))] } }, { order_number: 1, items: 1 }).lean(),
+    Refund.find({ _id: { $in: rows.map((r) => r.refund_id).filter(Boolean) } }).lean(),
+  ]);
+  res.json(
+    rows.map((r) => {
+      const item = orders.find((o) => o.order_number === r.order_number)?.items.find((i) => i.product_id === r.product_id && (i.sku || '') === (r.sku || ''));
+      const refund = refundRows.find((x) => String(x._id) === String(r.refund_id));
+      return { ...r, id: r._id, image: item?.image || '', price: item?.price || 0, refund: refund ? refundView(refund) : null, history: (r.history || []).map((h) => ({ ...h, actor_name: h.actor_type === 'admin' ? 'HEXORA TECH' : h.actor_name })) };
+    })
+  );
 });
 
+/** POST /api/returns { order_number, product_id, quantity, request_type, reason_category, reason, product_condition, photos[] } */
 export const createReturn = asyncHandler(async (req, res) => {
   const b = req.body || {};
-  const order = await Order.findOne({ order_number: str(b.order_number, 40), user_id: req.session.user_id });
+  const uid = req.session.user_id;
+  const order = await Order.findOne({ order_number: str(b.order_number, 40), user_id: uid });
   if (!order) return fail(res, 'Please choose one of your orders.');
-  if (!['delivered', 'completed'].includes(order.status)) return fail(res, 'Returns can be requested once the order has been delivered or picked up.');
-  if (Date.now() - new Date(order.completed_at || order.updated_at).getTime() > RETURN_WINDOW_DAYS * 864e5)
-    return fail(res, `The ${RETURN_WINDOW_DAYS}-day return window for this order has passed. For defects after that, please submit a Warranty Claim ticket.`);
-  const item = order.items.find((i) => i.product_id === Number(b.product_id));
+  const w = returnWindow(order, settings.returnWindowDays);
+  if (!w.eligible) return fail(res, `${w.reason} For defects after that, please submit a Warranty Claim ticket.`);
+  const sku = String(b.sku || '').trim().toUpperCase();
+  const item = order.items.find((i) => i.product_id === Number(b.product_id) && (i.sku || '') === sku) || (!sku ? order.items.find((i) => i.product_id === Number(b.product_id)) : null);
   if (!item) return fail(res, 'Please choose the product you want to return.');
-  if (!['return', 'refund', 'replacement'].includes(b.request_type)) return fail(res, 'Please choose a request type.');
+  const quantity = Math.trunc(Number(b.quantity || 1));
+  if (!(quantity >= 1 && quantity <= item.quantity)) return fail(res, `Quantity must be between 1 and ${item.quantity}.`);
+  if (!['return', 'refund', 'replacement'].includes(b.request_type)) return fail(res, 'Please choose what you would like: refund, return or replacement.');
   if (!RETURN_REASONS.includes(b.reason_category)) return fail(res, 'Please choose a reason.');
   const reason = str(b.reason, 2000);
   if (reason.length < 15) return fail(res, 'Please describe the problem (at least 15 characters).');
-  if (await ReturnRequest.exists({ user_id: req.session.user_id, order_number: order.order_number, product_id: item.product_id, status: { $in: ['pending', 'approved'] } }))
-    return fail(res, 'You already have an open request for this product.', 409);
+  const condition = RETURN_CONDITIONS.includes(b.product_condition) ? b.product_condition : RETURN_CONDITIONS[1];
+  const photosIn = [].concat(b.photos || (b.photo ? [b.photo] : [])).filter(Boolean);
+  if (photosIn.length < 1) return fail(res, 'Please add at least one photo of the item (and the damage, if any).');
+  if ((await openReturnFor(uid, order.order_number)).some((r) => r.product_id === item.product_id && (r.sku || '') === (item.sku || ''))) return fail(res, 'You already have an open request for this product.', 409);
+  const photos = await savePhotos(photosIn, 4);
   const user = await currentUser(req);
-  const photo = await saveDataUrl(b.photo, 'returns');
   const rr = await ReturnRequest.create({
     request_number: refNumber('RMA'),
     user_id: user._id,
     customer_name: fullName(user),
     customer_email: user.email,
+    order_id: order._id,
     order_number: order.order_number,
     product_id: item.product_id,
     product_name: item.product_name,
+    sku: item.sku || '',
+    variation: item.variation || '',
+    quantity,
     purchase_date: order.created_at,
     request_type: b.request_type,
     reason_category: b.reason_category,
     reason,
-    product_condition: b.product_condition,
-    damage_photo_path: photo,
+    product_condition: condition,
+    photos,
+    status: 'submitted',
+    history: [{ status: 'submitted', action: 'submit', note: `${b.reason_category} · ${quantity} pc(s)`, actor_type: 'customer', actor_name: fullName(user) }],
   });
-  await notifyAdmin('return', `New ${rr.request_type} request ${rr.request_number}`, `${item.product_name} – ${rr.reason_category}`, { customer_name: rr.customer_name, link: '/admin/returns' });
+  await Order.updateOne({ _id: order._id }, { $push: { activity: { action: 'return_submit', message: `${rr.request_number}: ${rr.request_type} requested for ${item.product_name} (${rr.reason_category})`, at: new Date(), actor_type: 'customer', actor_name: fullName(user) } } });
+  await notifyAdmin('return', `New ${rr.request_type} request ${rr.request_number}`, `${item.product_name} – ${rr.reason_category}`, { customer_name: rr.customer_name, link: `/admin/returns?search=${rr.request_number}` });
+  await notifyCustomer(user._id, 'return', `Return ${rr.request_number} submitted`, 'We will review your request within 1–2 business days.', '/account/orders?tab=returns');
   res.status(201).json({ success: true, message: `Request ${rr.request_number} submitted. We'll review it within 1–2 business days.`, request: rr });
 });
+
+/** POST /api/returns/:id/ship { courier, tracking_number } and /respond { message, photos[] } – customer steps */
+export const returnStep = (action) =>
+  asyncHandler(async (req, res) => {
+    const user = await currentUser(req);
+    const { request, message } = await returnAction(req.params.id, { type: 'customer', id: user._id, name: fullName(user) }, action, req.body || {}, { userId: user._id });
+    res.json({ success: true, message: action === 'ship' ? 'Return shipment saved. We will confirm once the item arrives.' : 'Thanks – your reply was sent to the store.', request, detail: message });
+  });
 
 /* ───────────── Feedback (guests allowed) ───────────── */
 export const feedbackOptions = (_req, res) => res.json({ subjects: FEEDBACK_SUBJECTS });

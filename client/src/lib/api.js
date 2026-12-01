@@ -54,11 +54,23 @@ export const ReviewsAPI = {
   create: (productId, rating, review) => api.post(`/products/${encodeURIComponent(productId)}/reviews`, { rating, review }),
 };
 
+/** My Purchases – lifecycle actions are validated server-side (services/orderService.js). */
 export const OrdersAPI = {
   list: () => api.get('/orders'),
   show: (orderNumber) => api.get(`/orders/${encodeURIComponent(orderNumber)}`),
+  pay: (orderNumber, reference) => api.post(`/orders/${encodeURIComponent(orderNumber)}/pay`, { reference }),
+  /** Demo payment simulator – creates a SIMULATED payment that still needs admin confirmation */
+  simulatePay: (orderNumber) => api.post(`/orders/${encodeURIComponent(orderNumber)}/pay`, { simulate: true }),
   receive: (orderNumber) => api.post(`/orders/${encodeURIComponent(orderNumber)}/receive`),
   cancel: (orderNumber, reason) => api.post(`/orders/${encodeURIComponent(orderNumber)}/cancel`, { reason }),
+  review: (orderNumber, data) => api.post(`/orders/${encodeURIComponent(orderNumber)}/reviews`, data),
+};
+
+/** Customer notifications (header bell). */
+export const NotificationsAPI = {
+  list: (limit = 20) => api.get(`/notifications?limit=${limit}`),
+  read: (id) => api.post(`/notifications/${id}/read`),
+  readAll: () => api.post('/notifications/read-all'),
 };
 
 /** Customer dashboard (Project A ProfileController & friends) */
@@ -92,6 +104,8 @@ export const SupportAPI = {
   returnEligible: () => api.get('/returns/eligible'),
   returns: () => api.get('/returns'),
   createReturn: (data) => api.post('/returns', data),
+  shipReturn: (id, data) => api.post(`/returns/${id}/ship`, data),
+  respondReturn: (id, data) => api.post(`/returns/${id}/respond`, data),
   history: () => api.get('/support/history'),
   chat: (after) => api.get(`/chat${qs({ after })}`),
   sendChat: (message, name) => api.post('/chat', { message, name }),
@@ -112,8 +126,14 @@ export const AdminAPI = {
   updateProduct: (id, data) => api.put(`/admin/products/${id}`, data),
   toggleProduct: (id) => api.post(`/admin/products/${id}/toggle`),
   deleteProduct: (id) => api.del(`/admin/products/${id}`),
+  stockHistory: (id) => api.get(`/admin/products/${id}/stock`),
+  /** { sku?, quantity (+ restock / − write-off), note } */
+  adjustStock: (id, data) => api.post(`/admin/products/${id}/stock`, data),
+  refunds: (params) => api.get(`/admin/refunds${qs(params)}`),
   orders: (params) => api.get(`/admin/orders${qs(params)}`),
-  setOrderStatus: (id, status) => api.put(`/admin/orders/${id}/status`, { status }),
+  order: (id) => api.get(`/admin/orders/${id}`),
+  /** action: confirm | cancel | payment | preparation | ready | shipment | ship | tracking | cod | cancel-request | refund */
+  orderAction: (id, action, data = {}) => api.post(`/admin/orders/${id}/${action}`, data),
   customers: (params) => api.get(`/admin/customers${qs(params)}`),
   customer: (id) => api.get(`/admin/customers/${id}`),
   toggleCustomer: (id) => api.post(`/admin/customers/${id}/toggle`),
@@ -133,7 +153,8 @@ export const AdminAPI = {
   replyTicket: (id, message, status) => api.post(`/admin/tickets/${id}/reply`, { message, status }),
   setTicketStatus: (id, status) => api.put(`/admin/tickets/${id}/status`, { status }),
   returns: (params) => api.get(`/admin/returns${qs(params)}`),
-  updateReturn: (id, status, admin_note) => api.put(`/admin/returns/${id}`, { status, admin_note }),
+  /** action: review | request_info | approve | reject | receive | refund_start | refund_complete | complete */
+  returnAction: (id, action, data = {}) => api.post(`/admin/returns/${id}/${action}`, data),
   chats: () => api.get('/admin/live-chat'),
   chatThread: (key, after) => api.get(`/admin/live-chat/${encodeURIComponent(key)}${qs({ after })}`),
   chatReply: (key, message) => api.post(`/admin/live-chat/${encodeURIComponent(key)}`, { message }),
@@ -150,6 +171,7 @@ export const AdminAPI = {
 export const CartAPI = {
   index: () => api.get('/cart'),
   ajax: (action, payload = {}) => api.post('/cart-ajax', { action, ...payload }),
-  add: (id, qty = 1, redirect) => api.post('/cart/add', { id, qty, redirect }),
+  /** sku – the chosen variation (required for products with variations) */
+  add: (id, qty = 1, redirect, sku) => api.post('/cart/add', { id, qty, redirect, ...(sku ? { sku } : {}) }),
   clear: () => api.get('/cart/clear'),
 };

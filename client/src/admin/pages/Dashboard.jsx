@@ -8,7 +8,9 @@ import { PageTitle, StatCard, Card, Badge, Loading, Stars, money, ago } from '..
 import { CashIcon, OrdersIcon, UsersIcon, WrenchIcon, ReturnIcon, TruckIcon, StoreIcon, ArrowRight } from '../../components/Icons';
 import { STATUS_META } from '../../lib/orderStatus';
 
-const STATUS_COLORS = { active: 'var(--color-primary)', preparing: '#f59e0b', ready: '#60c5ff', delivered: '#14b8a6', completed: '#22c55e', cancelled: '#ef4444' };
+/** Order status → admin Orders section (7-section workflow). */
+const SECTION_OF = { pending: 'new', preparing: 'preparing', ready_to_ship: 'ready', shipped: 'shipping', in_transit: 'shipping', out_for_delivery: 'shipping', delivered: 'delivered', completed: 'delivered', cancelled: 'cancelled' };
+const colorOf = (s) => STATUS_META[s]?.color || 'var(--hx-line)';
 
 export default function Dashboard() {
   const { admin } = useAdmin();
@@ -34,19 +36,19 @@ export default function Dashboard() {
         <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} />
         <StatCard label="Customers" value={k.customers} icon={UsersIcon} tone="neutral" hint="Accounts" />
         <Link to="/admin/tickets?status=open" className="contents"><StatCard label="Open tickets" value={k.openTickets} icon={WrenchIcon} tone={k.openTickets ? 'warning' : 'neutral'} hint="Incl. in progress" /></Link>
-        <Link to="/admin/returns?status=pending" className="contents"><StatCard label="Pending returns" value={k.pendingReturns} icon={ReturnIcon} tone={k.pendingReturns ? 'danger' : 'neutral'} hint="Awaiting decision" /></Link>
+        <Link to="/admin/returns?status=open" className="contents"><StatCard label="Pending returns" value={k.pendingReturns} icon={ReturnIcon} tone={k.pendingReturns ? 'danger' : 'neutral'} hint="Open requests" /></Link>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card title="Operations status" actions={<Link to="/admin/orders" className="text-sm font-medium text-primary-ink">Manage orders</Link>} className="flex flex-col xl:col-span-2" bodyClass="flex flex-1 flex-col p-5">
           <div className="mb-5 flex h-3 shrink-0 overflow-hidden rounded-full bg-subtle">
-            {Object.entries(data.byStatus).map(([s, n]) => n > 0 && <span key={s} style={{ width: `${(n / totalOrders) * 100}%`, background: STATUS_COLORS[s] }} title={`${STATUS_META[s].label}: ${n}`} />)}
+            {Object.entries(data.byStatus).map(([s, n]) => n > 0 && <span key={s} style={{ width: `${(n / totalOrders) * 100}%`, background: colorOf(s) }} title={`${STATUS_META[s]?.label || s}: ${n}`} />)}
           </div>
           <ul className="grid flex-1 auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3">
             {Object.entries(data.byStatus).map(([s, n]) => (
               <li key={s}>
-                <Link to={`/admin/orders?status=${s}`} className="flex h-full items-center gap-3 rounded-xl border border-line p-3 hover:bg-raised">
-                  <span className="h-10 w-1.5 rounded-full" style={{ background: STATUS_COLORS[s] }} />
+                <Link to={`/admin/orders?section=${SECTION_OF[s] || ''}`} className="flex h-full items-center gap-3 rounded-xl border border-line p-3 hover:bg-raised">
+                  <span className="h-10 w-1.5 rounded-full" style={{ background: colorOf(s) }} />
                   <span className="min-w-0">
                     <span className="block font-display text-2xl font-semibold">{n}</span>
                     <span className="block truncate text-xs text-muted">{STATUS_META[s].label}</span>

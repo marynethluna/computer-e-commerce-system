@@ -52,8 +52,11 @@ export default function Promotions() {
                   <p>{p.expires_at ? `Ends ${dt(p.expires_at, false)}` : 'No end date'}</p>
                   <p className="text-xs text-muted">{p.claimed_validity_days ? `Use within ${p.claimed_validity_days} days of claiming` : p.expires_at ? 'Usable until the end date' : 'Usable anytime once claimed'}</p>
                 </td>
-                <td className={`${td} text-right`}>{p.claimed} / {p.used}{p.max_uses ? <span className="text-xs text-faint"> (max {p.max_uses})</span> : ''}</td>
-                <td className={td}>{expired ? <Badge tone="danger">Expired</Badge> : <Badge status={p.is_active ? 'yes' : 'inactive'}>{p.is_active ? 'Active' : 'Paused'}</Badge>}</td>
+                <td className={`${td} whitespace-nowrap text-right`}>
+                  <p>{p.claimed} / {p.used}</p>
+                  <p className="text-xs text-muted">{p.max_uses ? `${Math.max(0, p.max_uses - p.held)} of ${p.max_uses} left` : 'No limit'}</p>
+                </td>
+                <td className={td}>{expired ? <Badge tone="danger">Expired</Badge> : !p.is_active ? <Badge status="inactive">Paused</Badge> : p.max_uses && p.used_count >= p.max_uses ? <Badge tone="warning">Fully redeemed</Badge> : p.max_uses && p.held >= p.max_uses ? <Badge tone="warning">Fully claimed</Badge> : <Badge status="yes">Active</Badge>}</td>
                 <td className={`${td} text-right`}>
                   <div className="flex justify-end gap-1">
                     <button type="button" onClick={() => setEditing(p)} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-fg" aria-label={`Edit ${p.code}`}><EditIcon className="h-4 w-4" /></button>
@@ -131,7 +134,7 @@ function PromoForm({ promo, onClose, onSaved }) {
           <Field label="Global expiry date" htmlFor="pr-exp" help="Last day anyone can claim or use it (PH time).">
             <input id="pr-exp" type="date" className="field" value={f.expires_at} onChange={set('expires_at')} />
           </Field>
-          <Field label="Max uses (optional)" htmlFor="pr-max">
+          <Field label="Max uses (optional)" htmlFor="pr-max" help="Total orders that can use this code, across all customers. Each customer can still use it only once. Blank = unlimited.">
             <input id="pr-max" type="number" min="1" className="field" placeholder="Unlimited" value={f.max_uses} onChange={set('max_uses')} />
           </Field>
         </div>

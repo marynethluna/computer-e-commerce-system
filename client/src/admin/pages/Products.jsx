@@ -7,8 +7,9 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { imgSrc } from '../../lib/format';
 import { readImage } from '../../lib/validators';
 import { Field } from '../../components/form/Fields';
-import { PageTitle, StatCard, Toolbar, SearchBox, Select, Table, td, Badge, Modal, Toggle, Loading, money } from '../ui';
-import { BoxIcon, CheckBadgeIcon, AlertIcon, CloseIcon, PowerIcon, PlusIcon, EditIcon, TrashIcon } from '../../components/Icons';
+import { PageTitle, StatCard, Toolbar, SearchBox, Select, Table, td, Badge, Modal, Toggle, Loading } from '../ui';
+import { BoxIcon, CheckBadgeIcon, AlertIcon, CloseIcon, PowerIcon, PlusIcon, EditIcon, TrashIcon, ChartIcon } from '../../components/Icons';
+import { VariantEditor, StockModal, variantsToEditor, editorToVariants, priceText } from './ProductStock';
 import { CATEGORIES } from '../../config/site';
 
 /** Spec sheet ⇄ textarea: one "Name: Value" row per line. */
@@ -19,7 +20,7 @@ const textToSpecs = (text) =>
     return i === -1 ? { label: line, value: '' } : { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() };
   });
 
-const EMPTY = { name: '', brand: '', category: '', description: '', specsText: '', price: '', stock: '', image: '', is_best_seller: false, is_new: true, is_featured: false, is_active: true };
+const EMPTY = { name: '', brand: '', category: '', description: '', specsText: '', sku: '', price: '', stock: '', stock_note: '', image: '', is_best_seller: false, is_new: true, is_featured: false, is_active: true };
 
 /** Products: stats, filters, table (Edit / Deactivate / Delete) and add/edit form. */
 export default function Products() {
@@ -32,6 +33,7 @@ export default function Products() {
   const stock = params.get('stock') || '';
   const status = params.get('status') || '';
   const [editing, setEditing] = useState(null); // null | 'new' | product
+  const [stockOf, setStockOf] = useState(null); // product whose stock ledger is open
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
@@ -69,7 +71,7 @@ export default function Products() {
   const low = data?.lowStockThreshold ?? 5;
   return (
     <>
-      <PageTitle title="Products" text="Manage the catalogue, stock levels and storefront badges." actions={<button type="button" onClick={() => setEditing('new')} className="btn btn-primary h-10 px-4 text-sm"><PlusIcon className="h-4 w-4" /> Add product</button>} />
+      <PageTitle title="Products" text="Manage the catalogue, variations, stock levels and storefront badges." actions={<button type="button" onClick={() => setEditing('new')} className="btn btn-primary h-10 px-4 text-sm"><PlusIcon className="h-4 w-4" /> Add product</button>} />
       {st && (
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Available" value={st.available} icon={CheckBadgeIcon} tone="success" hint={`More than ${low} in stock`} onClick={() => setParam('stock', stock === 'available' ? '' : 'available')} active={stock === 'available'} />
@@ -93,7 +95,7 @@ export default function Products() {
         {(category || stock || status || search) && <button type="button" onClick={() => { setSearch(''); setParams({}, { replace: true }); }} className="text-sm font-medium text-primary-ink">Clear</button>}
       </Toolbar>
       {error && !data ? <p className="card p-8 text-center text-sm text-danger">{error}</p> : !data ? <Loading /> : (
-        <Table head={['Product', 'Category', { label: 'Price', className: 'text-right' }, { label: 'Stock', className: 'text-right' }, 'Badges', 'Status', { label: 'Actions', className: 'text-right' }]} empty={data.products.length === 0 && 'No products match these filters.'}>
+        <Table head={['Product', 'Category', { label: 'Price', className: 'text-right' }, { label: 'Available', className: 'text-right' }, 'Badges', 'Status', { label: 'Actions', className: 'text-right' }]} empty={data.products.length === 0 && 'No products match these filters.'}>
           {data.products.map((p) => (
             <tr key={p.id} className={p.is_active ? '' : 'bg-subtle/60'}>
               <td className={td}>
@@ -101,13 +103,19 @@ export default function Products() {
                   <span className="media-thumb h-11 w-11 shrink-0 p-1"><img src={imgSrc(p)} alt="" /></span>
                   <div className="min-w-0">
                     <p className="max-w-[230px] truncate font-medium" title={p.name}>{p.name}</p>
-                    <p className="text-xs text-muted">#{p.id} · {p.brand}</p>
+                    <p className="text-xs text-muted">#{p.id} · {p.brand}{p.sku ? <span className="ml-1 font-mono">· {p.sku}</span> : null}{p.has_variants ? <span className="ml-1 font-medium text-primary-ink">· {p.variants.length} variations</span> : null}</p>
                   </div>
                 </div>
               </td>
               <td className={`${td} text-muted`}>{p.category}</td>
-              <td className={`${td} text-right font-medium`}>{money(p.price)}</td>
-              <td className={`${td} text-right`}><Badge tone={p.stock === 0 ? 'danger' : p.stock <= low ? 'warning' : 'success'}>{p.stock}</Badge></td>
+              <td className={`${td} whitespace-nowrap text-right font-medium`}>{priceText(p)}</td>
+              <td className={`${td} text-right`}>
+                <button type="button" onClick={() => setStockOf(p)} className="inline-flex flex-col items-end gap-0.5 rounded-lg px-1.5 py-1 hover:bg-raised" title="Stock levels & ledger">
+                  <Badge tone={p.stock === 0 ? 'danger' : p.stock <= low ? 'warning' : 'success'}>{p.stock}</Badge>
+                  {p.reserved > 0 && <span className="text-[11px] text-warning">+{p.reserved} reserved</span>}
+                  {p.has_variants && p.variants.some((v) => v.is_active && v.stock === 0) && <span className="text-[11px] text-danger">{p.variants.filter((v) => v.is_active && v.stock === 0).length} sold out</span>}
+                </button>
+              </td>
               <td className={td}>
                 <div className="flex flex-wrap gap-1">
                   {p.is_best_seller && <Badge tone="warning">Best seller</Badge>}
@@ -118,6 +126,7 @@ export default function Products() {
               <td className={td}><Badge status={p.is_active ? 'yes' : 'inactive'}>{p.is_active ? 'Active' : 'Inactive'}</Badge></td>
               <td className={`${td} text-right`}>
                 <div className="flex justify-end gap-1">
+                  <button type="button" onClick={() => setStockOf(p)} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-fg" title="Stock & ledger" aria-label={`Stock and ledger for ${p.name}`}><ChartIcon className="h-4 w-4" /></button>
                   <button type="button" onClick={() => setEditing(p)} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-fg" title="Edit" aria-label={`Edit ${p.name}`}><EditIcon className="h-4 w-4" /></button>
                   <button type="button" onClick={() => toggle(p)} className={`rounded-lg p-2 hover:bg-raised ${p.is_active ? 'text-warning' : 'text-success'}`} title={p.is_active ? 'Deactivate' : 'Activate'} aria-label={`${p.is_active ? 'Deactivate' : 'Activate'} ${p.name}`}><PowerIcon className="h-4 w-4" /></button>
                   <button type="button" onClick={() => remove(p)} className="rounded-lg p-2 text-danger hover:bg-danger-soft" title="Delete" aria-label={`Delete ${p.name}`}><TrashIcon className="h-4 w-4" /></button>
@@ -127,6 +136,7 @@ export default function Products() {
           ))}
         </Table>
       )}
+      {stockOf && <StockModal product={stockOf} onClose={() => setStockOf(null)} onChanged={reload} />}
       {editing && <ProductForm product={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </>
   );
@@ -134,11 +144,16 @@ export default function Products() {
 
 function ProductForm({ product, onClose, onSaved }) {
   const { showToast } = useToast();
-  const [form, setForm] = useState(product ? { ...EMPTY, ...product, specsText: specsToText(product.specs), price: String(product.price), stock: String(product.stock), image: '' } : EMPTY);
+  const [form, setForm] = useState(product ? { ...EMPTY, ...product, sku: product.sku || '', specsText: specsToText(product.specs), price: String(product.price), stock: String(product.stock), stock_note: '', image: '' } : EMPTY);
+  const [withVariants, setWithVariants] = useState(Boolean(product?.variants?.length));
+  const [vars, setVars] = useState(() => variantsToEditor(product?.variants));
+  const stockChanged = product && (withVariants ? vars.rows.some((r) => r.saved && Number(r.stock) !== product.variants.find((v) => v.sku === r.sku)?.stock) : form.stock !== String(product.stock));
   const [preview, setPreview] = useState(product ? imgSrc(product) : '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const confirm = useConfirm();
+  const confirmDrop = () => confirm({ title: 'Remove all variations?', message: 'The product will be sold as a single item with the price and stock entered here. Past orders keep their variation details.', confirmText: 'Remove variations', danger: true });
 
   const pick = async (e) => {
     const file = e.target.files?.[0];
@@ -158,14 +173,23 @@ function ProductForm({ product, onClose, onSaved }) {
     if (form.name.trim().length < 3) return setErr('Product name must be at least 3 characters.');
     if (!form.brand.trim()) return setErr('Please enter the brand.');
     if (!form.category) return setErr('Please choose a category.');
-    if (!(Number(form.price) > 0)) return setErr('Price must be a positive amount.');
-    if (!Number.isInteger(Number(form.stock)) || Number(form.stock) < 0 || form.stock === '') return setErr('Stock must be a whole number (0 or more).');
+    if (withVariants) {
+      if (!vars.options.some((o) => o.trim())) return setErr('Name at least one option, e.g. Capacity or Colour.');
+      if (!vars.rows.length) return setErr('Add at least one variation, or switch variations off.');
+      const bad = vars.rows.findIndex((r) => !r.sku.trim() || vars.options.some((o, j) => o.trim() && !(r.values[j] || '').trim()) || !(Number(r.price) > 0) || r.stock === '' || !Number.isInteger(Number(r.stock)) || Number(r.stock) < 0);
+      if (bad !== -1) return setErr(`Variation ${bad + 1}: fill in the SKU, every option, a positive price and a whole-number stock.`);
+    } else {
+      if (!(Number(form.price) > 0)) return setErr('Price must be a positive amount.');
+      if (!Number.isInteger(Number(form.stock)) || Number(form.stock) < 0 || form.stock === '') return setErr('Stock must be a whole number (0 or more).');
+      if (product?.variants?.length && !(await confirmDrop())) return;
+    }
     if (!product && !form.image) return setErr('Please upload a product image.');
     setBusy(true);
     setErr('');
     try {
       const { specsText, ...rest } = form;
-      const body = { ...rest, specs: textToSpecs(specsText), price: Number(form.price), stock: Number(form.stock) };
+      const body = { ...rest, specs: textToSpecs(specsText), price: Number(form.price), stock: Number(form.stock), variants: withVariants ? editorToVariants(vars) : [] };
+      if (!product && !withVariants) delete body.variants;
       if (!body.image) delete body.image;
       const d = product ? await AdminAPI.updateProduct(product.id, body) : await AdminAPI.createProduct(body);
       showToast(d.message, true);
@@ -181,7 +205,7 @@ function ProductForm({ product, onClose, onSaved }) {
     <Modal
       open
       onClose={onClose}
-      size="max-w-3xl"
+      size={withVariants ? 'max-w-5xl' : 'max-w-3xl'}
       title={product ? `Edit product #${product.id}` : 'Add a new product'}
       footer={<><button type="button" onClick={onClose} className="btn btn-secondary h-10 px-4 text-sm">Cancel</button><button type="button" onClick={save} disabled={busy} className="btn btn-primary h-10 px-5 text-sm">{busy ? 'Saving…' : product ? 'Save changes' : 'Add product'}</button></>}
     >
@@ -200,6 +224,12 @@ function ProductForm({ product, onClose, onSaved }) {
             <input id="pf-name" className="field" maxLength={100} placeholder="e.g. ASUS Dual GeForce RTX 4060 OC 8GB GDDR6" value={form.name} onChange={set('name')} />
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="SKU" htmlFor="pf-sku" help={withVariants ? 'Optional parent SKU; each variation has its own.' : 'Optional stock-keeping unit, e.g. HX-GPU-4060-DUAL.'}>
+              <input id="pf-sku" className="field font-mono uppercase" maxLength={40} placeholder="HX-GPU-4060-DUAL" value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') }))} />
+            </Field>
+            <div className="flex items-end">
+              <Toggle label="Has variations" hint="Capacity, colour, switch… each with its own SKU, price and stock" checked={withVariants} onChange={setWithVariants} />
+            </div>
             <Field label="Brand" htmlFor="pf-brand" required>
               <input id="pf-brand" className="field" maxLength={50} placeholder="e.g. ASUS" value={form.brand} onChange={set('brand')} list="pf-brands" />
               <datalist id="pf-brands">{['AMD', 'Intel', 'NVIDIA', 'ASUS', 'MSI', 'Gigabyte', 'Corsair', 'Kingston', 'G.Skill', 'Logitech', 'Razer', 'HyperX', 'Redragon', 'SteelSeries', 'Samsung', 'LG', 'AOC'].map((b) => <option key={b} value={b} />)}</datalist>
@@ -210,13 +240,22 @@ function ProductForm({ product, onClose, onSaved }) {
                 {CATEGORIES.map((c) => <option key={c.name} value={c.name}>{c.title}</option>)}
               </select>
             </Field>
-            <Field label="Price (₱)" htmlFor="pf-price" required>
-              <input id="pf-price" type="number" min="1" step="0.01" inputMode="decimal" className="field" placeholder="18995" value={form.price} onChange={set('price')} />
-            </Field>
-            <Field label="Stock quantity" htmlFor="pf-stock" required>
-              <input id="pf-stock" type="number" min="0" step="1" inputMode="numeric" className="field" placeholder="10" value={form.stock} onChange={set('stock')} />
-            </Field>
+            {!withVariants && (
+              <>
+                <Field label="Price (₱)" htmlFor="pf-price" required>
+                  <input id="pf-price" type="number" min="1" step="0.01" inputMode="decimal" className="field" placeholder="18995" value={form.price} onChange={set('price')} />
+                </Field>
+                <Field label="Available stock" htmlFor="pf-stock" required help={product?.reserved ? `${product.reserved} more unit(s) are reserved by open orders.` : undefined}>
+                  <input id="pf-stock" type="number" min="0" step="1" inputMode="numeric" className="field" placeholder="10" value={form.stock} onChange={set('stock')} />
+                </Field>
+              </>
+            )}
           </div>
+          {stockChanged && (
+            <Field label="Reason for the stock change" htmlFor="pf-stock-note" help="Saved in the stock ledger with your name. Tip: use the Stock button in the list for deliveries and write-offs.">
+              <input id="pf-stock-note" className="field" maxLength={200} placeholder="Physical count 28 Nov" value={form.stock_note} onChange={set('stock_note')} />
+            </Field>
+          )}
           <Field label="Description" htmlFor="pf-desc" help={`${form.description.length}/3000 · A short selling summary; the full spec sheet goes below.`}>
             <textarea id="pf-desc" rows={4} maxLength={3000} className="field min-h-[110px] py-2.5" placeholder="8GB GDDR6, DLSS 3, 2.5-slot dual-fan cooler, 3-year ASUS warranty." value={form.description} onChange={set('description')} />
           </Field>
@@ -230,6 +269,12 @@ function ProductForm({ product, onClose, onSaved }) {
             <Toggle label="Active" hint="Visible on the storefront" checked={form.is_active} onChange={(v) => setForm((f) => ({ ...f, is_active: v }))} />
           </div>
         </div>
+        {withVariants && (
+          <fieldset className="min-w-0 rounded-xl border border-line p-4 md:col-span-2">
+            <legend className="px-1 text-sm font-semibold">Variations</legend>
+            <VariantEditor value={vars} onChange={setVars} baseSku={form.sku} />
+          </fieldset>
+        )}
       </form>
     </Modal>
   );

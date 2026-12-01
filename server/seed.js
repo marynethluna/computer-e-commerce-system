@@ -9,6 +9,9 @@
  *   ./data/janshop_products.json   – the 30 original products, extracted 1:1 from janshop/janshop.sql (unchanged)
  *   ./data/catalog_additions.json  – HEXORA TECH additions: 8 keyboards + 8 headsets (ids 43–58, with brand)
  *   ./data/product_specs.json      – manufacturer specification sheets, keyed by product id ([label, value] rows)
+ *   ./data/product_variants.json   – variations (own SKU, price, stock) keyed by product id
+ *
+ * Every seeded stock level is written to the stock ledger (stock_movements) as an "initial" row.
  *
  * Reviews are NEVER touched here: the `reviews` collection belongs to real customers. After re-inserting
  * products the seed recomputes each product's rating_avg / rating_count from whatever reviews exist.
@@ -19,7 +22,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
-import Product, { slugify } from './models/Product.js';
+import Product, { slugify, syncFromVariants, variantLabel } from './models/Product.js';
+import StockMovement from './models/StockMovement.js';
+import CartItem from './models/CartItem.js';
 import Promotion from './models/Promotion.js';
 import Admin from './models/Admin.js';
 import { seedFaqs } from './seeders/faqSeeder.js';
@@ -32,6 +37,7 @@ const readJson = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 
 const janshop = readJson('janshop_products.json');
 const additions = readJson('catalog_additions.json');
 const SPECS = readJson('product_specs.json');
+const VARIANTS = readJson('product_variants.json');
 const products = [...janshop, ...additions];
 
 // Brand for the original JanShop products (their SQL has no brand column).
@@ -82,7 +88,9 @@ async function run() {
     is_featured: FEATURED.includes(p.id),
     is_best_seller: BEST_SELLERS.includes(p.id),
     is_new: NEW_ARRIVALS.includes(p.id),
+    variants: (VARIANTS[p.id] || []).map((v) => ({ ...v, sku: v.sku.toUpperCase(), image: v.image || '', is_active: v.is_active !== false })),
   }));
+  docs.forEach((d) => syncFromVariants(d)); // parent price = lowest variation, stock = sum
 
   // Only the catalogue's own ids are replaced – products added in the Admin panel (ids 59+) are kept.
   await Product.deleteMany({ _id: { $in: docs.map((d) => d._id) } });
@@ -90,6 +98,16 @@ async function run() {
   await Product.insertMany(docs, { timestamps: false });
   await Product.syncIndexes();
   await Review.syncIndexes();
+  await CartItem.syncIndexes(); // cart lines are unique per (user, product, variation SKU)
+  await StockMovement.syncIndexes();
+
+  // Opening balances in the stock ledger (one row per product / variation)
+  const opening = docs.flatMap((d) =>
+    d.variants.length
+      ? d.variants.map((v) => ({ product_id: d._id, product_name: d.name, sku: v.sku, variation: variantLabel(v), type: 'initial', quantity: v.stock, balance_after: v.stock, note: 'Seed – opening stock', actor_type: 'system', actor_name: 'Seed' }))
+      : [{ product_id: d._id, product_name: d.name, sku: '', variation: '', type: 'initial', quantity: d.stock, balance_after: d.stock, note: 'Seed – opening stock', actor_type: 'system', actor_name: 'Seed' }]
+  );
+  await StockMovement.insertMany(opening);
 
   // Ratings come only from real customer reviews (none are seeded).
   const reviews = await Review.find({}, { product_id: 1, rating: 1 }).lean();
@@ -119,6 +137,7 @@ async function run() {
   const byCat = docs.reduce((acc, d) => ((acc[d.category] = (acc[d.category] || 0) + 1), acc), {});
   console.log(`🌱 Seeded ${docs.length} products into Atlas:`, byCat);
   console.log(`📋 Specification sheets loaded for ${docs.filter((d) => d.specs.length).length} products.`);
+  console.log(`🧩 ${docs.reduce((n, d) => n + d.variants.length, 0)} variations on ${docs.filter((d) => d.variants.length).length} products; ${opening.length} opening-stock ledger rows.`);
   console.log(`⭐ Ratings recomputed from ${reviews.length} customer review(s) – ${rated} product(s) rated.`);
   console.log(adminRes.upsertedCount ? `🔐 Admin created → ${adminEmail} / ${adminPassword}  (log in at /admin/login and change it)` : `🔐 Admin ${adminEmail} already exists (password unchanged)`);
   console.log(`❓ ${faqRes.total} FAQs available (${faqRes.added} added) – run "npm run seed:faqs" to reset them to data/faqs.json`);

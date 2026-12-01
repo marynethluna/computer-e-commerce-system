@@ -1,27 +1,86 @@
 import mongoose from 'mongoose';
+import { ORDER_STATUSES, PAYMENT_STATUSES } from '../services/orderLifecycle.js';
 
-/** Port of Project A App\Models\Order + OrderItem (order items embedded). */
+/**
+ * Port of Project A App\Models\Order + OrderItem (order items embedded).
+ * Each item is a SNAPSHOT taken at checkout – later edits to the product's name, price, image or
+ * variations never change it.
+ */
 const orderItemSchema = new mongoose.Schema(
   {
     product_id: { type: Number, ref: 'Product', required: true },
     product_name: { type: String, required: true },
     image: { type: String, default: '' },
-    price: { type: Number, required: true },
+    price: { type: Number, required: true }, // unit price at the time of purchase
     quantity: { type: Number, required: true, min: 1 },
+    variation: { type: String, default: '' }, // label of the chosen variation, e.g. "64GB (2×32GB) · Black" ('' = no variations)
+    sku: { type: String, default: '' },
+    attributes: { type: [{ _id: false, name: String, value: String }], default: [] },
+    line_total: { type: Number, default: null }, // price × quantity
   },
   { _id: false }
 );
+
+const ACTOR = { type: String, enum: ['customer', 'admin', 'system'], default: 'system' };
+/** Status log: every fulfilment transition with who did it (customer / admin / system job). */
+const historySchema = new mongoose.Schema({ status: String, at: { type: Date, default: Date.now }, note: { type: String, default: '' }, actor_type: ACTOR, actor_name: { type: String, default: '' } }, { _id: false });
+/** Transaction history: payments, refunds, packing, tracking, cancellation requests… */
+const activitySchema = new mongoose.Schema({ action: String, message: { type: String, default: '' }, at: { type: Date, default: Date.now }, actor_type: ACTOR, actor_name: { type: String, default: '' } }, { _id: false });
+const trackingSchema = new mongoose.Schema({ stage: String, location: { type: String, default: '' }, note: { type: String, default: '' }, at: { type: Date, default: Date.now }, actor_name: { type: String, default: '' }, source: { type: String, enum: ['manual', 'courier_api'], default: 'manual' } }, { _id: false }); // no courier API is integrated → every event is a manual update
 
 const orderSchema = new mongoose.Schema(
   {
     user_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     order_number: { type: String, required: true, unique: true },
-    // active → preparing → ready → delivered (admin) → completed ("Order received" by the customer) | cancelled
-    status: { type: String, enum: ['active', 'preparing', 'ready', 'delivered', 'completed', 'cancelled'], default: 'active', index: true },
-    status_history: [{ _id: false, status: String, at: { type: Date, default: Date.now } }],
+    // Lifecycle rules live in services/orderLifecycle.js (pending → preparing → ready_to_ship → shipped → in_transit
+    // → out_for_delivery → delivered → completed | cancelled). Change status ONLY through services/orderService.js.
+    status: { type: String, enum: ORDER_STATUSES, default: 'pending', index: true },
+    status_history: [historySchema],
+    activity: [activitySchema],
+
+    // Payment (tracked separately from fulfilment)
+    payment_status: { type: String, enum: PAYMENT_STATUSES, default: 'cod_pending', index: true },
+    payment_deadline: { type: Date, default: null }, // unpaid online orders expire after this
+    payment_account: { type: String, default: '' }, // customer's GCash/Maya number or bank account (from checkout)
+    payment_reference: { type: String, default: '' }, // transaction reference submitted with "Pay now"
+    payment_submitted_at: { type: Date, default: null },
+    payment_note: { type: String, default: '' }, // e.g. why a submitted payment was rejected
+    paid_at: { type: Date, default: null },
+
+    // Fulfilment
+    confirmed_at: { type: Date, default: null },
+    preparation: { inventory_verified_at: { type: Date, default: null }, packed_at: { type: Date, default: null }, note: { type: String, default: '' }, updated_at: { type: Date, default: null } },
+    shipment: {
+      courier: { type: String, default: '' },
+      tracking_number: { type: String, default: '' },
+      details: { type: String, default: '' },
+      estimated_delivery: { type: Date, default: null },
+      arranged_at: { type: Date, default: null },
+      shipped_at: { type: Date, default: null },
+    },
+    tracking_events: [trackingSchema],
+    delivered_at: { type: Date, default: null },
+    delivered_by: { type: String, enum: ['', 'courier', 'customer', 'pickup'], default: '' },
     completed_at: { type: Date, default: null },
+
+    // Cancellation + refund
     cancelled_at: { type: Date, default: null },
     cancellation_reason: { type: String, default: '' },
+    cancelled_by: { type: String, enum: ['', 'customer', 'seller', 'system'], default: '' },
+    cancelled_by_name: { type: String, default: '' },
+    cancel_request: {
+      status: { type: String, enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' },
+      reason: { type: String, default: '' },
+      requested_at: { type: Date, default: null },
+      response: { type: String, default: '' },
+      responded_at: { type: Date, default: null },
+      responded_by: { type: String, default: '' },
+    },
+    // Refunds live in the Refund collection (models/Refund.js); payments in Payment (models/Payment.js)
+
+    // Inventory bookkeeping – guarantees stock is deducted once and restored once (services/inventoryService.js)
+    inventory_status: { type: String, enum: ['none', 'reserved', 'committed', 'released'], default: 'none' },
+    inventory_moves: [{ _id: false, product_id: Number, sku: { type: String, default: '' }, qty: Number }],
     items: [orderItemSchema],
     subtotal: Number,
     delivery_fee: Number,
@@ -30,6 +89,7 @@ const orderSchema = new mongoose.Schema(
     delivery_method: { type: String, enum: ['delivery', 'pickup'], default: 'delivery' },
     payment_method: { type: String, enum: ['cod', 'gcash', 'maya', 'bank_transfer'], default: 'cod' },
     promo_code: { type: String, default: null },
+    promo_restored_at: { type: Date, default: null }, // voucher handed back after cancellation (once)
     delivery_address: String,
     delivery_city: String,
     delivery_province: String,

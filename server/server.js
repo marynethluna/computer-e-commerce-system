@@ -3,6 +3,13 @@ import mongoose from 'mongoose';
 import MongoStore from 'connect-mongo';
 import { connectDB } from './config/db.js';
 import { createApp } from './app.js';
+import { migrateOrders } from './services/orderMigration.js';
+import Payment from './models/Payment.js';
+import Refund from './models/Refund.js';
+import StockMovement from './models/StockMovement.js';
+import CartItem from './models/CartItem.js';
+import Product from './models/Product.js';
+import { startOrderJobs } from './services/orderJobs.js';
 
 const PORT = Number(process.env.PORT || 5000);
 
@@ -12,6 +19,12 @@ async function start() {
   }
 
   await connectDB(); // MongoDB Atlas only
+  // Collections + unique indexes used inside transactions must exist before the first checkout
+  // (duplicate-payment / duplicate-refund / stock-ledger guards); CartItem drops its old per-product index.
+  await Promise.all([Payment, Refund, StockMovement, Product].map((m) => m.init().catch((e) => console.warn(`Index check for ${m.modelName}:`, e.message))));
+  await CartItem.syncIndexes().catch((e) => console.warn('Cart index sync skipped:', e.message));
+  await migrateOrders().catch((e) => console.warn('Order migration skipped:', e.message));
+  startOrderJobs(); // payment deadlines + auto-complete
 
   // Sessions (and therefore the Project A session cart) are persisted in Atlas → "sessions" collection
   const sessionStore = MongoStore.create({

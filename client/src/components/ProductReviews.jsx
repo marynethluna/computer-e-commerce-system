@@ -12,7 +12,7 @@ const date = (d) => new Date(d).toLocaleDateString('en-US', { dateStyle: 'medium
 const NOTICE = {
   login: { text: 'Log in to review products you have purchased.', action: { to: '/login', label: 'Log in' } },
   not_purchased: { text: 'Only verified buyers can review. Purchase this product to share your experience.' },
-  not_received: { text: 'You can review this product once your order is marked as received.', action: { to: '/orders', label: 'Go to my orders' } },
+  not_received: { text: 'You can review this product once your order is delivered. Rate it from My Purchases → To Review.', action: { to: '/account/orders?tab=to_receive', label: 'Go to My Purchases' } },
   reviewed: { text: 'Thanks, you have already reviewed this product.' },
 };
 
@@ -200,6 +200,15 @@ export default function ProductReviews({ productId, onChange }) {
                     <span className="text-xs font-medium text-muted">{LABELS[r.rating]}</span>
                   </div>
                   <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-fg">{r.review}</p>
+                  {r.photos?.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {r.photos.map((p, i) => (
+                        <a key={p} href={p} target="_blank" rel="noreferrer" className="h-20 w-20 overflow-hidden rounded-lg border border-line bg-media" aria-label={`Open review photo ${i + 1}`}>
+                          <img src={p} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {r.admin_reply && (
                     <div className="mt-3 rounded-lg border-l-2 border-primary bg-subtle px-4 py-3 text-sm">
                       <p className="text-xs font-semibold text-primary-ink">Response from HEXORA TECH</p>

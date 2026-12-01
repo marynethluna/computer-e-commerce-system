@@ -25,11 +25,15 @@ r.get('/reports', dash.reports);
 r.get('/products', catalog.listProducts);
 r.post('/products', catalog.createProduct);
 r.put('/products/:id', catalog.updateProduct);
+r.get('/products/:id/stock', catalog.stockHistory);
+r.post('/products/:id/stock', catalog.adjustProductStock);
 r.post('/products/:id/toggle', catalog.toggleProduct);
 r.delete('/products/:id', catalog.deleteProduct);
 
 r.get('/orders', ops.listOrders);
-r.put('/orders/:id/status', ops.updateOrderStatus);
+r.get('/orders/:id', ops.showOrder);
+r.post('/orders/:id/:action', ops.orderAction); // confirm | cancel | payment | preparation | ready | shipment | ship | tracking | cod | cancel-request | refund
+r.get('/refunds', ops.listRefunds);
 
 r.get('/customers', ops.listCustomers);
 r.get('/customers/:id', ops.showCustomer);
@@ -55,7 +59,7 @@ r.post('/tickets/:id/reply', svc.replyTicket);
 r.put('/tickets/:id/status', svc.ticketStatus);
 
 r.get('/returns', svc.listReturns);
-r.put('/returns/:id', svc.updateReturn);
+r.post('/returns/:id/:action', svc.returnAction); // review | request_info | approve | reject | receive | refund_start | refund_complete | complete
 
 r.get('/live-chat', svc.chatConversations);
 r.get('/live-chat/:key', svc.chatThread);

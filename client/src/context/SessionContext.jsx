@@ -29,9 +29,9 @@ export function SessionProvider({ children }) {
 
   /** Project A addToCart(id, qty, btn) → POST /cart-ajax {action:'add'} + Project B success toast */
   const addToCart = useCallback(
-    async (id, qty = 1) => {
+    async (id, qty = 1, sku = '') => {
       try {
-        const d = await CartAPI.ajax('add', { id, qty });
+        const d = await CartAPI.ajax('add', { id, qty, ...(sku ? { sku } : {}) });
         if (d.success) {
           setCartCount(d.count);
           showToast('Product successfully added to cart!', true, 'Added to Cart');

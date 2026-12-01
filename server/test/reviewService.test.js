@@ -11,10 +11,12 @@ import {
 
 const order = (id, status, ids) => ({ _id: id, status, items: ids.map((product_id) => ({ product_id })) });
 
-test('only COMPLETED orders containing the product are reviewable (JanShop add_review.php)', () => {
-  const orders = [order('o1', 'active', [43]), order('o2', 'completed', [51]), order('o3', 'completed', [43, 51])];
+test('only DELIVERED / COMPLETED orders containing the product are reviewable', () => {
+  const orders = [order('o1', 'pending', [43]), order('o2', 'completed', [51]), order('o3', 'completed', [43, 51])];
   assert.equal(pickReviewableOrder(orders, [], 43)?._id, 'o3');
   assert.equal(pickReviewableOrder(orders, [], 99), null);
+  assert.equal(pickReviewableOrder([order('d1', 'delivered', [7])], [], 7)?._id, 'd1');
+  assert.equal(pickReviewableOrder([order('s1', 'shipped', [7])], [], 7), null);
 });
 
 test('one review per (order, product); a second completed order unlocks another review', () => {
@@ -34,7 +36,7 @@ test('reviewing one item of an order does not block the other items', () => {
 test('eligibility states drive the product page message', () => {
   assert.equal(reviewEligibility({ isLoggedIn: false, productId: 43 }), 'login');
   assert.equal(reviewEligibility({ isLoggedIn: true, orders: [], productId: 43 }), 'not_purchased');
-  assert.equal(reviewEligibility({ isLoggedIn: true, orders: [order('o1', 'active', [43])], productId: 43 }), 'not_received');
+  assert.equal(reviewEligibility({ isLoggedIn: true, orders: [order('o1', 'out_for_delivery', [43])], productId: 43 }), 'not_received');
   assert.equal(reviewEligibility({ isLoggedIn: true, orders: [order('o1', 'cancelled', [43])], productId: 43 }), 'not_purchased');
   assert.equal(reviewEligibility({ isLoggedIn: true, orders: [order('o1', 'completed', [43])], productId: 43 }), 'eligible');
   assert.equal(
@@ -63,9 +65,12 @@ test('summarize: AVG rounded to 1 decimal, count and breakdown', () => {
 test('displayName and canMarkReceived', () => {
   assert.equal(displayName('Maryneth', 'santos'), 'Maryneth S.');
   assert.equal(displayName('', ''), 'Verified buyer');
-  assert.equal(canMarkReceived('active'), false);
+  assert.equal(canMarkReceived('pending'), false);
   assert.equal(canMarkReceived('preparing'), false);
-  assert.equal(canMarkReceived('ready'), true);
+  assert.equal(canMarkReceived('ready_to_ship'), false);
+  assert.equal(canMarkReceived('ready_to_ship', 'pickup'), true);
+  assert.equal(canMarkReceived('shipped'), true);
+  assert.equal(canMarkReceived('Out_for_delivery'), true);
   assert.equal(canMarkReceived('Delivered'), true);
   assert.equal(canMarkReceived('completed'), false);
   assert.equal(canMarkReceived('Cancelled'), false);

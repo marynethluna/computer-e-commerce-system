@@ -7,11 +7,16 @@ import Product from '../../models/Product.js';
 import Notification from '../../models/Notification.js';
 import Ticket, { TICKET_STATUSES } from '../../models/Ticket.js';
 import ReturnRequest, { RETURN_STATUSES } from '../../models/ReturnRequest.js';
+import Refund from '../../models/Refund.js';
 import ChatMessage from '../../models/ChatMessage.js';
 import Feedback from '../../models/Feedback.js';
 import Faq from '../../models/Faq.js';
 import { asyncHandler } from '../../helpers/asyncHandler.js';
 import { refreshProductRating } from '../reviewController.js';
+import Order from '../../models/Order.js';
+import { OPEN_RETURN_STATUSES } from '../../services/returnLifecycle.js';
+import { returnAction as returnFlow } from '../../services/returnService.js';
+import { adminActor } from '../../services/orderService.js';
 
 const fail = (res, message, status = 422) => res.status(status).json({ success: false, message });
 const rx = (s) => new RegExp(String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -50,22 +55,23 @@ export const deleteReview = asyncHandler(async (req, res) => {
 /* ───────────── Notifications ───────────── */
 export const listNotifications = asyncHandler(async (req, res) => {
   // ?filter=unread, or ?filter=<type> / ?type=<type> (order, ticket, return, chat, feedback…)
-  const NOTIFY_TYPES = ['order', 'ticket', 'return', 'review', 'feedback', 'chat', 'stock', 'customer'];
+  const NOTIFY_TYPES = ['order', 'payment', 'ticket', 'return', 'review', 'feedback', 'chat', 'stock', 'customer'];
   const f = String(req.query.filter || req.query.type || '');
-  const q = f === 'unread' ? { is_read: false } : NOTIFY_TYPES.includes(f) ? { type: f } : {};
-  const [rows, unread] = await Promise.all([Notification.find(q).sort({ created_at: -1 }).limit(Number(req.query.limit) || 100), Notification.countDocuments({ is_read: false })]);
+  const ADMIN = { audience: { $ne: 'customer' } };
+  const q = { ...ADMIN, ...(f === 'unread' ? { is_read: false } : NOTIFY_TYPES.includes(f) ? { type: f } : {}) };
+  const [rows, unread] = await Promise.all([Notification.find(q).sort({ created_at: -1 }).limit(Number(req.query.limit) || 100), Notification.countDocuments({ ...ADMIN, is_read: false })]);
   res.json({ unread, notifications: rows });
 });
 export const readNotification = asyncHandler(async (req, res) => {
-  await Notification.updateOne({ _id: req.params.id }, { is_read: true });
+  await Notification.updateOne({ _id: req.params.id, audience: { $ne: 'customer' } }, { is_read: true });
   res.json({ success: true });
 });
 export const readAllNotifications = asyncHandler(async (_req, res) => {
-  await Notification.updateMany({ is_read: false }, { is_read: true });
+  await Notification.updateMany({ audience: { $ne: 'customer' }, is_read: false }, { is_read: true });
   res.json({ success: true, message: 'All notifications marked as read.' });
 });
 export const deleteNotification = asyncHandler(async (req, res) => {
-  await Notification.deleteOne({ _id: req.params.id });
+  await Notification.deleteOne({ _id: req.params.id, audience: { $ne: 'customer' } });
   res.json({ success: true, message: 'Notification deleted.' });
 });
 
@@ -106,18 +112,27 @@ export const listReturns = asyncHandler(async (req, res) => {
   const { status = '', search = '' } = req.query;
   const q = {};
   if (RETURN_STATUSES.includes(status)) q.status = status;
+  if (status === 'open') q.status = { $in: OPEN_RETURN_STATUSES };
   if (search) q.$or = [{ request_number: rx(search) }, { order_number: rx(search) }, { customer_name: rx(search) }, { product_name: rx(search) }];
-  const [rows, counts] = await Promise.all([ReturnRequest.find(q).sort({ created_at: -1 }).limit(300), ReturnRequest.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }])]);
-  res.json({ counts: Object.fromEntries(RETURN_STATUSES.map((s) => [s, counts.find((c) => c._id === s)?.n || 0])), requests: rows });
+  const [rows, counts] = await Promise.all([ReturnRequest.find(q).sort({ updated_at: -1 }).limit(300).lean(), ReturnRequest.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }])]);
+  const [orders, refundRows] = await Promise.all([
+    Order.find({ order_number: { $in: [...new Set(rows.map((r) => r.order_number))] } }, { order_number: 1, items: 1, payment_method: 1, payment_status: 1, delivered_at: 1, total: 1 }).lean(),
+    Refund.find({ _id: { $in: rows.map((r) => r.refund_id).filter(Boolean) } }).lean(),
+  ]);
+  res.json({
+    counts: Object.fromEntries(RETURN_STATUSES.map((s) => [s, counts.find((c) => c._id === s)?.n || 0])),
+    requests: rows.map((r) => {
+      const o = orders.find((x) => x.order_number === r.order_number);
+      const it = o?.items.find((i) => i.product_id === r.product_id && (i.sku || '') === (r.sku || ''));
+      const refund = refundRows.find((x) => String(x._id) === String(r.refund_id));
+      return { ...r, id: r._id, image: it?.image || '', price: it?.price || 0, line_total: it ? it.price * Math.min(r.quantity || 1, it.quantity) : 0, payment_method: o?.payment_method || '', payment_status: o?.payment_status || '', delivered_at: o?.delivered_at || null, refund: refund ? { ...refund, id: refund._id } : null };
+    }),
+  });
 });
-export const updateReturn = asyncHandler(async (req, res) => {
-  const status = req.body?.status;
-  if (!RETURN_STATUSES.includes(status)) return fail(res, 'Invalid status.');
-  const note = text(req.body?.admin_note, 1000);
-  if (status === 'denied' && note.length < 5) return fail(res, 'Please give the customer a reason for denying the request.');
-  const r = await ReturnRequest.findByIdAndUpdate(req.params.id, { status, admin_note: note }, { new: true });
-  if (!r) return fail(res, 'Request not found', 404);
-  res.json({ success: true, message: `Request ${r.request_number} ${status}.`, request: r });
+/** POST /api/admin/returns/:id/:action – review | request_info | approve | reject | receive | refund_start | refund_complete | complete */
+export const returnAction = asyncHandler(async (req, res) => {
+  const { request, message } = await returnFlow(req.params.id, await adminActor(req), req.params.action, req.body || {});
+  res.json({ success: true, message, request });
 });
 
 /* ───────────── Live chat ───────────── */

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
-import { CartIcon, MenuIcon, CloseIcon, SearchIcon, UserIcon, ChevronDown, OrdersIcon, LogoutIcon, CategoryIcon, GridIcon } from './Icons';
+import NotificationBell from './NotificationBell';
+import { CartIcon, MenuIcon, CloseIcon, UserIcon, ChevronDown, OrdersIcon, LogoutIcon, CategoryIcon, GridIcon } from './Icons';
 import { useSession } from '../context/SessionContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { api } from '../lib/api';
@@ -62,32 +63,6 @@ function ShopMenu({ active, navCls }) {
   );
 }
 
-/** Search box shared by the desktop bar and the mobile drawer (GET /products?search=…). */
-function SearchForm({ onDone, className = '', autoFocus = false }) {
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [q, setQ] = useState(params.get('search') || '');
-  const submit = (e) => {
-    e.preventDefault();
-    navigate(q.trim() ? `/products?search=${encodeURIComponent(q.trim())}` : '/products');
-    onDone?.();
-  };
-  return (
-    <form onSubmit={submit} role="search" className={`relative ${className}`}>
-      <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
-      <input
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        autoFocus={autoFocus}
-        placeholder="Search products or brands…"
-        aria-label="Search products"
-        className="h-11 w-full rounded-full border border-line bg-subtle pl-11 pr-4 text-sm text-fg placeholder:text-faint transition-colors focus:border-primary focus:bg-surface focus:outline-none focus:ring-3 focus:ring-primary-soft"
-      />
-    </form>
-  );
-}
-
 /** Account icon + dropdown (login/register for guests, orders/logout for customers). */
 function AccountMenu({ isLoggedIn, user, onLogout }) {
   const [open, setOpen] = useState(false);
@@ -120,7 +95,7 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
               </div>
               <div className="pt-1.5">
                 <Link role="menuitem" to="/account" onClick={() => setOpen(false)} className={item}><GridIcon className="h-4 w-4 text-muted" /> My Account</Link>
-                <Link role="menuitem" to="/account/orders" onClick={() => setOpen(false)} className={item}><OrdersIcon className="h-4 w-4 text-muted" /> My Orders</Link>
+                <Link role="menuitem" to="/account/orders" onClick={() => setOpen(false)} className={item}><OrdersIcon className="h-4 w-4 text-muted" /> My Purchases</Link>
                 <button role="menuitem" type="button" onClick={() => { setOpen(false); onLogout(); }} className={`${item} text-danger hover:bg-danger-soft`}>
                   <LogoutIcon className="h-4 w-4" /> Log out
                 </button>
@@ -142,17 +117,16 @@ function AccountMenu({ isLoggedIn, user, onLogout }) {
   );
 }
 
-/** Sticky store header (JanShop layout + HEXORA tools): logo · Home/Shop/FAQ/Contact/About · search (not on the home page) · theme · account · cart. */
+/** Sticky store header (JanShop layout + HEXORA tools): logo · Home/Shop/FAQ/Contact/About · theme · account · cart. Search lives on the Products page. */
 export default function Header() {
   const { isLoggedIn, user, cartCount, refresh } = useSession();
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false); // lg–xl: search collapses to an icon
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { pathname, search } = useLocation();
 
-  useEffect(() => { setDrawer(false); setSearchOpen(false); }, [pathname, search]);
+  useEffect(() => { setDrawer(false); }, [pathname, search]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
@@ -172,7 +146,6 @@ export default function Header() {
     navigate('/');
   };
 
-  const onHome = pathname === '/'; // the home page has no search bar
   const catActive = (slug) => pathname === `/category/${slug}`;
   const shopActive = pathname === '/products' || pathname.startsWith('/category/') || pathname.startsWith('/product/');
   const navCls = (active) =>
@@ -196,22 +169,9 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Search (HEXORA): inline on md–lg and xl+, icon toggle between lg and xl where the nav needs the room */}
-        {!onHome && <SearchForm key={search} className="mx-auto hidden w-full max-w-xl md:block lg:hidden xl:ml-auto xl:mr-0 xl:block xl:max-w-sm 2xl:max-w-md" />}
-
-        <div className={`ml-auto flex items-center gap-0.5 ${onHome ? '' : 'md:ml-0 lg:ml-auto xl:ml-0'}`}>
-          {!onHome && (
-          <button
-            type="button"
-            onClick={() => setSearchOpen((o) => !o)}
-            aria-label="Search"
-            aria-expanded={searchOpen}
-            className={`hidden h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-raised hover:text-fg lg:flex xl:hidden ${searchOpen ? 'bg-raised text-fg' : 'text-muted'}`}
-          >
-            {searchOpen ? <CloseIcon className="h-5 w-5" /> : <SearchIcon className="h-5 w-5" />}
-          </button>
-          )}
+        <div className="ml-auto flex items-center gap-0.5">
           <ThemeToggle />
+          {isLoggedIn && <NotificationBell />}
           <AccountMenu isLoggedIn={isLoggedIn} user={user} onLogout={logout} />
           <Link to="/cart" className="relative flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg" aria-label={`Shopping cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`} title="Shopping cart">
             <CartIcon className="h-[22px] w-[22px]" />
@@ -223,20 +183,6 @@ export default function Header() {
           </Link>
         </div>
       </div>
-
-      {/* lg–xl search row (opened from the search icon) */}
-      {searchOpen && !onHome && (
-        <div className="hidden border-t border-line-soft py-3 lg:block xl:hidden">
-          <div className="container-page"><SearchForm key={search} autoFocus /></div>
-        </div>
-      )}
-
-      {/* Mobile search row */}
-      {!onHome && (
-        <div className="container-page pb-3 md:hidden">
-          <SearchForm key={search} />
-        </div>
-      )}
 
       {/* Mobile drawer */}
       {drawer && (

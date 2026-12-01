@@ -1,0 +1,29 @@
+{
+  "_comment": "Variations (own SKU, price and stock) keyed by product id. Store SKUs (HX-…). Parent price = lowest active variation, parent stock = sum.",
+  "21": [
+    { "sku": "HX-GPU-5070-VEN2X", "attributes": [{ "name": "Model", "value": "Ventus 2X OC" }], "price": 45999, "stock": 6 },
+    { "sku": "HX-GPU-5070-GTRIO", "attributes": [{ "name": "Model", "value": "Gaming Trio OC" }], "price": 49999, "stock": 4 }
+  ],
+  "32": [
+    { "sku": "HX-RAM-CVR32-BK", "attributes": [{ "name": "Capacity", "value": "32GB (2×16GB)" }, { "name": "Colour", "value": "Black" }], "price": 8499, "stock": 8 },
+    { "sku": "HX-RAM-CVR32-WH", "attributes": [{ "name": "Capacity", "value": "32GB (2×16GB)" }, { "name": "Colour", "value": "White" }], "price": 8699, "stock": 5 },
+    { "sku": "HX-RAM-CVR64-BK", "attributes": [{ "name": "Capacity", "value": "64GB (2×32GB)" }, { "name": "Colour", "value": "Black" }], "price": 15999, "stock": 4 },
+    { "sku": "HX-RAM-CVR64-WH", "attributes": [{ "name": "Capacity", "value": "64GB (2×32GB)" }, { "name": "Colour", "value": "White" }], "price": 16299, "stock": 3 }
+  ],
+  "43": [
+    { "sku": "HX-KB-K552W-BLU", "attributes": [{ "name": "Switch", "value": "Outemu Blue" }], "price": 1795, "stock": 12 },
+    { "sku": "HX-KB-K552W-RED", "attributes": [{ "name": "Switch", "value": "Outemu Red" }], "price": 1795, "stock": 10 },
+    { "sku": "HX-KB-K552W-BRN", "attributes": [{ "name": "Switch", "value": "Outemu Brown" }], "price": 1795, "stock": 8 }
+  ],
+  "47": [
+    { "sku": "HX-KB-K2-RGB-RED", "attributes": [{ "name": "Switch", "value": "Gateron Red" }, { "name": "Backlight", "value": "RGB" }], "price": 4990, "stock": 5 },
+    { "sku": "HX-KB-K2-RGB-BRN", "attributes": [{ "name": "Switch", "value": "Gateron Brown" }, { "name": "Backlight", "value": "RGB" }], "price": 4990, "stock": 4 },
+    { "sku": "HX-KB-K2-RGB-BLU", "attributes": [{ "name": "Switch", "value": "Gateron Blue" }, { "name": "Backlight", "value": "RGB" }], "price": 4990, "stock": 3 },
+    { "sku": "HX-KB-K2-WHT-RED", "attributes": [{ "name": "Switch", "value": "Gateron Red" }, { "name": "Backlight", "value": "White LED" }], "price": 4490, "stock": 2 }
+  ],
+  "53": [
+    { "sku": "HX-HS-G435-BKY", "attributes": [{ "name": "Colour", "value": "Black & Neon Yellow" }], "price": 3995, "stock": 8 },
+    { "sku": "HX-HS-G435-WLL", "attributes": [{ "name": "Colour", "value": "Off-White & Lilac" }], "price": 3995, "stock": 7 },
+    { "sku": "HX-HS-G435-BRS", "attributes": [{ "name": "Colour", "value": "Blue & Raspberry" }], "price": 3995, "stock": 5 }
+  ]
+}

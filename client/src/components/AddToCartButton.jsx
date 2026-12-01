@@ -6,7 +6,7 @@ import { CartIcon, CheckIcon } from './Icons';
  * Add-to-cart button states ("Add to Cart" → "Adding…" → "Added" for 1.2 s) driven by React state.
  * The toast itself is fired by SessionContext.addToCart.
  */
-export default function AddToCartButton({ productId, qty = 1, disabled = false, size = 'sm', className = '', children }) {
+export default function AddToCartButton({ productId, sku = '', qty = 1, disabled = false, size = 'sm', className = '', children }) {
   const { addToCart } = useSession();
   const [state, setState] = useState('idle'); // idle | adding | added
 
@@ -15,7 +15,7 @@ export default function AddToCartButton({ productId, qty = 1, disabled = false, 
     e.stopPropagation();
     if (state !== 'idle' || disabled) return;
     setState('adding');
-    const d = await addToCart(productId, qty);
+    const d = await addToCart(productId, qty, sku);
     if (d.success) {
       setState('added');
       setTimeout(() => setState('idle'), 1200);

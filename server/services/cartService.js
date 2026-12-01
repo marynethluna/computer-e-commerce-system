@@ -10,8 +10,12 @@
  * logic can be unit-tested without a database.
  *
  * Session keys are IDENTICAL to the Laravel session keys:
- *   session.cart          → [{ id: <int product id>, qty: <int> }, ...]
- *   session.selected_cart → [<int product id>, ...]   (items ticked for checkout)
+ *   session.cart          → [{ id: <int product id>, qty: <int>, sku?: '<VARIANT SKU>' }, ...]
+ *   session.selected_cart → [<line key>, ...]   (items ticked for checkout)
+ *
+ * HEXORA extension – product variations: a cart line is identified by its LINE KEY, `"<id>"` for products
+ * without variations (identical to Project A's int id) or `"<id>:<SKU>"` for a chosen variation, so two
+ * variations of the same product are separate lines. Stock limits use the variation's own stock.
  *   session.applied_promo → '<PROMO CODE>'
  *   session.user_id       → logged-in customer id (absent for guests)
  * ---------------------------------------------------------------------------------------------
@@ -38,6 +42,31 @@ const forget = (session, keys) => {
 };
 
 const getCart = (session) => (Array.isArray(session.cart) ? session.cart : []);
+
+/** Line key: "19" (no variation) or "47:K2-BRN-RGB". */
+export const lineKey = (item) => (item?.sku ? `${toInt(item.id)}:${String(item.sku).toUpperCase()}` : String(toInt(item?.id)));
+/** "47:K2-BRN-RGB" → { id: 47, sku: 'K2-BRN-RGB' } */
+export const parseKey = (key) => {
+  const [id, ...rest] = String(key ?? '').split(':');
+  return { id: toInt(id), sku: rest.join(':').trim().toUpperCase() };
+};
+const sameKey = (a, b) => String(a) === String(b);
+const variantOf = (product, sku) => (product?.variants || []).find((v) => v.sku === sku);
+const hasVariants = (product) => (product?.variants || []).length > 0;
+const variantText = (v) => (v?.attributes || []).map((a) => a.value).filter(Boolean).join(' · ');
+const imgUrl = (img) => (String(img || '').startsWith('/uploads/') ? img : `/images/products/${img}`);
+
+/**
+ * Which variation the customer asked for: validates that a product with variations got a valid, active SKU.
+ * Returns { variant } or { error }.
+ */
+function pickVariant(product, sku) {
+  if (!hasVariants(product)) return { variant: null };
+  if (!sku) return { error: 'Please choose an option (e.g. capacity, switch or colour) before adding this product to your cart.' };
+  const v = variantOf(product, sku);
+  if (!v || !v.is_active) return { error: 'The selected option is no longer available.' };
+  return { variant: v };
+}
 
 /** count(array_unique(array_column($cart, 'id'))) – the navbar badge number in Project A. */
 export const countUnique = (cart) => new Set((cart || []).map((i) => toInt(i.id))).size;
@@ -67,7 +96,11 @@ const promoPayload = (promo) =>
  * Project A: plants_available, optionally capped by a source product, divided by a bundle multiplier.
  * MERN:      Project B `stock` takes the place of `plants_available`.
  */
-export async function purchasableUnits(product, repo) {
+export async function purchasableUnits(product, repo, sku = '') {
+  if (hasVariants(product)) {
+    const v = variantOf(product, String(sku || '').toUpperCase());
+    return v && v.is_active ? Math.max(0, toInt(v.stock)) : 0;
+  }
   let available = toInt(product.stock);
   if (product.stock_product_id) {
     const source = await repo.findProduct(product.stock_product_id);
@@ -81,7 +114,7 @@ export async function purchasableUnits(product, repo) {
 
 export async function buildCartIndex(session, repo) {
   const cart = getCart(session);
-  const selectedIds = [].concat(session.selected_cart ?? []).map(toInt);
+  const selectedKeys = [].concat(session.selected_cart ?? []).map(String);
   const appliedPromo = session.applied_promo;
   const isLoggedIn = Boolean(session.user_id);
 
@@ -111,17 +144,28 @@ export async function buildCartIndex(session, repo) {
     const prod = products.get(toInt(item.id));
     if (!prod) continue;
     const qty = toInt(item.qty);
-    const line = Number(prod.price) * qty;
-    const isSelected = selectedIds.includes(toInt(prod._id ?? prod.id));
+    const key = lineKey(item);
+    // variation lines use the variation's own price, stock and photo
+    const variant = item.sku ? variantOf(prod, String(item.sku).toUpperCase()) : null;
+    const unavailable = prod.is_active === false || (item.sku ? !variant || !variant.is_active : hasVariants(prod));
+    const price = Number(variant ? variant.price : prod.price);
+    const stock = unavailable ? 0 : toInt(variant ? variant.stock : prod.stock);
+    const line = price * qty;
+    const isSelected = !unavailable && selectedKeys.includes(key);
     cartItems.push({
       id: toInt(prod._id ?? prod.id),
+      key,
+      sku: variant?.sku || '',
+      variation: variantText(variant),
+      attributes: variant?.attributes || [],
       name: prod.name,
       slug: prod.slug,
-      image: prod.image,
-      image_url: `/images/products/${prod.image}`,
+      image: variant?.image || prod.image,
+      image_url: imgUrl(variant?.image || prod.image),
       category: prod.category,
-      stock: toInt(prod.stock),
-      price: Number(prod.price),
+      stock,
+      unavailable,
+      price,
       qty,
       line_total: line,
       selected: isSelected,
@@ -195,23 +239,26 @@ export async function addToCart(session, input, repo) {
   const qty = Math.max(1, toInt(input.qty ?? 1));
   const product = await repo.findActiveProduct(productId);
   if (!product) return { ok: false, error: 'Product not available.' };
+  const { variant, error } = pickVariant(product, String(input.sku || '').toUpperCase());
+  if (error) return { ok: false, error };
 
-  const maxPurchasable = await purchasableUnits(product, repo);
-  if (maxPurchasable <= 0) return { ok: false, error: 'Product is out of stock.' };
+  const maxPurchasable = await purchasableUnits(product, repo, variant?.sku);
+  if (maxPurchasable <= 0) return { ok: false, error: variant ? `${variantText(variant)} is out of stock.` : 'Product is out of stock.' };
 
+  const key = lineKey({ id: productId, sku: variant?.sku });
   const cart = [...getCart(session)];
   let found = false;
   for (const item of cart) {
-    if (toInt(item.id) === productId) {
+    if (sameKey(lineKey(item), key)) {
       item.qty = Math.min(toInt(item.qty) + qty, maxPurchasable);
       found = true;
       break;
     }
   }
-  if (!found) cart.push({ id: productId, qty: Math.min(qty, maxPurchasable) });
+  if (!found) cart.push(variant ? { id: productId, sku: variant.sku, qty: Math.min(qty, maxPurchasable) } : { id: productId, qty: Math.min(qty, maxPurchasable) });
   session.cart = cart;
 
-  if (input.redirect === 'checkout') session.selected_cart = [productId];
+  if (input.redirect === 'checkout') session.selected_cart = [variant ? key : productId];
 
   await syncIfLoggedIn(session, repo);
 
@@ -224,7 +271,10 @@ export async function addToCart(session, input, repo) {
 
 export async function cartAjax(session, data = {}, repo) {
   const action = data.action;
-  const productId = toInt(data.id ?? 0);
+  // lines are addressed by `key` ("19" or "47:SKU"); `id` (+ `sku`) is still accepted (Project A clients)
+  const parsed = data.key !== undefined ? parseKey(data.key) : { id: toInt(data.id ?? 0), sku: String(data.sku || '').toUpperCase() };
+  const productId = parsed.id;
+  const key = lineKey({ id: productId, sku: parsed.sku });
   const qty = toInt(data.qty ?? 1);
   const promoCode = data.promo_code ?? null;
   let cart = [...getCart(session)];
@@ -233,17 +283,19 @@ export async function cartAjax(session, data = {}, repo) {
     case 'add': {
       const product = await repo.findActiveProduct(productId);
       if (!product) return { success: false, message: 'Product not available' };
-      const maxPurchasable = await purchasableUnits(product, repo);
-      if (maxPurchasable <= 0) return { success: false, message: 'Product is out of stock' };
+      const { variant, error } = pickVariant(product, parsed.sku);
+      if (error) return { success: false, message: error };
+      const maxPurchasable = await purchasableUnits(product, repo, variant?.sku);
+      if (maxPurchasable <= 0) return { success: false, message: variant ? `${variantText(variant)} is out of stock` : 'Product is out of stock' };
       let found = false;
       for (const item of cart) {
-        if (toInt(item.id) === productId) {
+        if (sameKey(lineKey(item), key)) {
           item.qty = Math.min(toInt(item.qty) + Math.max(1, qty), maxPurchasable);
           found = true;
           break;
         }
       }
-      if (!found) cart.push({ id: productId, qty: Math.min(Math.max(1, qty), maxPurchasable) });
+      if (!found) cart.push(variant ? { id: productId, sku: variant.sku, qty: Math.min(Math.max(1, qty), maxPurchasable) } : { id: productId, qty: Math.min(Math.max(1, qty), maxPurchasable) });
       session.cart = cart;
       await syncIfLoggedIn(session, repo);
       return { success: true, message: 'Added to cart', count: countUnique(cart) };
@@ -252,21 +304,23 @@ export async function cartAjax(session, data = {}, repo) {
     case 'update': {
       const product = await repo.findProduct(productId);
       if (!product) return { success: false, message: 'Product not found' };
-      const newQty = Math.min(Math.max(1, qty), Math.max(1, await purchasableUnits(product, repo)));
+      const available = await purchasableUnits(product, repo, parsed.sku);
+      const newQty = Math.min(Math.max(1, qty), Math.max(1, available));
       for (const item of cart) {
-        if (toInt(item.id) === productId) {
+        if (sameKey(lineKey(item), key)) {
           item.qty = newQty;
           break;
         }
       }
       session.cart = cart;
       await syncIfLoggedIn(session, repo);
-      return { success: true, qty: newQty, line_total: numberFormat(Number(product.price) * newQty) };
+      const unit = Number(variantOf(product, parsed.sku)?.price ?? product.price);
+      return { success: true, qty: newQty, available, limited: qty > available, line_total: numberFormat(unit * newQty) };
     }
 
     case 'remove': {
-      cart = cart.filter((i) => toInt(i.id) !== productId);
-      const selected = [].concat(session.selected_cart ?? []).filter((id) => toInt(id) !== productId);
+      cart = cart.filter((i) => !sameKey(lineKey(i), key));
+      const selected = [].concat(session.selected_cart ?? []).filter((k) => !sameKey(k, key));
       session.cart = cart;
       session.selected_cart = selected;
       await syncIfLoggedIn(session, repo);
@@ -314,9 +368,9 @@ export async function clearCart(session, repo) {
 export async function mergeGuestCart(session, userId, guestCart, repo) {
   const existing = await repo.loadFromDb(userId); // CartHelper::loadFromDb
   for (const g of guestCart || []) {
-    const match = existing.find((e) => toInt(e.id) === toInt(g.id));
+    const match = existing.find((e) => sameKey(lineKey(e), lineKey(g)));
     if (match) match.qty = toInt(match.qty) + toInt(g.qty);
-    else existing.push({ id: toInt(g.id), qty: toInt(g.qty) });
+    else existing.push(g.sku ? { id: toInt(g.id), sku: String(g.sku).toUpperCase(), qty: toInt(g.qty) } : { id: toInt(g.id), qty: toInt(g.qty) });
   }
   session.cart = existing;
   await repo.syncToDb(userId, existing);

@@ -48,9 +48,11 @@ test('purchasableUnits honours stock_product_id and stock_multiplier', async () 
 
 test('ajax update: clamps to [1, purchasable], line_total uses PHP number_format', async () => {
   const s = { cart: [{ id: 25, qty: 1 }] }; const repo = repoFor();
-  assert.deepEqual(await cartAjax(s, { action: 'update', id: 25, qty: 3 }, repo), { success: true, qty: 3, line_total: '131,997.00' });
-  assert.deepEqual(await cartAjax(s, { action: 'update', id: 25, qty: 0 }, repo), { success: true, qty: 1, line_total: '43,999.00' });
-  assert.equal((await cartAjax(s, { action: 'update', id: 25, qty: 500 }, repo)).qty, 10);
+  assert.deepEqual(await cartAjax(s, { action: 'update', id: 25, qty: 3 }, repo), { success: true, qty: 3, available: 10, limited: false, line_total: '131,997.00' });
+  assert.deepEqual(await cartAjax(s, { action: 'update', id: 25, qty: 0 }, repo), { success: true, qty: 1, available: 10, limited: false, line_total: '43,999.00' });
+  const over = await cartAjax(s, { action: 'update', id: 25, qty: 500 }, repo);
+  assert.equal(over.qty, 10);
+  assert.equal(over.limited, true); // the client tells the customer only 10 are available
   assert.equal(numberFormat(149999), '149,999.00');
 });
 
@@ -129,4 +131,36 @@ test('logged-in mutations sync to DB; login merges guest cart into DB cart', asy
 
 test('invalid action', async () => {
   assert.deepEqual(await cartAjax({}, { action: 'nope' }, repoFor()), { success: false, message: 'Invalid action' });
+});
+
+/* ───────── HEXORA: product variations ───────── */
+const variantRepo = () => {
+  const product = { _id: 47, name: 'Keychron K2', price: 4990, stock: 7, is_active: true, variants: [
+    { sku: 'K2-RED', attributes: [{ name: 'Switch', value: 'Red' }], price: 4990, stock: 5, is_active: true },
+    { sku: 'K2-BRN', attributes: [{ name: 'Switch', value: 'Brown' }], price: 5290, stock: 2, is_active: true },
+    { sku: 'K2-BLU', attributes: [{ name: 'Switch', value: 'Blue' }], price: 4990, stock: 9, is_active: false },
+  ] };
+  const base = repoFor();
+  return { ...base, findActiveProduct: async (id) => (id === 47 ? product : base.findActiveProduct(id)), findProduct: async (id) => (Number(id) === 47 ? product : base.findProduct(id)), findProductsByIds: async (ids) => new Map(ids.includes(47) ? [[47, product]] : []) };
+};
+
+test('variations: an option must be chosen, inactive options are refused', async () => {
+  const repo = variantRepo();
+  const s = {};
+  assert.match((await cartAjax(s, { action: 'add', id: 47, qty: 1 }, repo)).message, /choose an option/);
+  assert.match((await cartAjax(s, { action: 'add', id: 47, sku: 'K2-BLU', qty: 1 }, repo)).message, /no longer available/);
+  assert.equal((await cartAjax(s, { action: 'add', id: 47, sku: 'k2-red', qty: 1 }, repo)).success, true);
+});
+
+test('variations: each option is its own line, capped by its own stock and priced by its own price', async () => {
+  const repo = variantRepo();
+  const s = {};
+  await cartAjax(s, { action: 'add', id: 47, sku: 'K2-RED', qty: 1 }, repo);
+  await cartAjax(s, { action: 'add', id: 47, sku: 'K2-BRN', qty: 5 }, repo);
+  assert.deepEqual(s.cart, [{ id: 47, sku: 'K2-RED', qty: 1 }, { id: 47, sku: 'K2-BRN', qty: 2 }]); // brown capped at 2
+  const up = await cartAjax(s, { action: 'update', key: '47:K2-BRN', qty: 3 }, repo);
+  assert.equal(up.qty, 2);
+  assert.equal(up.line_total, '10,580.00');
+  await cartAjax(s, { action: 'remove', key: '47:K2-RED' }, repo);
+  assert.deepEqual(s.cart, [{ id: 47, sku: 'K2-BRN', qty: 2 }]);
 });

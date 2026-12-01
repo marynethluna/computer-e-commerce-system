@@ -283,14 +283,19 @@ export default function Checkout() {
               ))}
             </div>
             {wallet && (
-              <Field label={`${pay.label} mobile number`} htmlFor="co-ref" error={show('payment_reference')} help="11 digits, numbers only, e.g. 09123456789" className="mt-4" required>
+              <Field label={`${pay.label} mobile number`} htmlFor="co-ref" error={show('payment_reference')} help="The number you will pay from, so we can match your payment. 11 digits, e.g. 09123456789" className="mt-4" required>
                 <input id="co-ref" className={`field ${show('payment_reference') ? 'border-danger' : ''}`} type="tel" inputMode="numeric" maxLength={11} placeholder="09123456789" value={form.payment_reference} onChange={set('payment_reference', (v) => digitsOnly(v, 11))} />
               </Field>
             )}
             {bank && (
-              <Field label="Account / reference number" htmlFor="co-ref" error={show('payment_reference')} help="We'll send our BDO / BPI account details by email after you place the order." className="mt-4" required>
+              <Field label="Your bank account number" htmlFor="co-ref" error={show('payment_reference')} help="The account you will transfer from, so we can match your payment." className="mt-4" required>
                 <input id="co-ref" className={`field ${show('payment_reference') ? 'border-danger' : ''}`} inputMode="numeric" maxLength={30} placeholder="e.g. 001234567890" value={form.payment_reference} onChange={set('payment_reference', (v) => digitsOnly(v, 30))} />
               </Field>
+            )}
+            {form.payment_method !== 'cod' && (
+              <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2.5 text-xs text-accent-ink">
+                <span>After placing the order, open it under <b>My Purchases → To Pay</b> and tap <b>Pay now</b> for our account details. Pay within {data.paymentDeadlineHours || 24} hours or the order is cancelled automatically. The seller confirms your order once the payment is verified.</span>
+              </p>
             )}
             {form.payment_method === 'cod' && (
               <p className="mt-4 rounded-lg bg-subtle px-3 py-2.5 text-xs text-muted">Please prepare the exact amount. Our rider or cashier will issue an official receipt.</p>
@@ -302,10 +307,11 @@ export default function Checkout() {
           <h2 className="text-lg font-semibold">Order summary</h2>
           <ul className="mt-5 space-y-4">
             {data.cartItems.map((ci) => (
-              <li key={ci.id} className="flex items-center gap-3">
+              <li key={ci.key || ci.id} className="flex items-center gap-3">
                 <span className="media-thumb h-14 w-14 p-1"><img src={imgSrc(ci)} alt="" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{ci.name}</p>
+                  {ci.variation && <p className="truncate text-xs text-fg"><span className="text-muted">Option:</span> {ci.variation}</p>}
                   <p className="text-xs text-muted">{ci.qty} × {peso(ci.price)}</p>
                 </div>
                 <p className="text-sm font-semibold">{peso(ci.line_total)}</p>

@@ -14,8 +14,6 @@ const GROUPS = [
   { title: 'Help', links: [
     { to: '/contact', label: 'Contact Us' },
     { to: '/faq', label: 'FAQ' },
-    { to: '/account/orders', label: 'Track My Order' },
-    { to: '/account/support?section=returns', label: 'Returns & Refunds' },
   ] },
   { title: 'Company', links: [
     { to: '/about', label: 'About Us' },

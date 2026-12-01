@@ -46,7 +46,7 @@ export default function Category() {
         <div className="flex-1">
           <p className="eyebrow mb-1.5">Category</p>
           <h1 className="text-3xl font-semibold sm:text-4xl">{meta.title}</h1>
-          <p className="mt-2 max-w-2xl text-[15px] text-muted">{meta.blurb}</p>
+          <p className="mt-2 text-[15px] text-muted text-pretty">{meta.blurb}</p>
         </div>
         {products && (
           <dl className="flex gap-6 sm:flex-col sm:gap-2 sm:text-right">

@@ -5,7 +5,7 @@ import { GridIcon, OrdersIcon, PinIcon, TagIcon, ChatIcon, UserIcon } from '../.
 
 export const ACCOUNT_TABS = [
   { to: '/account', end: true, label: 'Overview', icon: GridIcon },
-  { to: '/account/orders', label: 'Orders', icon: OrdersIcon },
+  { to: '/account/orders', label: 'My Purchases', icon: OrdersIcon },
   { to: '/account/addresses', label: 'Addresses', icon: PinIcon },
   { to: '/account/coupons', label: 'Coupons', icon: TagIcon },
   { to: '/account/support', label: 'Support', icon: ChatIcon },

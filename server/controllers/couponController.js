@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Promotion from '../models/Promotion.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
 import { asyncHandler } from '../helpers/asyncHandler.js';
+import { canBeClaimed, heldSlots, isLimited } from '../services/promoService.js';
 
 /** POST /api/coupons/claim { promotion_id } – port of Project A's /coupons/claim route (customer.auth) */
 export const claim = asyncHandler(async (req, res) => {
@@ -17,6 +18,12 @@ export const claim = asyncHandler(async (req, res) => {
 
   if (await ClaimedCoupon.exists({ user_id: userId, promotion_id: promotion._id }))
     return res.status(409).json({ success: false, message: 'You already claimed this coupon.' });
+
+  // Max uses: every redemption and every unused, unexpired claim holds one of the limited slots
+  if (isLimited(promotion)) {
+    const held = (await heldSlots([promotion._id])).get(String(promotion._id)) || 0;
+    if (!canBeClaimed(promotion, held)) return res.status(409).json({ success: false, message: 'Sorry, this coupon has been fully claimed.' });
+  }
 
   let expiresAt = null;
   if (promotion.claimed_validity_days > 0) expiresAt = new Date(Date.now() + promotion.claimed_validity_days * 86400000);

@@ -36,7 +36,7 @@ export function createApp({ sessionStore } = {}) {
     next();
   });
 
-  app.use(express.json({ limit: '5mb' })); // images arrive as data URLs (helpers/uploads.js)
+  app.use(express.json({ limit: '16mb' })); // images arrive as data URLs (helpers/uploads.js) – reviews/returns carry up to 4
   app.use(express.urlencoded({ extended: true }));
 
   app.use(
