@@ -40,7 +40,7 @@ export default function Promotions() {
     <>
       <PageTitle title="Promo codes" text="Claimable coupons shown on the home page. Customers claim them, then apply one per order." actions={<button type="button" onClick={() => setEditing('new')} className="btn btn-primary h-10 px-4 text-sm"><PlusIcon className="h-4 w-4" /> New promo</button>} />
       {error && !data ? <p className="card p-8 text-center text-sm text-danger">{error}</p> : !data ? <Loading /> : (
-        <Table head={['Code', 'Offer', { label: 'Min. order', className: 'text-right' }, 'Validity', { label: 'Claimed / used', className: 'text-right' }, 'Status', '']} empty={data.length === 0 && 'No promo codes yet.'}>
+        <Table head={['Code', 'Offer', { label: 'Min. order', className: 'text-right' }, 'Validity', { label: 'Usage', className: 'text-right' }, 'Status', '']} empty={data.length === 0 && 'No promo codes yet.'}>
           {data.map((p) => {
             const expired = p.expires_at && new Date(p.expires_at).getTime() < now;
             return (
@@ -53,8 +53,7 @@ export default function Promotions() {
                   <p className="text-xs text-muted">{p.claimed_validity_days ? `Use within ${p.claimed_validity_days} days of claiming` : p.expires_at ? 'Usable until the end date' : 'Usable anytime once claimed'}</p>
                 </td>
                 <td className={`${td} whitespace-nowrap text-right`}>
-                  <p>{p.claimed} / {p.used}</p>
-                  <p className="text-xs text-muted">{p.max_uses ? `${Math.max(0, p.max_uses - p.held)} of ${p.max_uses} left` : 'No limit'}</p>
+                  <UsageCell p={p} />
                 </td>
                 <td className={td}>{expired ? <Badge tone="danger">Expired</Badge> : !p.is_active ? <Badge status="inactive">Paused</Badge> : p.max_uses && p.used_count >= p.max_uses ? <Badge tone="warning">Fully redeemed</Badge> : p.max_uses && p.held >= p.max_uses ? <Badge tone="warning">Fully claimed</Badge> : <Badge status="yes">Active</Badge>}</td>
                 <td className={`${td} text-right`}>
@@ -69,6 +68,34 @@ export default function Promotions() {
         </Table>
       )}
       {editing && <PromoForm promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+    </>
+  );
+}
+
+/**
+ * Usage column: how many customers claimed the code, how many orders used it, and what is left of the Max uses
+ * limit. "Left" = slots nobody holds yet (a claimed-but-unused coupon keeps its slot until it is used or expires).
+ */
+function UsageCell({ p }) {
+  const max = Number(p.max_uses) || 0;
+  const left = Math.max(0, max - (p.held || 0));
+  const waiting = Math.max(0, (p.held || 0) - (p.used || 0));
+  const limit = !max
+    ? 'No usage limit'
+    : left > 0
+      ? `${left} of ${max} still claimable`
+      : waiting > 0
+        ? `Limit of ${max} reached · ${waiting} claimed, not used yet`
+        : `Limit of ${max} reached · all used`;
+  return (
+    <>
+      <p className="text-sm"><span className="font-semibold">{p.claimed}</span> <span className="text-muted">claimed</span> · <span className="font-semibold">{p.used}</span> <span className="text-muted">used</span></p>
+      {max > 0 && (
+        <div className="ml-auto mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-subtle" title={`${p.used} of ${max} uses redeemed`} aria-hidden="true">
+          <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, ((p.used || 0) / max) * 100)}%` }} />
+        </div>
+      )}
+      <p className="mt-1 text-xs text-muted">{limit}</p>
     </>
   );
 }

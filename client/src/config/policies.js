@@ -17,7 +17,8 @@ export const POLICIES = {
   },
   pickup: {
     fee: 0,
-    prepTime: '1–3 hours',
+    prepTime: '30–60 minutes', // after the store sees the order (deliveryEta.js → pickupPrepMinutes)
+    nextMorning: '10:00 AM',
     lastOrder: '6:00 PM',
     holdDays: 7,
     bring: 'Order number and a valid ID',

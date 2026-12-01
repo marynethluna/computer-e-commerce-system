@@ -4,12 +4,13 @@ import { useLoad } from '../../lib/useLoad';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { Spinner, EmptyState } from '../../components/PageHeader';
-import { Field, ProvinceCitySelect } from '../../components/form/Fields';
+import { Field, AddressSelect } from '../../components/form/Fields';
+import { regionOf } from '../../config/locations';
 import { digitsOnly } from '../../lib/validators';
 import { TabHeader, ErrorBox } from './AccountLayout';
 import { PinIcon, PlusIcon, TrashIcon, CheckIcon } from '../../components/Icons';
 
-const EMPTY = { label: 'Home', address: '', province: '', city: '', zip: '', is_default: false };
+const EMPTY = { label: 'Home', address: '', region: '', province: '', city: '', zip: '', is_default: false };
 const LABELS = ['Home', 'Office', 'Dorm', 'Other'];
 
 /** Dashboard → Addresses: view, add, edit, delete, set default. */
@@ -24,14 +25,14 @@ export default function AddressesTab() {
 
   const open = (a) => {
     setEditing(a ? a.id : 'new');
-    setForm(a ? { label: a.label || 'Home', address: a.address, province: a.province, city: a.city, zip: a.zip, is_default: a.is_default } : { ...EMPTY, is_default: !list?.length });
+    setForm(a ? { label: a.label || 'Home', address: a.address, region: a.region || regionOf(a.province), province: a.province, city: a.city, zip: a.zip, is_default: a.is_default } : { ...EMPTY, is_default: !list?.length });
     setFormError('');
   };
 
   const save = async (e) => {
     e.preventDefault();
     if (form.address.trim().length < 5) return setFormError('Enter the house/unit number, street and barangay.');
-    if (!form.province || !form.city) return setFormError('Select a province and city.');
+    if (!form.region || !form.province || !form.city) return setFormError('Select a region, province and city.');
     if (!/^\d{4}$/.test(form.zip)) return setFormError('ZIP code must be 4 digits.');
     setBusy(true);
     try {
@@ -94,7 +95,7 @@ export default function AddressesTab() {
             <Field label="House no., street & barangay" htmlFor="ad-address" className="sm:col-span-2" required>
               <input id="ad-address" className="field" placeholder="Unit 5B, 123 Aguinaldo Hwy., Brgy. Salitran" maxLength={150} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
             </Field>
-            <ProvinceCitySelect idPrefix="ad" province={form.province} city={form.city} onChange={({ province, city }) => setForm((f) => ({ ...f, province, city }))} />
+            <AddressSelect idPrefix="ad" region={form.region} province={form.province} city={form.city} onChange={({ region, province, city }) => setForm((f) => ({ ...f, region, province, city }))} />
             <Field label="ZIP code" htmlFor="ad-zip" required>
               <input id="ad-zip" className="field" inputMode="numeric" maxLength={4} placeholder="4114" value={form.zip} onChange={(e) => setForm((f) => ({ ...f, zip: digitsOnly(e.target.value, 4) }))} />
             </Field>
@@ -123,6 +124,7 @@ export default function AddressesTab() {
               </div>
               <p className="text-sm">{a.address}</p>
               <p className="text-sm text-muted">{a.city}, {a.province} {a.zip}</p>
+              <p className="text-xs text-faint">{a.region || regionOf(a.province)}</p>
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 <button type="button" onClick={() => open(a)} className="btn btn-secondary h-9 px-3 text-sm">Edit</button>
                 {!a.is_default && <button type="button" onClick={() => makeDefault(a)} className="btn btn-secondary h-9 px-3 text-sm"><CheckIcon className="h-4 w-4" /> Set default</button>}

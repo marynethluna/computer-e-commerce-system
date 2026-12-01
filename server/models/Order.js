@@ -94,6 +94,7 @@ const orderSchema = new mongoose.Schema(
     promo_restored_at: { type: Date, default: null }, // voucher handed back after cancellation (once)
     delivery_address: String,
     delivery_city: String,
+    delivery_region: String,
     delivery_province: String,
     delivery_zip: String,
     delivery_notes: String,

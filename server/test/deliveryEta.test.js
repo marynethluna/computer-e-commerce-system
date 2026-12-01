@@ -59,12 +59,12 @@ test('preferred time slots', () => {
 
 test('store pick-up', () => {
   let e = E.deliveryEta({ now: T('2026-12-01T13:05'), method: 'pickup' });
-  assert.equal(iso(e.by), iso(T('2026-12-01T16:15')), '3 h, rounded up to the quarter hour');
+  assert.equal(iso(e.by), iso(T('2026-12-01T14:15')), '≤ 60 min, rounded up to the quarter hour');
   e = E.deliveryEta({ now: T('2026-12-01T07:00'), method: 'pickup' });
-  assert.equal(iso(e.by), iso(T('2026-12-01T12:00')), 'before opening → noon');
+  assert.equal(iso(e.by), iso(T('2026-12-01T10:00')), 'before opening → an hour after opening');
   e = E.deliveryEta({ now: T('2026-12-01T18:30'), method: 'pickup' });
-  assert.equal(iso(e.by), iso(T('2026-12-02T12:00')), 'after 6 PM → tomorrow noon');
-  assert.equal(E.etaText(e, T('2026-12-01T18:30')), 'Ready tomorrow, Dec 2 by 12:00 NN');
+  assert.equal(iso(e.by), iso(T('2026-12-02T10:00')), 'after 6 PM → tomorrow 10 AM');
+  assert.equal(E.etaText(e, T('2026-12-01T18:30')), 'Ready tomorrow, Dec 2 by 10:00 AM');
 });
 
 test('wording + countdown', () => {

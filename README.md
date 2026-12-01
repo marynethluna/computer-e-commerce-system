@@ -272,7 +272,7 @@ Pending confirmation → Preparing → Ready to ship → Shipped → In transit 
 
 | Customer tab | Orders shown | Actions |
 |---|---|---|
-| To Pay | Online-payment orders not yet verified | **Pay now** (store account, deadline countdown, reference no.), **Cancel** |
+| To Pay | Online-payment orders not yet verified | **Pay now** (store account, deadline countdown, reference no.), **Cancel**. The same Pay now step opens on the checkout page right after *Place order & pay*; *Pay later* leaves the order here |
 | To Ship | Paid or COD orders the seller is confirming, preparing or packing | Seller progress; **Cancel** while pending, otherwise **Request cancellation** (the seller approves or declines) |
 | To Receive | Shipped, in transit, out for delivery and **delivered** orders, or pick-up orders that are ready | Courier, tracking no., ETA; **Track order** (Shipped → In transit → Out for delivery → Delivered). **Order received** appears only once the order is *Out for delivery* or *Delivered* (pick-up: *Ready*); a delivered order shows when it will be confirmed automatically |
 | To Review | Confirmed (completed) orders with unrated items | **Rate**: stars, text, up to 3 photos. One review per item; the order leaves the tab once every item is rated |
@@ -387,7 +387,7 @@ Every order carries a real **estimated delivery** (`order.eta`). It is worked ou
 \* Trece Martires, General Trias, Tanza, Naic, Indang, Amadeo, Dasmariñas.
 
 - **Preferred time slot:** the slot's end time replaces 8:00 PM. A slot that ends less than 2 hours from now moves to the next day; checkout labels it "(tomorrow)".
-- **Store pick-up:** before 9 AM → ready by 12:00 NN; until 6 PM → ready in about 3 h (rounded up to the quarter hour); later → tomorrow 12:00 NN.
+- **Store pick-up:** ready 30–60 minutes after the store sees the order (`pickupPrepMinutes`): before 9 AM → ready by 10:00 AM; until 6 PM → within 60 min (rounded up to the quarter hour); later → tomorrow 10:00 AM.
 - **When the clock starts:** COD and pick-up count from placing the order. GCash, Maya and bank transfer count from **payment submission**: an unpaid online order shows a live "pay now for same-day…" preview, and `submitPayment` re-times the ETA. If the date changes, it logs an `eta_updated` activity.
 - **Where it shows:**
   - product page: personal countdown to 2 PM for the default address;
@@ -414,13 +414,23 @@ Restocking is part of the Products page; there is no separate Restocking page (`
 ## Promo codes: claiming, using and Max uses
 
 1. The admin creates a code (*Admin → Promo codes*). Active codes appear on the home page (up to 3 that the customer hasn't claimed yet).
-2. The customer **claims** it (once per account), applies it in the cart, and it is **used** when the order is placed (once per account).
+2. The customer **claims** it (once per account), applies it **on the checkout page** (Order summary → Coupon; `GET /api/checkout` lists `claimedCoupons`, applying uses `POST /api/cart-ajax` `select_promo` / `remove_promo`), and it is **used** when the order is placed (once per account).
 3. **Max uses** (optional) is the total number of orders that can use the code across *all* customers. Blank means unlimited.
    - Every redemption and every claim that is still usable holds one slot. When all slots are held, the code disappears from the home page and further claims get "fully claimed". A claim that expires unused (see *Claimed validity*) frees its slot.
    - Checkout takes the slot atomically inside the order transaction, so two customers can never get the last one.
    - If an order that used a code is **cancelled**, the code is given back: the slot is freed and the customer's coupon becomes usable again if it has not expired. This is logged on the order.
-   - If a code becomes unusable after it was applied (expired, paused or limit lowered), checkout stops with a message and returns the customer to the cart instead of charging a different total.
-4. The admin table shows **Claimed / used** with "*N of M left*", plus *Fully claimed* / *Fully redeemed* badges.
+   - If a code becomes unusable after it was applied (expired, paused or limit lowered), checkout stops with a message, removes the coupon and reloads the checkout page instead of charging a different total.
+4. The admin table's **Usage** column shows "*N claimed · N used*", a progress bar of used ÷ Max uses, and what is left: "*2 of 3 still claimable*", "*Limit of 1 reached · all used*", "*Limit of 5 reached · 2 claimed, not used yet*" or "*No usage limit*", plus *Fully claimed* / *Fully redeemed* badges.
+
+---
+
+## Addresses: Region → Province → City
+
+- `client/src/config/locations.js` holds all **18 regions** of the Philippines (PSA PSGC, July 2025: NCR, CAR, Regions I–XIII, MIMAROPA, the **Negros Island Region** and **BARMM**), their **83 provinces + Metro Manila**, and **1,634 cities / municipalities**. Recent changes are included: Davao de Oro, Maguindanao del Norte / del Sur, Negros Occidental / Oriental + Siquijor under NIR, and Sulu under Region IX.
+- Highly urbanised / independent cities are listed under the province they are in (Cebu City → Cebu, Davao City → Davao del Sur, Cotabato City → Maguindanao del Norte, Isabela City → Basilan), so every address is Region → Province → City.
+- Registration, *My Account → Addresses* and checkout use one component, `AddressSelect` (`components/form/Fields.jsx`): choosing a region filters the provinces, choosing a province filters the cities.
+- The region is saved on addresses (`customer_addresses.region`) and orders (`orders.delivery_region`). Addresses saved before this change have no region; the forms fill it in from the province (`regionOf`).
+- Province and city names used by the delivery-zone rules are unchanged (`Cavite` → `Trece Martires`, `General Trias`, `Dasmariñas` …; `Metro Manila`; `Laguna`), so delivery ETAs and saved addresses keep working.
 
 ---
 
@@ -609,8 +619,8 @@ After that, new and edited products are embedded automatically. `npm run seed` r
 | POST | `/api/auth/login` | `{ login: email or 11-digit mobile, password, redirect?: 'cart' }`, merges the guest cart |
 | GET/POST | `/api/auth/logout` | Destroys the session |
 | GET | `/api/session` | `{ isLoggedIn, user, cartCount, recentSearches }` |
-| GET | `/api/checkout?sel[]=19&sel[]=25` | 🔒 Selected items summary (stores `selected_cart`) |
-| POST | `/api/checkout` | 🔒 Places the order (transaction), decrements stock, uses the coupon, keeps unselected items in the cart |
+| GET | `/api/checkout?sel[]=19&sel[]=25` | 🔒 Selected items summary (stores `selected_cart`), saved addresses (`defaultRegion` …), applied `promo` and `claimedCoupons` |
+| POST | `/api/checkout` | 🔒 Places the order (transaction), decrements stock, uses the coupon, keeps unselected items in the cart. Address fields: `address`, `region`, `province`, `city`, `zip` (stored as `delivery_region` …) |
 | GET | `/api/orders`, `/api/orders/:orderNumber` | 🔒 Own orders only. Each includes `tab`, `actions`, `shipment`, `tracking_events`, `payment_deadline`, `payment_accounts`, `reviewed_product_ids`, `returns` |
 | POST | `/api/orders/:orderNumber/pay` | 🔒 `{ reference }` → payment `verifying` (the seller verifies it) |
 | POST | `/api/orders/:orderNumber/cancel` | 🔒 `{ reason }`. Cancels directly while pending, otherwise files a cancellation request |
@@ -685,7 +695,7 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 
 `/` · `/products` · `/category/:cat` (`monitor`, `gpu`, `cpu`, `ram`, `keyboard`, `mouse`, `headset`; the old `/cpu.php` URLs redirect here) · `/product/:slug` (`#reviews` jumps to reviews) · `/products?brand=Redragon&sort=rating` · `/cart` · `/checkout` · `/login` · `/register` · `/forgot-password` · `/reset-password?token=` · `/orders` · `/orders/:orderNumber` · `/about` · `/faq` · `/contact` · `/privacy` · `/terms`
 
-**My account:** `/account` (overview) · `/account/orders` (**My Purchases**, `?tab=to_pay|to_ship|to_receive|to_review|returns`) · `/orders/:orderNumber` (order detail + tracking) · `/account/addresses` · `/account/coupons` · `/account/support` (`?section=chat|feedback`; old `?section=returns` links open My Purchases → Returns) · `/account/profile`
+**My account:** `/account` (overview) · `/account/orders` (**My Purchases**, `?tab=to_pay|to_ship|to_receive|to_review|cancelled|returns`) · `/orders/:orderNumber` (order detail + tracking) · `/account/addresses` · `/account/coupons` · `/account/support` (`?section=chat|feedback`; old `?section=returns` links open My Purchases → Returns) · `/account/profile`
 
 **Admin sidebar** (`client/src/admin/AdminSidebar.jsx`, styles under *Admin sidebar* in `index.css`):
 - On desktop it is a 72px icon rail.
@@ -694,7 +704,7 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 - Below 1024px the same component opens as a drawer from the menu button.
 - Colours come from the theme tokens. The active-item accent is `--hx-sidebar-accent`, which defaults to the brand colour.
 
-**Admin panel** (loaded on demand, separate from the store bundle): `/admin/login` · `/admin/dashboard` · `/admin/analytics` · `/admin/products` · `/admin/orders` · `/admin/customers` · `/admin/promotions` · `/admin/returns` · `/admin/live-chat` · `/admin/reviews` · `/admin/feedback` · `/admin/faqs` · `/admin/notifications` · `/admin/profile`
+**Admin panel** (loaded on demand, separate from the store bundle): `/admin/login` · `/admin/dashboard` · `/admin/analytics` · `/admin/products` · `/admin/orders` · `/admin/customers` · `/admin/promotions` · `/admin/returns` (opened from the Orders page and the Dashboard, no longer in the Customer service menu) · `/admin/live-chat` · `/admin/reviews` · `/admin/feedback` · `/admin/faqs` · `/admin/notifications` · `/admin/profile`
 
 ---
 

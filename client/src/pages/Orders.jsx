@@ -20,7 +20,7 @@ function useOrder(orderNumber) {
   const [data, setData] = useState(undefined);
   useEffect(() => {
     OrdersAPI.show(orderNumber).then(setData).catch((e) => {
-      if (e.status === 401) navigate('/login', { replace: true, state: { flash: { type: 'info', title: 'Log in to continue', message: 'Please log in first.' } } });
+      if (e.status === 401) navigate(`/login?next=${encodeURIComponent(`/orders/${orderNumber}`)}`, { replace: true });
       else setData(null);
     });
   }, [orderNumber, navigate]);
@@ -72,7 +72,7 @@ export function OrderDetail() {
       {state?.justPlaced && (
         <div className="mb-5 flex items-start gap-3 rounded-2xl border border-success/30 bg-success-soft p-4 text-sm">
           <CheckBadgeIcon className="mt-0.5 h-5 w-5 shrink-0 text-success" />
-          <p><span className="font-semibold text-success">Thank you for your order!</span> <span className="text-fg">{o.tab === 'to_pay' ? 'Complete your payment below so the seller can confirm it.' : 'The seller will confirm it shortly – we’ll notify you at every step.'}</span></p>
+          <p><span className="font-semibold text-success">Thank you for your order!</span> <span className="text-fg">{o.tab === 'to_pay' && o.payment_status === 'verifying' ? 'Your payment was submitted – the seller confirms your order as soon as it is verified.' : o.tab === 'to_pay' ? 'Complete your payment below so the seller can confirm it.' : 'The seller will confirm it shortly – we’ll notify you at every step.'}</span></p>
         </div>
       )}
 

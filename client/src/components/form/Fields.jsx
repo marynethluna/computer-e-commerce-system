@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { EyeIcon, EyeOffIcon, CheckIcon, StarIcon, CloseIcon } from '../Icons';
 import { PASSWORD_RULES, readImage } from '../../lib/validators';
-import { PROVINCES, citiesOf } from '../../config/locations';
+import { REGION_NAMES, provincesOf, regionOf, citiesOf } from '../../config/locations';
 
 /** Label + control + inline error/help. `quiet` hides the message text (the red border alone marks the error). */
 export function Field({ label, htmlFor, error, help, required, quiet = false, className = '', children }) {
@@ -64,19 +64,32 @@ export function PasswordChecklist({ value }) {
   );
 }
 
-/** Province + City dropdowns (city list follows the province). */
-export function ProvinceCitySelect({ province, city, onChange, errors = {}, idPrefix = 'addr', required = true, quiet = false }) {
+/**
+ * Region + Province + City dropdowns (each list follows the one before it). Renders three <Field>s so the parent grid
+ * decides the layout. Addresses saved before regions existed have no region – it is derived from the province.
+ */
+export function AddressSelect({ region, province, city, onChange, errors = {}, idPrefix = 'addr', required = true, quiet = false }) {
+  const reg = region || regionOf(province);
+  const provinces = provincesOf(reg);
   const cities = citiesOf(province);
+  const cls = (k) => `field cursor-pointer ${errors[k] ? 'border-danger' : ''}`;
   return (
     <>
+      <Field label="Region" htmlFor={`${idPrefix}-region`} error={errors.region} required={required} quiet={quiet}>
+        <select id={`${idPrefix}-region`} aria-invalid={Boolean(errors.region) || undefined} className={cls('region')} value={reg} onChange={(e) => onChange({ region: e.target.value, province: '', city: '' })}>
+          <option value="">Select region</option>
+          {REGION_NAMES.map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+      </Field>
       <Field label="Province" htmlFor={`${idPrefix}-province`} error={errors.province} required={required} quiet={quiet}>
-        <select id={`${idPrefix}-province`} aria-invalid={Boolean(errors.province) || undefined} className={`field cursor-pointer ${errors.province ? 'border-danger' : ''}`} value={province} onChange={(e) => onChange({ province: e.target.value, city: '' })}>
-          <option value="">Select province</option>
-          {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+        <select id={`${idPrefix}-province`} aria-invalid={Boolean(errors.province) || undefined} className={cls('province')} value={province} onChange={(e) => onChange({ region: reg || regionOf(e.target.value), province: e.target.value, city: '' })} disabled={!reg}>
+          <option value="">{reg ? 'Select province' : 'Select a region first'}</option>
+          {provinces.map((p) => <option key={p} value={p}>{p}</option>)}
+          {province && !provinces.includes(province) && <option value={province}>{province}</option>}
         </select>
       </Field>
       <Field label="City / Municipality" htmlFor={`${idPrefix}-city`} error={errors.city} required={required} quiet={quiet}>
-        <select id={`${idPrefix}-city`} aria-invalid={Boolean(errors.city) || undefined} className={`field cursor-pointer ${errors.city ? 'border-danger' : ''}`} value={city} onChange={(e) => onChange({ province, city: e.target.value })} disabled={!province}>
+        <select id={`${idPrefix}-city`} aria-invalid={Boolean(errors.city) || undefined} className={cls('city')} value={city} onChange={(e) => onChange({ region: reg, province, city: e.target.value })} disabled={!province}>
           <option value="">{province ? 'Select city' : 'Select a province first'}</option>
           {cities.map((c) => <option key={c} value={c}>{c}</option>)}
           {city && !cities.includes(city) && <option value={city}>{city}</option>}

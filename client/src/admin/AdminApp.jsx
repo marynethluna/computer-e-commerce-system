@@ -9,7 +9,7 @@ import { PasswordInput } from '../components/form/Fields';
 import { Modal, Loading } from './ui';
 import AdminSidebar, { useAdminSidebar } from './AdminSidebar';
 import {
-  GridIcon, ChartIcon, BoxIcon, OrdersIcon, UsersIcon, TagIcon, ReturnIcon, ChatIcon, StarIcon, MailIcon,
+  GridIcon, ChartIcon, BoxIcon, OrdersIcon, UsersIcon, TagIcon, ChatIcon, StarIcon, MailIcon,
   QuestionIcon, BellIcon, MenuIcon, LogoutIcon, UserIcon, ChevronDown, AlertIcon,
 } from '../components/Icons';
 import Dashboard from './pages/Dashboard';
@@ -24,7 +24,9 @@ import Profile from './pages/Profile';
 export const NAV = [
   ['Overview', [['/admin/dashboard', 'Dashboard', GridIcon], ['/admin/analytics', 'Sales Analytics', ChartIcon]]],
   ['Store', [['/admin/products', 'Products', BoxIcon], ['/admin/orders', 'Orders', OrdersIcon], ['/admin/customers', 'Customers', UsersIcon], ['/admin/promotions', 'Promo Codes', TagIcon]]],
-  ['Customer service', [['/admin/returns', 'Returns & Refunds', ReturnIcon], ['/admin/live-chat', 'Live Chat', ChatIcon], ['/admin/reviews', 'Reviews', StarIcon], ['/admin/feedback', 'Feedback', MailIcon], ['/admin/faqs', 'FAQs', QuestionIcon], ['/admin/notifications', 'Notifications', BellIcon]]],
+  // Returns & refunds is no longer a Customer service menu item: it is opened from Orders ("Returns & refunds" card),
+  // the Dashboard "Pending returns" card and return notifications – the page itself (/admin/returns) is unchanged.
+  ['Customer service', [['/admin/live-chat', 'Live Chat', ChatIcon], ['/admin/reviews', 'Reviews', StarIcon], ['/admin/feedback', 'Feedback', MailIcon], ['/admin/faqs', 'FAQs', QuestionIcon], ['/admin/notifications', 'Notifications', BellIcon]]],
 ];
 
 /** /admin/* – separate SPA shell for the HEXORA TECH admin panel. */
@@ -182,7 +184,7 @@ function AdminShell() {
       <div className="hx-sidebar-push" data-pinned={rail.pinned}>
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-6">
           <button type="button" onClick={() => setDrawer(true)} className="rounded-lg p-2 text-muted hover:bg-raised lg:hidden" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></button>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium text-muted">{current ? current[1] : pathname.startsWith('/admin/profile') ? 'My profile' : 'Admin'}</p>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium text-muted">{current ? current[1] : pathname.startsWith('/admin/returns') ? 'Orders · Returns & refunds' : pathname.startsWith('/admin/profile') ? 'My profile' : 'Admin'}</p>
           <ThemeToggle />
           <Link to="/admin/notifications" className="relative rounded-full p-2 text-muted hover:bg-raised hover:text-fg" aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
             <BellIcon className="h-5 w-5" />

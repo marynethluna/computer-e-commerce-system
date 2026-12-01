@@ -28,7 +28,7 @@ export default function CouponSection({ coupons = [], isLoggedIn }) {
     setBusy(c.id);
     try {
       await api.post('/coupons/claim', { promotion_id: c.id });
-      showToast('Find it in My Account → Coupons and apply it from your cart.', true, `${c.code} claimed`);
+      showToast('Find it in My Account → Coupons and apply it at checkout.', true, `${c.code} claimed`);
       setLeaving((l) => ({ ...l, [c.id]: true }));
       setTimeout(() => setList((L) => L.filter((x) => x.id !== c.id)), 420);
     } catch (e) {
@@ -43,7 +43,7 @@ export default function CouponSection({ coupons = [], isLoggedIn }) {
       <SectionHeader
         eyebrow="Member offers"
         title={<span id="coupons-title">Claimable coupons</span>}
-        description="Claim a coupon, then apply it to your selected items in the cart. One coupon per order."
+        description="Claim a coupon, then apply it at checkout. One coupon per order."
         link={isLoggedIn ? { to: '/account/coupons', label: 'My coupons' } : undefined}
       />
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

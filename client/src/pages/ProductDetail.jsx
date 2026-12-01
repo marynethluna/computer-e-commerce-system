@@ -21,7 +21,7 @@ const ASSURANCES = [
   [ShieldIcon, 'Official warranty', 'Covered by the manufacturer'],
   [CheckBadgeIcon, '100% authentic', 'Brand-new, sealed parts'],
   [TruckIcon, 'Same-day delivery', 'For orders before 2 PM'], // subtitle becomes a live countdown (see below)
-  [StoreIcon, 'Free store pick-up', 'Ready in 1–3 hours'],
+  [StoreIcon, 'Free store pick-up', 'Ready in 30–60 minutes'],
 ];
 
 /** Product details (GET /api/products/:id): gallery, specs, price, stock, quantity, Add to Cart / Buy Now, reviews, related products. */

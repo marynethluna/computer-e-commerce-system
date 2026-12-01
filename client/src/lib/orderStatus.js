@@ -98,6 +98,7 @@ export const PURCHASE_TABS = [
   ['to_ship', 'To Ship'],
   ['to_receive', 'To Receive'],
   ['to_review', 'To Review'],
+  ['cancelled', 'Cancelled'],
   ['returns', 'Returns'],
 ];
 export const TAB_LABEL = { to_pay: 'To Pay', to_ship: 'To Ship', to_receive: 'To Receive', to_review: 'To Review', completed: 'Completed', cancelled: 'Cancelled' };

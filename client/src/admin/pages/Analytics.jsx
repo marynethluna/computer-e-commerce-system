@@ -103,8 +103,8 @@ export default function Analytics() {
       ) : (
         <div className={loading ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            <StatCard label="Revenue" value={money(data.summary.revenue)} icon={CashIcon} tone="success" hint={`Received & paid only · ${money(data.summary.pendingRevenue || 0)} still pending`} />
-            <StatCard label="Orders" value={num(data.summary.orders)} icon={OrdersIcon} hint={`${num(data.summary.receivedOrders || 0)} received & paid`} />
+            <StatCard label="Revenue" value={money(data.summary.revenue)} icon={CashIcon} tone="success" hint={`From completed, paid orders · ${money(data.summary.pendingRevenue || 0)} more from orders in progress`} />
+            <StatCard label="Orders placed" value={num(data.summary.orders)} icon={OrdersIcon} hint={`Not counting cancelled · ${num(data.summary.receivedOrders || 0)} completed & paid (counted in revenue)`} />
             <StatCard label="Avg. order value" value={money(data.summary.avgOrderValue)} icon={TagIcon} tone="neutral" />
             <StatCard label="Items sold" value={num(data.summary.itemsSold)} icon={BoxIcon} tone="neutral" />
             <StatCard label="New customers" value={num(data.summary.newCustomers)} icon={UsersIcon} tone="warning" />

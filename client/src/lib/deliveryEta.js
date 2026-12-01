@@ -9,7 +9,8 @@
  *   same_day    today by 8:00 PM                 tomorrow by 8:00 PM
  *   next_day    tomorrow by 8:00 PM              the day after tomorrow by 8:00 PM
  *   provincial  2–5 business days (Mon–Fri)      counted from the next day
- *   pickup      ready ≤ 3 h after the order (orders until 6:00 PM), otherwise tomorrow by 12:00 NN
+ *   pickup      ready 30–60 min after the store sees the order (orders 9:00 AM – 6:00 PM, so ≤ 60 min is promised);
+ *               earlier orders by 10:00 AM, orders after 6:00 PM the next morning by 10:00 AM
  *
  * A preferred time slot narrows "by 8:00 PM" to the end of the slot; a slot that can no longer be reached today
  * (it ends less than 2 hours from now) moves a same-day delivery to the same slot tomorrow.
@@ -24,7 +25,7 @@ export const ETA_RULES = {
   provincialDays: [2, 5], // business days via partner courier
   minSlotLeadHours: 2, // a same-day slot needs this much time left to be reachable
   openHour: 9,
-  pickupPrepHours: 3,
+  pickupPrepMinutes: [30, 60], // ready 30–60 minutes after the store sees the order; the promise uses the upper bound
   pickupLastOrderHour: 18, // pick-up orders after 6:00 PM are ready the next morning
 };
 
@@ -95,12 +96,13 @@ export function deliveryEta({ now = Date.now(), method = 'delivery', province = 
 
   if (method === 'pickup') {
     const ready = (days, hour) => ({ method, zone: null, same_day: days === 0, cutoff_met: days === 0, days, from: null, by: wall(p, days, hour), basis_at });
-    if (p.hour < R.openHour) return ready(0, R.openHour + R.pickupPrepHours);
+    const prep = R.pickupPrepMinutes[1] / 60;
+    if (p.hour < R.openHour) return ready(0, R.openHour + prep);
     if (p.hour < R.pickupLastOrderHour) {
-      const by = Math.min(R.deliverByHour, Math.ceil((p.hour + R.pickupPrepHours) * 4) / 4); // next quarter hour
+      const by = Math.min(R.deliverByHour, Math.ceil((p.hour + prep) * 4) / 4); // next quarter hour
       return ready(0, by);
     }
-    return ready(1, R.openHour + R.pickupPrepHours);
+    return ready(1, R.openHour + prep);
   }
 
   const zone = deliveryZone(province, city);

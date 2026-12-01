@@ -7,6 +7,7 @@ const customerAddressSchema = new mongoose.Schema(
     label: { type: String, default: 'Default' },
     address: { type: String, required: true },
     city: { type: String, default: '' },
+    region: { type: String, default: '' }, // e.g. 'Region IV-A – CALABARZON' (empty on addresses saved before regions)
     province: { type: String, default: '' },
     zip: { type: String, default: '' },
     is_default: { type: Boolean, default: false },

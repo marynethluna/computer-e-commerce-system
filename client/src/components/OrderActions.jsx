@@ -23,8 +23,8 @@ const ItemLine = ({ it, extra }) => (
   </div>
 );
 
-/* ───────── Pay now ───────── */
-function PayModal({ order, onClose, onDone }) {
+/* ───────── Pay now (also opened by Checkout right after an online-payment order is placed) ───────── */
+export function PayModal({ order, onClose, onDone, onSubmitted, laterLabel = 'Later', intro = null }) {
   const { showToast } = useToast();
   const [ref, setRef] = useState('');
   const [err, setErr] = useState('');
@@ -37,7 +37,7 @@ function PayModal({ order, onClose, onDone }) {
       const d = await OrdersAPI.simulatePay(order.order_number);
       onDone(d.order);
       showToast(d.message, true, 'Simulated payment submitted');
-      onClose();
+      (onSubmitted || onClose)();
     } catch (e2) {
       setErr(e2.message);
     } finally {
@@ -53,7 +53,7 @@ function PayModal({ order, onClose, onDone }) {
       const d = await OrdersAPI.pay(order.order_number, ref.trim());
       onDone(d.order);
       showToast(d.message, true, 'Payment submitted');
-      onClose();
+      (onSubmitted || onClose)();
     } catch (e2) {
       setErr(e2.message);
     } finally {
@@ -61,8 +61,9 @@ function PayModal({ order, onClose, onDone }) {
     }
   };
   return (
-    <Modal open onClose={onClose} title={`Pay for ${order.order_number}`} footer={<><button type="button" onClick={onClose} className="btn btn-secondary h-10 text-sm">Later</button><button form="pay-form" disabled={busy} className="btn btn-accent h-10 text-sm">{busy ? 'Submitting…' : 'Submit payment'}</button></>}>
+    <Modal open onClose={onClose} title={`Pay for ${order.order_number}`} footer={<><button type="button" onClick={onClose} className="btn btn-secondary h-10 text-sm">{laterLabel}</button><button form="pay-form" disabled={busy} className="btn btn-accent h-10 text-sm">{busy ? 'Submitting…' : 'Submit payment'}</button></>}>
       <form id="pay-form" onSubmit={submit} className="space-y-4" noValidate>
+        {intro && <p className="flex items-start gap-2 rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-fg"><CheckBadgeIcon className="mt-0.5 h-4 w-4 shrink-0 text-success" /> <span>{intro}</span></p>}
         <div className="flex items-baseline justify-between rounded-xl bg-accent-soft px-4 py-3">
           <span className="text-sm font-medium text-accent-ink">Amount to pay</span>
           <span className="font-display text-2xl font-semibold text-accent-ink">{peso(order.total)}</span>

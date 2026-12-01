@@ -49,7 +49,7 @@ export async function redeem(promoId, userId, session) {
     { $inc: { used_count: 1 } },
     { session }
   );
-  if (!res.matchedCount) throw new PromoError('This promo code has reached its usage limit. Remove it from your cart to continue.');
+  if (!res.matchedCount) throw new PromoError('This promo code has reached its usage limit, so it was removed from your order. Please review your total and place the order again.');
   const claim = await ClaimedCoupon.updateOne({ user_id: userId, promotion_id: promoId, used_at: null }, { $set: { used_at: new Date() } }, { session });
   if (!claim.modifiedCount) throw new PromoError('This coupon was already used on another order.');
 }

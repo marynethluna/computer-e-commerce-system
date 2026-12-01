@@ -54,7 +54,7 @@ export default function DeliveryInfo() {
             <span className="rounded-full bg-success-soft px-3 py-1 text-sm font-semibold text-success">Free</span>
           </div>
           <ul className="mt-4 divide-y divide-line-soft">
-            <Row icon={ClockIcon} label={`Ready in ${p.prepTime}`}>We'll notify you when your order is packed. Orders placed after {p.lastOrder} are ready the next morning at 9:00 AM.</Row>
+            <Row icon={ClockIcon} label={`Ready in ${p.prepTime}`}>Counted from when the store sees your order – we'll notify you when it's packed. Orders placed after {p.lastOrder} are ready the next morning by {p.nextMorning}.</Row>
             <Row icon={PinIcon} label="Pick-up location">{site.address}. <a href={site.mapsUrl} target="_blank" rel="noreferrer" className="font-medium text-primary-ink hover:text-primary-hover">Get directions</a></Row>
             <Row icon={CheckIcon} label="What to bring">{p.bring}. Someone else picking up? Add their name in the order notes.</Row>
             <Row icon={StoreIcon} label={`Held for ${p.holdDays} days`}>Unclaimed orders are cancelled after {p.holdDays} days and prepaid amounts are refunded in full.</Row>

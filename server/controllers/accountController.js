@@ -23,7 +23,7 @@ const NAME_RE = /^[\p{L}\s\-.']{1,50}$/u;
 const OPEN = ['pending', 'preparing', 'ready_to_ship', 'shipped', 'in_transit', 'out_for_delivery', 'delivered'];
 
 const me = (req) => req.session.user_id;
-const addrJSON = (a) => ({ id: a._id, label: a.label, address: a.address, city: a.city, province: a.province, zip: a.zip, is_default: a.is_default });
+const addrJSON = (a) => ({ id: a._id, label: a.label, address: a.address, city: a.city, region: a.region || '', province: a.province, zip: a.zip, is_default: a.is_default });
 
 /** GET /api/account/overview – order counters, current order, support overview */
 export const overview = asyncHandler(async (req, res) => {
@@ -113,7 +113,7 @@ export const removeAvatar = asyncHandler(async (req, res) => {
 /* ───────────── Addresses ───────────── */
 function readAddress(body) {
   const t = (k) => String(body?.[k] ?? '').trim();
-  const a = { label: t('label') || 'Home', address: t('address'), city: t('city'), province: t('province'), zip: t('zip') };
+  const a = { label: t('label') || 'Home', address: t('address'), city: t('city'), region: t('region').slice(0, 80), province: t('province'), zip: t('zip') };
   if (!a.address || a.address.length < 5) return [null, 'Please enter the house/unit number, street and barangay.'];
   if (!a.province || !a.city) return [null, 'Please select a province and city.'];
   if (!/^\d{4}$/.test(a.zip)) return [null, 'ZIP code must be 4 digits.'];

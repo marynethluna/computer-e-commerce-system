@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api, CartAPI, OrdersAPI } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { peso, imgSrc } from '../lib/format';
 import { Spinner, PageIntro } from '../components/PageHeader';
-import { Field, ProvinceCitySelect } from '../components/form/Fields';
+import { Field, AddressSelect } from '../components/form/Fields';
+import { PayModal } from '../components/OrderActions';
+import { useToast } from '../context/ToastContext';
+import { regionOf } from '../config/locations';
 import { digitsOnly, mobileProblem } from '../lib/validators';
-import { TruckIcon, StoreIcon, CashIcon, AlertIcon, PinIcon, CheckIcon, ClockIcon, ShieldIcon } from '../components/Icons';
+import { TruckIcon, StoreIcon, CashIcon, AlertIcon, PinIcon, CheckIcon, ClockIcon, ShieldIcon, TagIcon } from '../components/Icons';
 import { site } from '../config/site';
+import { POLICIES } from '../config/policies';
 import { useNow, countdown } from '../components/DeliveryPromise';
 import { deliveryEta, deliveryZone, etaText, serviceName, msUntilCutoff, slotReachableToday } from '../lib/deliveryEta';
 
@@ -58,13 +62,16 @@ export default function Checkout() {
   const [data, setData] = useState(null);
   const [form, setForm] = useState({
     delivery_method: 'delivery', payment_method: 'cod', payment_reference: '',
-    address: '', city: '', province: '', zip: '', set_default: false,
+    address: '', region: '', city: '', province: '', zip: '', set_default: false,
     preferred_time: 'Anytime', delivery_notes: '', gift_note: '',
   });
   const [editing, setEditing] = useState(false);
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState(null);
   const [placing, setPlacing] = useState(false);
+  const [payOrder, setPayOrder] = useState(null); // online payment: the Pay now step opens right here after placing
+  const [couponBusy, setCouponBusy] = useState('');
+  const { showToast } = useToast();
   const [clockOffset, setClockOffset] = useState(0); // store clock − device clock
   const now = useNow(30_000, clockOffset);
 
@@ -74,7 +81,7 @@ export default function Checkout() {
       .then((d) => {
         setData(d);
         if (d.serverTime) setClockOffset(d.serverTime - Date.now());
-        setForm((f) => ({ ...f, address: d.defaultAddress, city: d.defaultCity, province: d.defaultProvince, zip: d.defaultZip }));
+        setForm((f) => ({ ...f, address: d.defaultAddress, region: d.defaultRegion || regionOf(d.defaultProvince), city: d.defaultCity, province: d.defaultProvince, zip: d.defaultZip }));
         if (!d.defaultAddress) setEditing(true);
       })
       .catch((e) => {
@@ -110,6 +117,7 @@ export default function Checkout() {
     const e = {};
     if (!isPickup) {
       if (!form.address.trim()) e.address = 'Enter your house number, street and barangay.';
+      if (!form.region) e.region = 'Select a region.';
       if (!form.province) e.province = 'Select a province.';
       if (!form.city) e.city = 'Select a city.';
       if (!/^\d{4}$/.test(form.zip)) e.zip = 'ZIP code must be 4 digits.';
@@ -128,7 +136,7 @@ export default function Checkout() {
     setTouched(true);
     setError(null);
     if (Object.keys(errors).length) {
-      if (!isPickup && (errors.address || errors.city || errors.province || errors.zip)) setEditing(true);
+      if (!isPickup && (errors.address || errors.region || errors.city || errors.province || errors.zip)) setEditing(true);
       setError('Please complete the highlighted fields.');
       return;
     }
@@ -137,6 +145,14 @@ export default function Checkout() {
       const d = await api.post('/checkout', { ...form, preferred_time: isPickup ? '' : form.preferred_time, payment_reference: form.payment_method === 'cod' ? '' : form.payment_reference });
       await refresh();
       const when = d.eta_text ? ` ${d.service}${isPickup ? '' : ' delivery'}: ${d.eta_text}${form.payment_method === 'cod' ? '' : ' (once paid)'}.` : '';
+      if (form.payment_method !== 'cod') {
+        // Pay now happens right here – the order (with the store's account details) opens in the payment step
+        const order = await OrdersAPI.show(d.order_number).catch(() => null);
+        if (order?.payment_accounts) {
+          setPayOrder({ ...order, redirect: d.redirect, when });
+          return;
+        }
+      }
       navigate(d.redirect, { state: { justPlaced: true, flash: { type: 'success', message: `Order ${d.order_number} placed successfully!${when}` } } });
     } catch (err) {
       setError(err.message);
@@ -144,6 +160,42 @@ export default function Checkout() {
     } finally {
       setPlacing(false);
     }
+  };
+
+  const applyCoupon = async (code) => {
+    setCouponBusy(code);
+    try {
+      const d = await CartAPI.ajax('select_promo', { promo_code: code });
+      if (d.success) {
+        setData((x) => ({ ...x, promo: d.promo }));
+        showToast(`${d.promo.code} applied to this order.`, true, 'Coupon applied');
+      } else showToast(d.message, false, 'Coupon not applied');
+    } catch (e) {
+      showToast(e.message, false, 'Coupon not applied');
+    } finally {
+      setCouponBusy('');
+    }
+  };
+  const removeCoupon = async () => {
+    setCouponBusy('remove');
+    try {
+      const d = await CartAPI.ajax('remove_promo');
+      if (d.success) setData((x) => ({ ...x, promo: null }));
+    } finally {
+      setCouponBusy('');
+    }
+  };
+  /** Leaving the payment step (paid or "Pay later") continues to the order page. */
+  const finishPayment = (paid) => {
+    const o = payOrder;
+    navigate(o.redirect, {
+      replace: true,
+      state: {
+        justPlaced: true,
+        // paid: the "Payment submitted" toast + the order page banner already say it – no extra flash
+        flash: paid ? null : { type: 'info', message: `Order ${o.order_number} placed. Pay within ${data.paymentDeadlineHours || 24} hours with the Pay now button below, or the order is cancelled automatically.` },
+      },
+    });
   };
 
   if (!data) return <Spinner label="Preparing checkout…" />;
@@ -180,7 +232,7 @@ export default function Checkout() {
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface text-primary"><StoreIcon className="h-5 w-5" /></span>
                   <span>
                     <span className="block font-semibold">Store pick-up</span>
-                    <span className="block text-xs text-muted">Always free · ready in 1–3 hours</span>
+                    <span className="block text-xs text-muted">Always free · ready in {POLICIES.pickup.prepTime}</span>
                     <span className="mt-1 block text-xs font-medium text-primary-ink">Daily 9:00 AM – 8:00 PM</span>
                   </span>
                 </span>
@@ -203,7 +255,7 @@ export default function Checkout() {
                 <div>
                   <p className="font-semibold">{site.name} Store</p>
                   <p className="text-muted">{site.address}</p>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-muted"><ClockIcon className="h-4 w-4" /> Ready in 1–3 hours · orders after 6:00 PM are ready the next morning</p>
+                  <p className="mt-1.5 flex items-center gap-1.5 text-muted"><ClockIcon className="h-4 w-4" /> Ready {POLICIES.pickup.prepTime} after the store sees your order · orders after {POLICIES.pickup.lastOrder} are ready the next morning</p>
                   <a href={site.mapsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block font-medium text-primary-ink hover:text-primary-hover">Get directions →</a>
                 </div>
               </div>
@@ -223,7 +275,7 @@ export default function Checkout() {
                       value=""
                       onChange={(e) => {
                         const a = data.savedAddresses.find((x) => String(x.id ?? x._id) === e.target.value);
-                        if (a) setForm((f) => ({ ...f, address: a.address, city: a.city, province: a.province, zip: a.zip }));
+                        if (a) setForm((f) => ({ ...f, address: a.address, region: a.region || regionOf(a.province), city: a.city, province: a.province, zip: a.zip }));
                       }}
                     >
                       <option value="">Choose a saved address…</option>
@@ -239,18 +291,24 @@ export default function Checkout() {
                 <Field label="House no., street & barangay" htmlFor="co-address" error={show('address')} className="sm:col-span-2" required>
                   <input id="co-address" className={`field ${show('address') ? 'border-danger' : ''}`} placeholder="Blk 1 Lot 2, Paragon Village, Brgy. Cabuco" value={form.address} onChange={set('address')} maxLength={150} />
                 </Field>
-                <ProvinceCitySelect idPrefix="co" province={form.province} city={form.city} errors={{ province: show('province'), city: show('city') }} onChange={({ province, city }) => setForm((f) => ({ ...f, province, city }))} />
+                <AddressSelect idPrefix="co" region={form.region} province={form.province} city={form.city} errors={{ region: show('region'), province: show('province'), city: show('city') }} onChange={({ region, province, city }) => setForm((f) => ({ ...f, region, province, city }))} />
                 <Field label="ZIP code" htmlFor="co-zip" error={show('zip')} required>
                   <input id="co-zip" className={`field ${show('zip') ? 'border-danger' : ''}`} inputMode="numeric" placeholder="4114" maxLength={4} value={form.zip} onChange={set('zip', (v) => digitsOnly(v, 4))} />
                 </Field>
-                {form.address && data.defaultAddress && (
-                  <div className="flex items-end">
-                    <button type="button" onClick={() => !Object.keys(errors).some((k) => ['address', 'city', 'province', 'zip'].includes(k)) ? setEditing(false) : setTouched(true)} className="btn btn-secondary h-11 w-full text-sm">Use this address</button>
-                  </div>
+              </div>
+            )}
+            {!isPickup && (editing || !form.address) && (
+              <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+                  <input type="checkbox" checked={form.set_default} onChange={(e) => setForm((f) => ({ ...f, set_default: e.target.checked }))} className="h-4 w-4 accent-primary" />
+                  Set as default delivery address
+                </label>
+                {data.defaultAddress && (
+                  <button type="button" onClick={() => (!Object.keys(errors).some((k) => ['address', 'region', 'city', 'province', 'zip'].includes(k)) ? setEditing(false) : setTouched(true))} className="btn btn-primary h-10 px-5 text-sm sm:w-auto">Use this address</button>
                 )}
               </div>
             )}
-            {!isPickup && (
+            {!isPickup && !editing && form.address && (
               <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-sm">
                 <input type="checkbox" checked={form.set_default} onChange={(e) => setForm((f) => ({ ...f, set_default: e.target.checked }))} className="h-4 w-4 accent-primary" />
                 Set as default delivery address
@@ -306,7 +364,7 @@ export default function Checkout() {
             )}
             {form.payment_method !== 'cod' && (
               <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2.5 text-xs text-accent-ink">
-                <span>After placing the order, open it under <b>My Purchases → To Pay</b> and tap <b>Pay now</b> for our account details. Pay within {data.paymentDeadlineHours || 24} hours or the order is cancelled automatically. The seller confirms your order once the payment is verified.</span>
+                <span>When you tap <b>Place order &amp; pay</b>, our {pay.label} account details appear right here – send the amount and enter your reference number to finish. We confirm your order once the payment is verified.</span>
               </p>
             )}
             {form.payment_method === 'cod' && (
@@ -329,6 +387,28 @@ export default function Checkout() {
               </li>
             ))}
           </ul>
+          <div className="mt-5 border-t border-line pt-5">
+            <p className="mb-2 flex items-center gap-2 text-sm font-medium"><TagIcon className="h-4 w-4 text-primary" /> Coupon</p>
+            {data.claimedCoupons?.length ? (
+              <div className="space-y-2" role="group" aria-label="Your claimed coupons">
+                {data.claimedCoupons.map((cc) => {
+                  const on = data.promo?.code === cc.code;
+                  return (
+                    <button key={cc.code} type="button" disabled={Boolean(couponBusy)} aria-pressed={on} onClick={() => (on ? removeCoupon() : applyCoupon(cc.code))} className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-xs font-medium transition-colors ${on ? 'border-primary bg-primary-soft text-fg' : 'border-line hover:bg-raised'}`}>
+                      <span className="min-w-0">
+                        <span className="block font-mono font-semibold">{cc.code}</span>
+                        <span className="block text-muted">{cc.is_free_delivery && !cc.discount_value ? 'Free delivery' : cc.discount_type === 'percentage' ? `${cc.discount_value}% off` : `₱${cc.discount_value} off`}</span>
+                      </span>
+                      <span className={`shrink-0 ${on ? 'text-danger' : 'text-primary-ink'}`}>{couponBusy === cc.code ? 'Applying…' : on ? (couponBusy === 'remove' ? 'Removing…' : 'Remove') : 'Apply'}</span>
+                    </button>
+                  );
+                })}
+                <p className="text-[11px] text-muted">One coupon per order.</p>
+              </div>
+            ) : (
+              <p className="text-xs text-muted">No claimed coupons – claim one on the <Link to="/" className="font-medium text-primary-ink">home page</Link>.</p>
+            )}
+          </div>
           <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
             <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="font-medium">{peso(data.subtotal)}</dd></div>
             <div className="flex justify-between"><dt className="text-muted">{isPickup ? 'Pick-up' : 'Delivery fee'}</dt><dd className={`font-medium ${totals.fee === 0 ? 'text-success' : ''}`}>{totals.fee === 0 ? 'Free' : peso(totals.fee)}</dd></div>
@@ -356,11 +436,12 @@ export default function Checkout() {
             <span className="font-medium">Total</span>
             <span className="font-display text-2xl font-semibold">{peso(totals.total)}</span>
           </div>
-          <button disabled={placing} className="btn btn-primary h-12 w-full text-[15px]">{placing ? 'Placing order…' : 'Place order'}</button>
+          <button disabled={placing} className="btn btn-primary h-12 w-full text-[15px]">{placing ? 'Placing order…' : form.payment_method === 'cod' ? 'Place order' : 'Place order & pay'}</button>
           <Link to="/cart" className="btn btn-secondary mt-2 w-full">Back to cart</Link>
           <p className="mt-4 flex items-start gap-2 text-xs text-muted"><ShieldIcon className="h-4 w-4 shrink-0 text-primary" /> Brand-new items with official warranty. 7-day replacement for defective units.</p>
         </aside>
       </form>
+      {payOrder && <PayModal order={payOrder} laterLabel="Pay later" intro={`Order ${payOrder.order_number} is placed and your items are reserved. Pay now to finish – the seller confirms your order once the payment is verified.`} onClose={() => finishPayment(false)} onDone={() => {}} onSubmitted={() => finishPayment(true)} />}
     </div>
   );
 }

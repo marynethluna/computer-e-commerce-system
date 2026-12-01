@@ -25,7 +25,7 @@ function ProductRail({ products, error, onRetry, count = 4 }) {
 const SERVICES = [
   [ShieldIcon, 'Official warranty', 'Brand-new, genuine parts'],
   [TruckIcon, 'Same-day delivery', 'Order before 2 PM'],
-  [StoreIcon, 'Free store pick-up', 'Ready in 1–3 hours'],
+  [StoreIcon, 'Free store pick-up', 'Ready in 30–60 minutes'],
   [CreditCardIcon, 'Flexible payment', 'COD, GCash, Maya, bank'],
 ];
 

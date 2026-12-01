@@ -19,6 +19,7 @@ const EMPTY = {
   to_ship: ['Nothing to ship', 'Paid and Cash on Delivery orders appear here while the seller confirms and packs them.'],
   to_receive: ['Nothing on the way', 'Shipped and delivered orders stay here until you confirm you received them.'],
   to_review: ['Nothing to rate', 'Orders you confirmed as received (and have not rated yet) appear here.'],
+  cancelled: ['No cancelled orders', 'Orders cancelled by you, the seller, or automatically (unpaid after 24 hours) appear here.'],
 };
 
 /** Live "5h 12m left" for To Pay. */
@@ -169,10 +170,10 @@ function OrderCard({ o, onChange, onReturnCreated, now }) {
   );
 }
 
-/** Dashboard → My Purchases (marketplace tabs: All / To Pay / To Ship / To Receive / To Review / Returns). */
+/** Dashboard → My Purchases (marketplace tabs: All / To Pay / To Ship / To Receive / To Review / Cancelled / Returns). */
 export default function OrdersTab() {
   const [params, setParams] = useSearchParams();
-  const legacy = { active: 'to_ship', preparing: 'to_ship', ready: 'to_receive', delivered: 'to_review', completed: 'all', cancelled: 'all' }[params.get('status')];
+  const legacy = { active: 'to_ship', preparing: 'to_ship', ready: 'to_receive', delivered: 'to_review', completed: 'all', cancelled: 'cancelled' }[params.get('status')];
   const tab = TAB_KEYS.includes(params.get('tab')) ? params.get('tab') : legacy || 'all';
   const [q, setQ] = useState('');
   const now = useNow();
@@ -227,7 +228,7 @@ export default function OrdersTab() {
               className={`relative flex min-w-[96px] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-3.5 text-sm font-medium transition-colors ${tab === k ? 'text-accent-ink' : 'text-muted hover:text-fg'}`}
             >
               {label}
-              {k !== 'all' && counts[k] > 0 && <span className={`min-w-[20px] rounded-full px-1.5 text-[11px] font-semibold ${tab === k ? 'bg-accent text-on-accent' : 'bg-raised text-muted'}`}>{counts[k]}</span>}
+              {k !== 'all' && k !== 'cancelled' && counts[k] > 0 && <span className={`min-w-[20px] rounded-full px-1.5 text-[11px] font-semibold ${tab === k ? 'bg-accent text-on-accent' : 'bg-raised text-muted'}`}>{counts[k]}</span>}
               <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition-colors ${tab === k ? 'bg-accent' : 'bg-transparent'}`} />
             </button>
           ))}

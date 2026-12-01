@@ -33,7 +33,7 @@ export default function CouponsTab() {
 
   return (
     <>
-      <TabHeader title="My coupons" text="Coupons you've claimed. Apply one per order from your cart." action={<Link to="/#coupons" className="btn btn-secondary h-10 px-4 text-sm">Claim more coupons</Link>} />
+      <TabHeader title="My coupons" text="Coupons you've claimed. Apply one per order at checkout." action={<Link to="/#coupons" className="btn btn-secondary h-10 px-4 text-sm">Claim more coupons</Link>} />
       <div className="mb-5 flex gap-1 border-b border-line" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium ${tab === k ? 'border-primary text-primary-ink' : 'border-transparent text-muted hover:text-fg'}`}>

@@ -95,8 +95,11 @@ export const index = asyncHandler(async (req, res) => {
     isFreeDeliveryZone: isFreeZone,
     promo: promo ? { code: promo.code, discount_type: promo.discount_type, discount_value: Number(promo.discount_value), is_free_delivery: Boolean(promo.is_free_delivery) } : null,
     savedAddresses,
+    // Coupons are applied on the checkout page (POST /api/cart-ajax select_promo / remove_promo)
+    claimedCoupons: (await mongoRepo.listClaimedCoupons(userId)).map((c) => ({ code: c.code, description: c.description, discount_type: c.discount_type, discount_value: Number(c.discount_value), is_free_delivery: Boolean(c.is_free_delivery) })),
     defaultAddress: defaultAddr?.address ?? '',
     defaultCity: defaultAddr?.city ?? '',
+    defaultRegion: defaultAddr?.region ?? '',
     defaultProvince: defaultAddr?.province ?? '',
     defaultZip: defaultAddr?.zip ?? '',
     user: user ? { first_name: user.first_name, last_name: user.last_name, email: user.email, phone: user.phone } : null,
@@ -122,6 +125,7 @@ export const store = asyncHandler(async (req, res) => {
   const paymentMethod = b.payment_method || 'cod';
   const paymentReference = String(b.payment_reference ?? '').trim();
   let { address = '', city = '', province = '', zip = '' } = b;
+  let region = String(b.region ?? '').trim().slice(0, 80);
   const deliveryNotes = b.delivery_notes || '';
 
   if (!['cod', 'gcash', 'maya', 'bank_transfer'].includes(paymentMethod)) return fail(res, 'Please select a valid payment method.');
@@ -140,7 +144,7 @@ export const store = asyncHandler(async (req, res) => {
   let isFreeZone = false;
   if (deliveryMethod === 'pickup') {
     isFreeZone = true;
-    address = city = province = zip = null;
+    address = city = province = zip = region = null;
   } else if (hasKeyword(address)) isFreeZone = true;
 
   let promo = null;
@@ -150,7 +154,7 @@ export const store = asyncHandler(async (req, res) => {
     if (!promo) {
       // Never place the order at a different total than the customer saw
       delete req.session.applied_promo;
-      return fail(res, `Coupon ${appliedPromoCode} can no longer be used (expired, used, or fully redeemed), so it was removed. Please review your total and check out again.`, '/cart', 409);
+      return fail(res, `Coupon ${appliedPromoCode} can no longer be used (expired, used, or fully redeemed), so it was removed. Please review your total and check out again.`, '/checkout', 409);
     }
   }
   const { deliveryFee, discount, total } = promoTotals(promo, subtotal, isFreeZone ? 0 : settings.deliveryFee);
@@ -188,6 +192,7 @@ export const store = asyncHandler(async (req, res) => {
         promo_code: promo ? appliedPromoCode : null,
         delivery_address: address,
         delivery_city: city,
+        delivery_region: region,
         delivery_province: province,
         delivery_zip: zip,
         delivery_notes: deliveryNotes,
@@ -215,7 +220,7 @@ export const store = asyncHandler(async (req, res) => {
   } catch (e) {
     if (e instanceof PromoError) {
       delete req.session.applied_promo;
-      return fail(res, e.message, '/cart', 409);
+      return fail(res, e.message, '/checkout', 409);
     }
     if (e instanceof StockError) return fail(res, `${e.message.replace(/\.$/, '')}. Please update the quantity in your cart.`, '/cart', 409);
     return fail(res, `Order failed: ${e.message}`, null, 500);
@@ -229,7 +234,7 @@ export const store = asyncHandler(async (req, res) => {
 
   // "Set as default delivery address"
   if (saveAsDefault) {
-    const fields = { address: String(address).trim(), city: String(city).trim(), province: String(province).trim(), zip: String(zip || '').trim() };
+    const fields = { address: String(address).trim(), city: String(city).trim(), region, province: String(province).trim(), zip: String(zip || '').trim() };
     await CustomerAddress.updateMany({ user_id: userId }, { is_default: false });
     const same = await CustomerAddress.findOne({ user_id: userId, address: fields.address, city: fields.city });
     if (same) await CustomerAddress.updateOne({ _id: same._id }, { ...fields, is_default: true });

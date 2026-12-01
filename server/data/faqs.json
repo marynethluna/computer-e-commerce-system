@@ -12,7 +12,7 @@
   {
     "category": "Orders & Payment",
     "question": "What payment methods do you accept?",
-    "answer": "Cash on Delivery (COD), GCash, Maya and Bank Transfer (BDO / BPI). For GCash and Maya, enter the 11-digit mobile number you'll pay from. Online payments are verified by our team before your order is prepared, and an online order that isn't paid within 24 hours is cancelled automatically. For store pick-up, COD means you pay at the store."
+    "answer": "Cash on Delivery (COD), GCash, Maya and Bank Transfer (BDO / BPI). For GCash and Maya, enter the 11-digit mobile number you'll pay from. With these, you pay right after placing the order: our account details appear on the checkout page, you send the amount and enter the reference number. Online payments are verified by our team before your order is prepared, and an online order that isn't paid within 24 hours is cancelled automatically. For store pick-up, COD means you pay at the store."
   },
   {
     "category": "Orders & Payment",
@@ -27,7 +27,7 @@
   {
     "category": "Orders & Payment",
     "question": "How do I use a coupon code?",
-    "answer": "Claim a coupon on the home page while logged in. It's saved in My Account → Coupons, and you apply it from your cart before checkout. Only one coupon applies per order, and some coupons have a minimum spend or an expiry date."
+    "answer": "Claim a coupon on the home page while logged in. It's saved in My Account → Coupons, and you apply it on the checkout page (Order summary → Coupon) before placing the order. Only one coupon applies per order, and some coupons have a minimum spend or an expiry date."
   },
   {
     "category": "Orders & Payment",
@@ -57,7 +57,7 @@
   {
     "category": "Delivery & Pick-Up",
     "question": "How does store pick-up work?",
-    "answer": "Choose Store Pick-Up at checkout. Pick-up is free, and orders placed by 6:00 PM are usually ready within 3 hours; later orders are ready the next day by 12:00 noon. You'll be notified when your order is “Ready for pick-up”. Bring your order number and a valid ID to our store in Paragon Village, Brgy. Cabuco, Trece Martires City (daily 9:00 AM – 8:00 PM)."
+    "answer": "Choose Store Pick-Up at checkout. Pick-up is free, and orders placed by 6:00 PM are ready 30–60 minutes after the store sees your order; later orders are ready the next morning by 10:00 AM. You'll be notified when your order is “Ready for pick-up”. Bring your order number and a valid ID to our store in Paragon Village, Brgy. Cabuco, Trece Martires City (daily 9:00 AM – 8:00 PM)."
   },
   {
     "category": "Delivery & Pick-Up",

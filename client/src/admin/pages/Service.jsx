@@ -498,7 +498,6 @@ export function LiveChat() {
     loadConvos();
   };
   const convo = convos?.find((c) => c.chat_key === active);
-  const QUICK = ['Hi! Thanks for reaching out to HEXORA TECH. How can I help with your build today?', 'Could you share your order number (e.g. HX-0421) so I can check it?', 'That part is compatible with your setup. Want me to reserve one for pick-up?', 'Your order is being prepared and will be ready for pick-up within 1–3 hours.'];
 
   return (
     <>
@@ -544,16 +543,15 @@ export function LiveChat() {
                 ))}
                 <div ref={endRef} />
               </div>
-              <div className="scrollbar-none flex gap-2 overflow-x-auto border-t border-line px-3 pt-2">
-                {QUICK.map((qk) => <button key={qk} type="button" onClick={() => setMsg(qk)} className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-muted hover:bg-raised hover:text-fg">{qk.length > 38 ? `${qk.slice(0, 38)}…` : qk}</button>)}
+              <div className="border-t border-line">
+                <div className="px-3 pt-2 empty:hidden"><PendingFiles picker={picker} /></div>
+                <form onSubmit={send} className="flex gap-2 p-3">
+                  <AttachButton picker={picker} disabled={busy} />
+                  <label htmlFor="lc-msg" className="sr-only">Message</label>
+                  <input id="lc-msg" className="field h-11 flex-1" maxLength={1000} placeholder="Type your reply…" value={msg} onChange={(e) => setMsg(e.target.value)} autoComplete="off" />
+                  <button disabled={busy || picker.busy || (!msg.trim() && !picker.files.length)} className="btn btn-primary h-11 px-4" aria-label="Send"><ArrowRight className="h-4 w-4" /></button>
+                </form>
               </div>
-              <div className="px-3 pt-2 empty:hidden"><PendingFiles picker={picker} /></div>
-              <form onSubmit={send} className="flex gap-2 p-3">
-                <AttachButton picker={picker} disabled={busy} />
-                <label htmlFor="lc-msg" className="sr-only">Message</label>
-                <input id="lc-msg" className="field h-11 flex-1" maxLength={1000} placeholder="Type your reply…" value={msg} onChange={(e) => setMsg(e.target.value)} autoComplete="off" />
-                <button disabled={busy || picker.busy || (!msg.trim() && !picker.files.length)} className="btn btn-primary h-11 px-4" aria-label="Send"><ArrowRight className="h-4 w-4" /></button>
-              </form>
             </>
           )}
         </section>

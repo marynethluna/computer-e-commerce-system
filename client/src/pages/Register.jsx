@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import AuthCard, { Alert } from './AuthCard';
-import { Field, PasswordInput, PasswordChecklist, ProvinceCitySelect } from '../components/form/Fields';
+import { Field, PasswordInput, PasswordChecklist, AddressSelect } from '../components/form/Fields';
 import { emailProblem, mobileProblem, nameProblem, passwordOk, digitsOnly } from '../lib/validators';
 import { UserIcon, PinIcon, ShieldIcon } from '../components/Icons';
 
 const FIX_MSG = 'Please complete the fields highlighted in red.';
-const EMPTY = { first_name: '', last_name: '', email: '', phone: '', street: '', city: '', province: '', zip: '', password: '', confirm_password: '' };
+const EMPTY = { first_name: '', last_name: '', email: '', phone: '', street: '', region: '', city: '', province: '', zip: '', password: '', confirm_password: '' };
 
 function validate(f) {
   const e = {};
@@ -16,6 +16,7 @@ function validate(f) {
   e.email = emailProblem(f.email);
   e.phone = mobileProblem(f.phone);
   if (!f.street.trim()) e.street = 'Enter your house number, street and barangay.';
+  if (!f.region) e.region = 'Select your region.';
   if (!f.province) e.province = 'Select your province.';
   if (!f.city) e.city = 'Select your city or municipality.';
   if (!/^\d{4}$/.test(f.zip)) e.zip = 'ZIP code must be 4 digits.';
@@ -96,15 +97,16 @@ export default function Register() {
           <Field label="House no., street & barangay" htmlFor="street" error={show('street')} quiet className="sm:col-span-2" required>
             {input('street', { placeholder: 'Blk 1 Lot 2, Paragon Village, Brgy. Cabuco', autoComplete: 'street-address', maxLength: 150 })}
           </Field>
-          <ProvinceCitySelect
+          <AddressSelect
             idPrefix="reg"
             quiet
+            region={form.region}
             province={form.province}
             city={form.city}
-            errors={{ province: show('province'), city: show('city') }}
-            onChange={({ province, city }) => {
-              setForm((f) => ({ ...f, province, city }));
-              setTouched((t) => ({ ...t, province: true, ...(city ? { city: true } : {}) }));
+            errors={{ region: show('region'), province: show('province'), city: show('city') }}
+            onChange={({ region, province, city }) => {
+              setForm((f) => ({ ...f, region, province, city }));
+              setTouched((t) => ({ ...t, region: true, ...(province ? { province: true } : {}), ...(city ? { city: true } : {}) }));
             }}
           />
           <Field label="ZIP code" htmlFor="zip" error={show('zip')} quiet required>

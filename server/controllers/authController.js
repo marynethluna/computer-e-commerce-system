@@ -59,6 +59,7 @@ export const register = asyncHandler(async (req, res) => {
   const phone = t('phone');
   const street = t('street');
   const city = t('city');
+  const region = t('region').slice(0, 80);
   const province = t('province');
   const zip = t('zip');
   const password = String(b.password ?? '');
@@ -93,7 +94,7 @@ export const register = asyncHandler(async (req, res) => {
     address: `${street}, ${city}, ${province} ${zip}`,
     password: await bcrypt.hash(password, 12),
   });
-  await CustomerAddress.create({ user_id: user._id, label: 'Default', address: street, city, province, zip, is_default: true });
+  await CustomerAddress.create({ user_id: user._id, label: 'Default', address: street, city, region, province, zip, is_default: true });
 
   res.status(201).json({
     success: true,

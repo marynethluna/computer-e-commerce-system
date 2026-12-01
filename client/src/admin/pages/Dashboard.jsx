@@ -32,10 +32,10 @@ export default function Dashboard() {
         actions={<Link to="/admin/analytics" className="btn btn-secondary h-10 px-4 text-sm">Sales analytics <ArrowRight className="h-4 w-4" /></Link>}
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard label="Today's revenue" value={money(k.todayRevenue)} icon={CashIcon} tone="success" hint={`Received & paid only · ${money(k.pendingRevenue || 0)} still pending`} />
-        <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} hint={`${k.receivedToday || 0} received today`} />
+        <StatCard label="Today's revenue" value={money(k.todayRevenue)} icon={CashIcon} tone="success" hint={`From orders completed & paid today · ${money(k.pendingRevenue || 0)} more from orders in progress`} />
+        <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} hint={`Placed today, not counting cancelled · ${k.receivedToday || 0} completed & paid today`} />
         <StatCard label="Customers" value={k.customers} icon={UsersIcon} tone="neutral" hint="Accounts" />
-        <Link to="/admin/orders?section=delivered" className="contents"><StatCard label="Pending revenue" value={money(k.pendingRevenue || 0)} icon={ClockIcon} tone="warning" hint={`${k.pendingOrders || 0} orders not yet received & paid`} /></Link>
+        <Link to="/admin/orders?section=delivered" className="contents"><StatCard label="Pending revenue" value={money(k.pendingRevenue || 0)} icon={ClockIcon} tone="warning" hint={`${k.pendingOrders || 0} order${k.pendingOrders === 1 ? '' : 's'} in progress – counted once completed & paid`} /></Link>
         <Link to="/admin/returns?status=open" className="contents"><StatCard label="Pending returns" value={k.pendingReturns} icon={ReturnIcon} tone={k.pendingReturns ? 'danger' : 'neutral'} hint="Open requests" /></Link>
       </div>
 
