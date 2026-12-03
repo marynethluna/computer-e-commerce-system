@@ -1,9 +1,12 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
+// must come before anything that compiles a model: registers the live-sync plugin on every schema
+import './services/liveEvents.js';
 import MongoStore from 'connect-mongo';
 import { connectDB } from './config/db.js';
 import { warmStoreKnowledge } from './services/storeKnowledge.js';
-import { createApp } from './app.js';
+import { createApp, SESSION_SECRET } from './app.js';
+import { attachLiveSocket } from './services/liveSocket.js';
 import { migrateOrders } from './services/orderMigration.js';
 import Payment from './models/Payment.js';
 import Refund from './models/Refund.js';
@@ -45,7 +48,8 @@ async function start() {
   });
 
   const app = createApp({ sessionStore });
-  app.listen(PORT, '0.0.0.0', () => console.log(`🚀 API ready on http://localhost:${PORT}/api`));
+  const server = app.listen(PORT, '0.0.0.0', () => console.log(`🚀 API ready on http://localhost:${PORT}/api`));
+  attachLiveSocket(server, { store: sessionStore, secret: SESSION_SECRET() }); // ws://…/api/live – real-time data sync between tabs
 }
 
 start().catch((err) => {

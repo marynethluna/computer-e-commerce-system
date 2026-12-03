@@ -115,7 +115,9 @@ export default function ChatWidget() {
   const firstScroll = useRef(true); // jump (no animation) when the panel opens
   const titleId = useId();
 
-  const visible = open && !minimized;
+  // The "Chat with us" launcher lives on the home page only ("/"). Elsewhere nothing is rendered.
+  const onHome = location.pathname === "/";
+  const visible = onHome && open && !minimized;
   // refs so async callbacks see the latest values (retry / minimize while waiting)
   const messagesRef = useRef(messages);
   const visibleRef = useRef(visible);
@@ -190,6 +192,15 @@ export default function ChatWidget() {
   useEffect(() => {
     if (!visible) firstScroll.current = true;
   }, [visible]);
+
+  // leaving the home page (e.g. a product card in the chat was tapped) closes the panel;
+  // the conversation itself is kept for this tab and is there again back on the home page
+  useEffect(() => {
+    if (!onHome) {
+      setOpen(false);
+      setMinimized(false);
+    }
+  }, [onHome]);
 
   // hand over to a person: the existing live chat (the AI conversation is kept for later)
   const talkToPerson = () => {
@@ -282,7 +293,7 @@ export default function ChatWidget() {
     inputRef.current?.focus();
   };
 
-  if (location.pathname.startsWith("/admin")) return null;
+  if (!onHome) return null;
 
   const launcherBottom = "bottom-4 sm:bottom-6";
 

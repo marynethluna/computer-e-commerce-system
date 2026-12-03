@@ -15,7 +15,7 @@ const date = (d) => (d ? new Date(d).toLocaleDateString('en-PH', { month: 'short
 export default function CouponsTab() {
   const { showToast } = useToast();
   const [tab, setTab] = useState('available');
-  const { data, error, reload } = useLoad(() => AccountAPI.coupons());
+  const { data, error, reload } = useLoad(() => AccountAPI.coupons(), [], { live: ['promotions', 'claimed_coupons', 'orders'] });
   const counts = useMemo(() => Object.fromEntries(TABS.map(([k]) => [k, (data || []).filter((c) => c.status === k).length])), [data]);
 
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;

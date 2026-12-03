@@ -7,6 +7,7 @@ import ProductCard, { ProductCardSkeleton } from '../components/ProductCard';
 import { Breadcrumb, ErrorState, EmptyState } from '../components/PageHeader';
 import { CategoryIcon, BoxIcon } from '../components/Icons';
 import NotFound from './NotFound';
+import { useLive } from '../lib/live';
 
 /**
  * Category page (legacy cpu.php, gpu.php, monitor.php, ram.php, mouse.php URLs redirect here):
@@ -25,6 +26,9 @@ export default function Category() {
     ProductsAPI.byCategory(meta.name).then(setProducts).catch((e) => setError(e.message));
   };
   useEffect(load, [cat]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(['products', 'promotions', 'reviews'], () => {
+    if (meta) ProductsAPI.byCategory(meta.name).then(setProducts).catch(() => {});
+  });
 
   const brands = useMemo(() => {
     const tally = {};

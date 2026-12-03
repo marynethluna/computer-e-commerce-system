@@ -82,7 +82,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-      {/* HEXORA AI Shopping Assistant – global floating chat (hidden inside the admin panel) */}
+      {/* HEXORA AI Shopping Assistant – floating "Chat with us" launcher, shown on the home page only */}
       <ChatWidget />
     </>
   );

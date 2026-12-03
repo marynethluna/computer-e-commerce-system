@@ -13,7 +13,7 @@ export const site = {
   year: 2026,
   // Replace with the store's real pages
   social: [
-    { label: 'Facebook', href: 'https://www.facebook.com/', icon: 'facebook' },
+    { label: 'Facebook', href: 'https://www.facebook.com/joms.gacita', icon: 'facebook' },
     { label: 'Find us on Google Maps', href: 'https://maps.app.goo.gl/JnJHTQZuSWmaJBfe8', icon: 'map' },
   ],
 };

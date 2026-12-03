@@ -1,8 +1,12 @@
 /**
- * Tiny fetch wrapper. Requests go to relative /api URLs (proxied by Vite in dev, same origin in prod),
- * so the express-session cookie is first-party – just like Laravel's session cookie.
+ * Tiny fetch wrapper. Requests go to relative /api URLs (proxied by Vite in dev, same origin in prod).
+ *
+ * Per-tab logins: instead of one shared session cookie, every tab sends its OWN session id (sessionStorage, see
+ * lib/tabSession.js) as `X-Session-Id` together with `X-Tab-Session: 1`; the server answers a new/rotated/ended
+ * session in the `X-Session-Id` response header, which is stored for this tab only.
  */
 import { getTabRole } from './tabRole';
+import { getSid, setSid, initTabSession, TAB_INSTANCE } from './tabSession';
 
 export class ApiError extends Error {
   constructor(message, status, data) {
@@ -12,13 +16,24 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, body) {
+async function send(method, url, body) {
+  const sid = getSid();
   const res = await fetch(`/api${url}`, {
     method,
-    credentials: 'include',
-    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(getTabRole() ? { 'X-Tab-Role': getTabRole() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Tab-Session': '1',
+      'X-Tab-Id': TAB_INSTANCE,
+      ...(sid ? { 'X-Session-Id': sid } : {}),
+      ...(getTabRole() ? { 'X-Tab-Role': getTabRole() } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
+  // only the answer to the CURRENT session may change it (a slow request sent before a login/logout must not undo it)
+  if (res.headers.has('X-Session-Id') && getSid() === sid) setSid(res.headers.get('X-Session-Id'));
   let data = null;
   try {
     data = await res.json();
@@ -27,6 +42,14 @@ async function request(method, url, body) {
   }
   if (!res.ok) throw new ApiError(data?.message || `Request failed (${res.status})`, res.status, data);
   return data;
+}
+
+// A duplicated browser tab starts with a copy of the other tab's session id → give it its own copy first.
+const ready = initTabSession(() => send('POST', '/session/fork', {}).then((d) => d?.sid || ''));
+
+async function request(method, url, body) {
+  await ready;
+  return send(method, url, body);
 }
 
 export const api = {
@@ -63,8 +86,6 @@ export const OrdersAPI = {
   list: () => api.get('/orders'),
   show: (orderNumber) => api.get(`/orders/${encodeURIComponent(orderNumber)}`),
   pay: (orderNumber, reference) => api.post(`/orders/${encodeURIComponent(orderNumber)}/pay`, { reference }),
-  /** Demo payment simulator – creates a SIMULATED payment that still needs admin confirmation */
-  simulatePay: (orderNumber) => api.post(`/orders/${encodeURIComponent(orderNumber)}/pay`, { simulate: true }),
   receive: (orderNumber) => api.post(`/orders/${encodeURIComponent(orderNumber)}/receive`),
   cancel: (orderNumber, reason) => api.post(`/orders/${encodeURIComponent(orderNumber)}/cancel`, { reason }),
   review: (orderNumber, data) => api.post(`/orders/${encodeURIComponent(orderNumber)}/reviews`, data),

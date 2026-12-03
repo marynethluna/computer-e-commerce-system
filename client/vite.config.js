@@ -40,11 +40,16 @@ function apiProxy() {
   return {
     target: API,
     changeOrigin: true,
+    ws: true, // /api/live – real-time sync WebSocket (server/services/liveSocket.js)
     configure(proxy) {
       const emit = proxy.emit.bind(proxy);
       proxy.emit = (event, err, req, res, ...rest) => {
         const code = err?.code || err?.errors?.[0]?.code;
-        if (event !== 'error' || !['ECONNREFUSED', 'ECONNRESET'].includes(code) || !res?.writeHead) return emit(event, err, req, res, ...rest);
+        if (event !== 'error' || !['ECONNREFUSED', 'ECONNRESET', 'EPIPE'].includes(code)) return emit(event, err, req, res, ...rest);
+        if (!res?.writeHead) {
+          res?.destroy?.(); // WebSocket upgrade while the API is down: drop it quietly – the tab reconnects by itself
+          return true;
+        }
         if (Date.now() - lastNote > 10_000) {
           lastNote = Date.now();
           console.log(`  ⏳ API not reachable at ${API} (${code}) – it is still starting/restarting, or it stopped: check the [api] lines.`);
@@ -60,7 +65,7 @@ function apiProxy() {
 }
 
 // Same toolchain as Project A (Vite + @tailwindcss/vite, Tailwind CSS v4).
-// /api is proxied to Express so the session cookie stays first-party (same as Laravel's web routes).
+// /api is proxied to Express (REST + the /api/live WebSocket); /uploads serves uploaded images.
 export default defineConfig({
   plugins: [react(), tailwindcss(), productRedirects()],
   server: {

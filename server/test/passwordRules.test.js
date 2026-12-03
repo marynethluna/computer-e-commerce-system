@@ -1,19 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { passwordProblem, isValidEmail, isMobile } from '../services/passwordRules.js';
+import { passwordProblem, passwordStrength, isValidEmail, isMobile, PASSWORD_MIN } from '../services/passwordRules.js';
 
-test('strong password passes', () => {
-  assert.equal(passwordProblem('Hexora@2026'), '');
-  assert.equal(passwordProblem('Gpu#Rtx4060'), '');
+test('only the length is required (8+ characters)', () => {
+  assert.equal(PASSWORD_MIN, 8);
+  for (const ok of ['Hexora@2026', 'Gpu#Rtx4060', 'hexora2026', 'HEXORA2026', 'abcdefgh', 'password', '12345678', 'correct horse battery']) assert.equal(passwordProblem(ok), '', ok);
+  assert.equal(passwordProblem('Ab1!xyz'), 'Password must be at least 8 characters.');
+  assert.notEqual(passwordProblem(''), '');
+  assert.notEqual(passwordProblem(undefined), '');
+  assert.equal(passwordProblem('ññññññññ'), ''); // counts characters, not bytes
 });
 
-test('weak passwords list every missing rule', () => {
-  assert.match(passwordProblem('Ab1!'), /at least 8 characters/);
-  assert.match(passwordProblem('hexora@2026'), /uppercase/);
-  assert.match(passwordProblem('HEXORA@2026'), /lowercase/);
-  assert.match(passwordProblem('Hexora@Tech'), /number/);
-  assert.match(passwordProblem('Hexora2026'), /special character/);
-  assert.notEqual(passwordProblem(''), '');
+test('strength meter: Too short → Weak → Medium → Strong', () => {
+  const lvl = (p) => passwordStrength(p).label;
+  assert.equal(lvl(''), 'Too short');
+  assert.equal(lvl('Ab1!'), 'Too short');
+  assert.equal(lvl('hexoratk'), 'Weak'); // one kind of character
+  assert.equal(lvl('hexora26'), 'Weak'); // two kinds, short
+  assert.equal(lvl('password'), 'Weak'); // common
+  assert.equal(lvl('Password1'), 'Weak'); // common, even with three kinds of characters
+  assert.equal(lvl('12345678'), 'Weak'); // sequence
+  assert.equal(lvl('aaaaaaaa'), 'Weak'); // repeated
+  assert.equal(lvl('Hexora26'), 'Medium'); // three kinds
+  assert.equal(lvl('correcthorsebattery'), 'Medium'); // long lowercase passphrase
+  assert.equal(lvl('Hexora@2026'), 'Strong'); // all four kinds, 10+ characters
+  assert.equal(lvl('Gpu#Rtx4060'), 'Strong');
+  assert.equal(lvl('mechanical keyboard 2026'), 'Strong'); // long passphrase with spaces and digits
+  const s = passwordStrength('Hexora26');
+  assert.deepEqual([s.checks.lower, s.checks.upper, s.checks.number, s.checks.symbol, s.checks.long], [true, true, true, false, false]);
 });
 
 test('email must be well-formed with alphanumerics before @', () => {

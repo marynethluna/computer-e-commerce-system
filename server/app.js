@@ -8,6 +8,10 @@ import adminRoutes from './routes/admin.js';
 import { UPLOAD_ROOT } from './helpers/uploads.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { resolveProductPath } from './services/catalogRules.js';
+import { tabSession, SESSION_NAME, SESSION_SECRET } from './middleware/tabSession.js';
+import { liveOrigin } from './services/liveEvents.js';
+
+export { SESSION_SECRET };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,7 +34,8 @@ export function createApp({ sessionStore } = {}) {
     if (origin && req.headers.origin === origin) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Access-Control-Allow-Credentials', 'true');
-      res.set('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With, X-Tab-Role, X-Tab-Session, X-Session-Id, X-Tab-Id');
+      res.set('Access-Control-Expose-Headers', 'X-Session-Id');
       res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       if (req.method === 'OPTIONS') return res.sendStatus(204);
     }
@@ -41,10 +46,13 @@ export function createApp({ sessionStore } = {}) {
   app.use(express.json({ limit: '16mb' })); // images arrive as data URLs (helpers/uploads.js) – reviews/returns carry up to 4
   app.use(express.urlencoded({ extended: true }));
 
+  // per-tab login sessions: the browser app sends its tab's session id as a header instead of sharing one cookie
+  app.use(tabSession);
+  app.use(liveOrigin); // remembers which tab made a change (services/liveEvents.js)
   app.use(
     session({
-      name: process.env.SESSION_NAME || 'luntiang_session',
-      secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
+      name: SESSION_NAME,
+      secret: SESSION_SECRET(),
       resave: false,
       saveUninitialized: false, // a session is only created once something (e.g. the cart) is stored
       rolling: true,

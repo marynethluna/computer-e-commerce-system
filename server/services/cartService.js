@@ -343,6 +343,21 @@ export async function clearCart(session, repo) {
  * On login: load the customer's saved DB cart, add the guest session cart on top
  * (quantities summed for duplicates), store in session, and sync back to the DB.
  */
+/**
+ * Signed-in customers: the saved cart (cart_items) is the source of truth, so every tab of the same customer sees the
+ * same cart – each tab has its own session (per-tab logins), but they all re-read the customer's cart from the DB.
+ */
+export async function refreshCartFromDb(session, repo) {
+  if (!session?.user_id) return;
+  const cart = normalizeCart(await repo.loadFromDb(session.user_id));
+  if (JSON.stringify(cart) !== JSON.stringify(normalizeCart(session.cart))) session.cart = cart; // only write when it changed
+  if (Array.isArray(session.selected_cart)) {
+    const ids = new Set(cart.map((i) => String(i.id)));
+    const selected = session.selected_cart.filter((k) => ids.has(String(parseKey(k).id)));
+    if (selected.length !== session.selected_cart.length) session.selected_cart = selected;
+  }
+}
+
 export async function mergeGuestCart(session, userId, guestCart, repo) {
   const existing = normalizeCart(await repo.loadFromDb(userId)); // CartHelper::loadFromDb
   for (const g of normalizeCart(guestCart)) {

@@ -81,6 +81,7 @@ export const listReturns = asyncHandler(async (req, res) => {
   const q = {};
   if (RETURN_STATUSES.includes(status)) q.status = status;
   if (status === 'open') q.status = { $in: OPEN_RETURN_STATUSES };
+  if (status === 'done') q.status = { $in: ['refunded', 'completed'] };
   if (search) q.$or = [{ request_number: rx(search) }, { order_number: rx(search) }, { customer_name: rx(search) }, { product_name: rx(search) }];
   const [rows, counts] = await Promise.all([ReturnRequest.find(q).sort({ updated_at: -1 }).limit(300).lean(), ReturnRequest.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }])]);
   const [orders, refundRows] = await Promise.all([
@@ -97,7 +98,7 @@ export const listReturns = asyncHandler(async (req, res) => {
     }),
   });
 });
-/** POST /api/admin/returns/:id/:action – review | request_info | approve | reject | receive | refund_start | refund_complete | complete */
+/** POST /api/admin/returns/:id/:action – resolve | reject (the admin panel's one-step flow); legacy: review | request_info | approve | receive | refund_start | refund_complete | complete */
 export const returnAction = asyncHandler(async (req, res) => {
   const { request, message } = await returnFlow(req.params.id, await adminActor(req), req.params.action, req.body || {});
   res.json({ success: true, message, request });

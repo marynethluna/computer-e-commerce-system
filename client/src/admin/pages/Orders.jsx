@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AdminAPI } from '../../lib/api';
 import { useLoad } from '../../lib/useLoad';
+import { useLive } from '../../lib/live';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { imgSrc } from '../../lib/format';
@@ -57,7 +58,7 @@ function nextStep(o) {
     case 'pending':
       if (o.payment_status === 'verifying') return ['Verify payment', 'accent'];
       if (!cleared(o)) return ['Awaiting payment', 'muted'];
-      return o.stock && !o.stock.ok ? ['Insufficient stock', 'danger'] : ['Confirm order', 'accent'];
+      return o.stock && !o.stock.ok ? ['Insufficient stock', 'danger'] : ['Start preparing', 'accent'];
     case 'preparing':
       return o.preparation?.inventory_verified_at && o.preparation?.packed_at ? ['Mark ready to ship', 'accent'] : ['Update preparation', 'accent'];
     case 'ready_to_ship':
@@ -88,7 +89,7 @@ export default function Orders() {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
-  const { data, error, reload } = useLoad(() => AdminAPI.orders({ section, method, payment, flag, search: debounced, page }), [section, method, payment, flag, debounced, page], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.orders({ section, method, payment, flag, search: debounced, page }), [section, method, payment, flag, debounced, page], { admin: true, live: ['orders', 'payments', 'refunds', 'return_requests'] });
   // Deep links from notifications / dashboard: /admin/orders?search=HX-… opens that order.
   const urlSearch = params.get('search') || '';
   const autoOpened = useRef('');
@@ -242,6 +243,10 @@ function OrderPanel({ id, onClose, onChanged }) {
   useEffect(() => {
     AdminAPI.order(id).then(setO).catch((e) => setErr(e.message));
   }, [id]);
+  // the customer pays / cancels / confirms receipt, or another admin acts → refresh the open panel
+  useLive(['orders', 'payments', 'refunds', 'return_requests'], () => {
+    if (!busy) AdminAPI.order(id).then(setO).catch(() => {});
+  });
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && !modal) onClose();
@@ -324,9 +329,8 @@ function OrderPanel({ id, onClose, onChanged }) {
               </div>
               <Box title={`Payment records (${(o.payments || []).length})`}>
                 <PaymentRecords payments={o.payments} admin empty={<p className="text-sm text-muted">No payment submitted yet.</p>} />
-                <p className="mt-2 text-[11px] text-muted">No payment gateway is connected: payments are verified manually against the store accounts. Records marked <b>SIMULATED</b> come from the demo simulator and involve no real money.</p>
               </Box>
-              {(o.shipment?.tracking_number || o.tracking_events?.length > 0) && <Box title="Shipping & tracking"><TrackingTimeline order={o} /></Box>}
+              {(o.shipment?.tracking_number || o.tracking_events?.length > 0) && <Box title="Shipping & tracking"><TrackingTimeline order={o} compact /></Box>}
               {o.status === 'cancelled' && (
                 <Box title="Cancellation" tone="border-danger/30 bg-danger-soft">
                   <div className="text-sm">
@@ -460,13 +464,11 @@ function NextStep({ o, act, busy, open }) {
       </Box>
     );
 
-  const pendingPay = (o.payments || []).find((p) => p.status === 'pending');
   let main = null;
   if (o.status === 'pending') {
     if (o.payment_status === 'verifying')
       main = (
         <Box title="Verify payment" tone="border-accent-soft-line bg-accent-soft">
-          {pendingPay?.simulated && <p className="mb-2 rounded-lg border border-dashed border-warning px-3 py-2 text-xs text-warning"><b>SIMULATED payment</b> from the demo simulator – no money was moved. Approve it only for testing.</p>}
           <p className="mb-3 text-sm">Check your {PAY_LABEL[o.payment_method]} account for <b>{money(o.total)}</b> with reference <span className="font-mono font-semibold">{o.payment_reference}</span>{o.payment_account ? <> from <span className="font-mono">{o.payment_account}</span></> : null}.</p>
           <div className="flex flex-wrap gap-2">
             {b('payment', 'Payment received', () => act('payment', { decision: 'verify' }))}
@@ -482,18 +484,15 @@ function NextStep({ o, act, busy, open }) {
       );
     else
       main = (
-        <Box title="New order – confirm or reject" tone="border-accent-soft-line bg-accent-soft">
+        <Box title="New order" tone="border-accent-soft-line bg-accent-soft">
           {o.stock && !o.stock.ok ? (
-            <p className="mb-3 flex items-start gap-2 text-sm text-danger"><AlertIcon className="mt-0.5 h-4 w-4 shrink-0" /> Not enough stock to fulfil this order. Restock the product(s) or reject the order with a reason.</p>
+            <p className="mb-3 flex items-start gap-2 text-sm text-danger"><AlertIcon className="mt-0.5 h-4 w-4 shrink-0" /> Not enough stock to fulfil this order. Restock the product(s) or cancel the order with a reason.</p>
           ) : (
-            <p className="mb-3 text-sm">{o.payment_method === 'cod' ? (o.delivery_method === 'pickup' ? 'Pay at store – collect ' + money(o.total) + ' when the customer picks it up.' : 'Cash on Delivery – collect ' + money(o.total) + ' on delivery.') : 'Payment verified.'} {o.stock?.held ? 'The stock is already reserved for this order.' : 'Confirming deducts the stock.'} The order moves to Preparing.</p>
+            <p className="mb-3 text-sm">{o.payment_method === 'cod' ? (o.delivery_method === 'pickup' ? 'Pay at store – collect ' + money(o.total) + ' when the customer picks it up.' : 'Cash on Delivery – collect ' + money(o.total) + ' on delivery.') : 'Payment verified.'} {o.stock?.held ? 'The stock is already reserved for this order.' : 'Starting deducts the stock.'} Tap Start preparing when you begin working on it.</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => act('confirm', {}, { ask: { title: `Confirm ${o.order_number}?`, message: 'The stock is committed to this order and the customer is notified that you are preparing it.', confirmText: 'Confirm order' } })} disabled={Boolean(busy) || (o.stock && !o.stock.ok)} className="btn btn-accent h-9 px-4 text-sm">
-              <CheckIcon className="h-4 w-4" /> {busy === 'confirm' ? 'Saving…' : 'Confirm order'}
-            </button>
-            <button type="button" onClick={() => open('cancel')} disabled={Boolean(busy)} className="btn btn-danger-outline h-9 px-4 text-sm">
-              <CloseIcon className="h-4 w-4" /> Reject order
+            <button type="button" onClick={() => act('confirm', {}, { ask: { title: `Start preparing ${o.order_number}?`, message: 'The order moves to Preparing, the stock is committed to it and the customer is notified.', confirmText: 'Start preparing' } })} disabled={Boolean(busy) || (o.stock && !o.stock.ok)} className="btn btn-accent h-9 px-4 text-sm">
+              <CheckIcon className="h-4 w-4" /> {busy === 'confirm' ? 'Saving…' : 'Start preparing'}
             </button>
           </div>
         </Box>
@@ -556,10 +555,10 @@ function NextStep({ o, act, busy, open }) {
     <div className="space-y-3">
       {blocks}
       {main}
-      {canCancel && o.cancel_request?.status !== 'pending' && !(o.status === 'pending' && cleared(o) && o.payment_status !== 'verifying') && (
+      {canCancel && o.cancel_request?.status !== 'pending' && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-danger/25 px-4 py-3">
-          <p className="text-xs text-muted">{o.status === 'pending' ? 'Can’t accept this order? Reject it with a reason – the customer is notified and the stock is released.' : 'Need to stop this order? The customer is notified, stock is restored and any payment is refunded.'}</p>
-          <button type="button" onClick={() => open('cancel')} disabled={Boolean(busy)} className="btn btn-danger-outline h-9 shrink-0 px-4 text-sm"><CloseIcon className="h-4 w-4" /> {o.status === 'pending' ? 'Reject order' : 'Cancel order'}</button>
+          <p className="text-xs text-muted">Need to stop this order? Cancel it with a reason – the customer is notified, stock is released and any payment is refunded.</p>
+          <button type="button" onClick={() => open('cancel')} disabled={Boolean(busy)} className="btn btn-danger-outline h-9 shrink-0 px-4 text-sm"><CloseIcon className="h-4 w-4" /> Cancel order</button>
         </div>
       )}
     </div>
@@ -626,12 +625,12 @@ function ActionModal({ kind, o, onClose, act, busy }) {
 
   const CFG = {
     cancel: {
-      title: o.status === 'pending' ? `Reject ${o.order_number}` : `Cancel ${o.order_number}`,
-      cta: o.status === 'pending' ? 'Reject order' : 'Cancel order',
+      title: `Cancel ${o.order_number}`,
+      cta: 'Cancel order',
       danger: true,
       run: () => {
         const reason = f.reason === 'Other' ? f.other.trim() : f.reason;
-        if (!reason || reason.length < 5) return setErr('A reason is required (shown to the customer).');
+        if (!reason) return setErr(f.reason === 'Other' ? 'Type the reason (shown to the customer).' : 'A reason is required (shown to the customer).');
         return act('cancel', { reason });
       },
     },
@@ -775,7 +774,7 @@ function ActionModal({ kind, o, onClose, act, busy }) {
                 <span><span className="font-medium">Cash of {money(o.total)} collected</span><span className="block text-xs text-muted">Tick only if the courier confirmed the collection. Otherwise confirm it later – the payment stays pending until then.</span></span>
               </label>
             )}
-            <p className="text-xs text-muted">Shown to the customer as a manual update.</p>
+            <p className="text-xs text-muted">The customer sees this update in their order tracking.</p>
           </>
         )}
         {k === 'ship' && (

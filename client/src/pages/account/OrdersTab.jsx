@@ -52,7 +52,7 @@ function StatusLine({ o, now }) {
       o.status === 'pending'
         ? 'Waiting for the seller to confirm your order.'
         : o.status === 'preparing'
-          ? `Seller accepted your order and is preparing it${p.packed_at ? ' · items packed' : p.inventory_verified_at ? ' · stock checked, packing now' : ''}.`
+          ? `Seller is preparing your order${p.packed_at ? ' · items packed' : p.inventory_verified_at ? ' · stock checked, packing now' : ''}.`
           : 'Packed and ready – waiting for courier pick-up.';
     return (
       <div className="space-y-1.5">
@@ -177,8 +177,8 @@ export default function OrdersTab() {
   const tab = TAB_KEYS.includes(params.get('tab')) ? params.get('tab') : legacy || 'all';
   const [q, setQ] = useState('');
   const now = useNow();
-  const { data: orders, setData, error, reload } = useLoad(() => OrdersAPI.list());
-  const { data: returns, reload: reloadReturns } = useLoad(() => SupportAPI.returns());
+  const { data: orders, setData, error, reload } = useLoad(() => OrdersAPI.list(), [], { live: ['orders', 'payments', 'refunds', 'return_requests', 'reviews'] });
+  const { data: returns, reload: reloadReturns } = useLoad(() => SupportAPI.returns(), [], { live: ['return_requests', 'refunds', 'orders'] });
 
   const replace = (o) => o && setData((list) => list.map((x) => (x.order_number === o.order_number ? o : x)));
   const onReturnCreated = () => {

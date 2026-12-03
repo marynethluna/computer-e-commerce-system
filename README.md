@@ -44,7 +44,7 @@ mern-app/
 │   └── test/                  ← node:test unit tests for the cart + review logic (no DB needed)
 │
 └── client/                    ← React 19 + Vite 6 + Tailwind CSS v4 (@tailwindcss/vite)
-    ├── vite.config.js         ← proxies /api → Express (same-origin session cookie)
+    ├── vite.config.js         ← proxies /api (REST + /api/live WebSocket) → Express
     ├── index.html             ← meta, favicons, no-flash theme script (runs before React)
     ├── public/brand           ← HEXORA logo + mark (light/dark), favicons, app icons
     ├── public/images/products ← product, hero (light + dark) & payment images
@@ -55,7 +55,7 @@ mern-app/
         ├── lib/format.js      ← money/peso formatting, image fallback, brand + stock helpers
         ├── context/           ← ThemeContext (light/dark), SessionContext (user + cart badge),
         │                        ToastContext, ConfirmContext
-        ├── components/ChatWidget.jsx ← "Chat with us" → HEXORA AI assistant (POST /api/chat/ask)
+        ├── components/ChatWidget.jsx ← "Chat with us" (home page only) → HEXORA AI assistant (POST /api/chat/ask)
         ├── components/        ← Layout, Header, ThemeToggle, Logo, Footer, HomeHero, ProductCard,
         │                        Rating (stars), ProductReviews, AddToCartButton, CategoryGrid, PromoBanner, CouponSection,
         │                        HowItWorks, PageHeader (breadcrumb/section/empty/error), Icons…
@@ -163,7 +163,6 @@ STORE_MAYA=09123654789
 STORE_BANK_NAME=BDO Unibank
 STORE_BANK_ACCOUNT=0012 3456 7890
 PAYMENT_RETRY_HOURS=12
-PAYMENT_SIMULATION=true
 ```
 
 Generate a strong `SESSION_SECRET`:
@@ -175,7 +174,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | --- | --- |
 | `MONGODB_URI` | Atlas connection (products, users, cart_items, coupons, orders **and sessions**) |
 | `PORT` | Express port (the Vite dev proxy expects `5000`) |
-| `SESSION_SECRET` | Signs the session cookie (equivalent of Laravel `APP_KEY`) |
+| `SESSION_SECRET` | Signs the session ids (per-tab `X-Session-Id` header and the classic cookie; equivalent of Laravel `APP_KEY`) |
 | `SESSION_NAME` / `SESSION_LIFETIME` / `COOKIE_SECURE` | Same role as Laravel `config/session.php` |
 | `DELIVERY_FEE` / `FREE_DELIVERY_KEYWORD` | Project A's ₱50 fee and the free-delivery zone (default "Paragon Village", the store's subdivision) |
 | `CLIENT_ORIGIN` | Only needed if you serve the React app from a different origin without the proxy |
@@ -186,7 +185,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | `LOW_STOCK_ALERT` | Admin gets a *Low stock* notification when an order leaves a product at or below this level (default 5) |
 | `STORE_ACCOUNT_NAME`, `STORE_GCASH`, `STORE_MAYA`, `STORE_BANK_NAME`, `STORE_BANK_ACCOUNT` | Account details shown in the customer's **Pay now** dialog |
 | `PAYMENT_RETRY_HOURS` | After the seller rejects a payment reference, the customer gets this many hours to resubmit (default 12) |
-| `PAYMENT_SIMULATION` | `true` (default) shows a **Simulate payment** button so you can test the GCash / Maya / bank flow without real money. Simulated records are labelled SIMULATED everywhere. Set it to `false` for a live store |
+| `PAYMENT_SIMULATION` *(optional, testing only)* | Default `false`. The Pay now dialog has no simulator any more – customers pay and press **Submit payment**. `true` only lets automated API tests send `{ simulate: true }` to `/api/orders/:n/pay` |
 | `MESSAGE_WEBHOOK_URL` *(optional)* | Where **back-in-stock alerts and password-reset codes** (email / SMS) are delivered. While it is unset and `NODE_ENV` is not `production`, *Forgot password* runs in **demo mode** and shows the 6-digit code on screen. Each message is POSTed as JSON `{ id, channel: "email"\|"sms", to, subject, body, link, kind }` – point it at your email/SMS provider or a small relay (Zapier/Make, Semaphore, SendGrid, Twilio…). When unset, messages are only kept in the `outbound_messages` collection with status **logged** and visible to the admin |
 | `MESSAGE_WEBHOOK_TOKEN` *(optional)* | Sent as `Authorization: Bearer …` to the webhook |
 | `PUBLIC_URL` *(optional)* | Public address of the store (e.g. `https://hexoratech.ph`) so alert messages contain a full product link |
@@ -223,12 +222,35 @@ Open **http://localhost:5173** for the store and **http://localhost:5173/admin/l
 
 **Admin login (created by `npm run seed`):** `admin@hexoratech.ph` / `Hexora@2026`. Change the password under *Admin → My profile* after your first login.
 
-**Customer and admin in the same browser – different tabs.** You can be signed in as a customer in one tab and as the admin in another tab at the same time, but the admin panel can never be opened from the customer's tab:
-- A tab where the store is used while signed in as a customer becomes a *customer tab* (remembered per tab in `sessionStorage`, see `client/src/lib/tabRole.js`). Typing any `/admin/...` address in that tab – including `/admin/login` – shows **403 Access denied** with *Back to store* / *My account*.
-- Open the admin panel in its own tab (e.g. a new tab → `/admin/login`). That tab becomes an *admin tab*.
-- **Vice versa:** in an admin tab the store is view-only. The customer-only pages – `/account/...`, `/orders`, `/orders/:number`, `/checkout`, `/cart`, `/login`, `/register`, password reset – show **403 Access denied** with *Back to admin panel* / *Browse products*, and the header shows an *Admin panel* button instead of the customer's account menu, bell and cart (the chat bubble is hidden too). Product, category and info pages stay open.
-- The server enforces it too: every API call carries the tab's role (`X-Tab-Role`), and `/api/admin/*` calls (and admin login) from a customer tab return **403**. In the other direction, customer APIs (account, orders, checkout, addresses, notifications, coupons, returns, reviews, cart, live chat, customer login/register/password reset) called from an admin tab return **403** (`middleware/customerAuth.js`). Without an admin session the admin API is 401 as before, so nobody gets in without the admin password.
-- Logging out of one side keeps the other: customer logout keeps the admin signed in, admin logout keeps the customer signed in. When the customer logs out, that tab stops being a customer tab; when the admin logs out, the admin tab becomes a normal store tab again.
+**Password policy (customers and admin).** The only rule is **at least 8 characters**. Uppercase, lowercase, numbers and special characters are **not** required. Any 8+ character password is accepted, including spaces and emoji (length counts characters, not bytes).
+- **Same rule everywhere:** customer registration, *My Account → Profile → Change password*, *Forgot password* (step 3) and *Admin → My profile*. The server rejects shorter passwords with `422 "Password must be at least 8 characters."` The server rule is in `server/services/passwordRules.js`, and `client/src/lib/validators.js` is an exact copy of it, so the form and the API always agree.
+- **Live strength meter** (`PasswordStrength` in `client/src/components/form/Fields.jsx`): a 3-bar meter that updates as you type. It shows **Weak** (red, 1 bar), **Medium** (amber, 2 bars) or **Strong** (green, 3 bars), plus the required *At least 8 characters* line and optional tip chips (uppercase, lowercase, number, symbol or space, 12+ characters). The tips are suggestions only, never requirements.
+- **How strength is scored:** 1 point for each kind of character used (lowercase, uppercase, number, symbol/space), +1 at 12+ characters, +1 at 16+. **Strong** = 5+ points, or all 4 kinds at 10+ characters. **Medium** = 3–4 points. Everything else is **Weak**. Common passwords (`password`, `12345678`, `Password1`…), a single repeated character and simple sequences (`abcdefgh`, `87654321`) are always **Weak**. They are still allowed, but the meter warns about them. Examples: `hexora26` Weak · `Hexora26` Medium · `Hexora@2026` Strong · `mechanical keyboard 2026` Strong.
+- **Existing accounts keep working:** passwords are still bcrypt-hashed and nothing is re-hashed or reset. Older passwords created under the previous 5-rule policy log in as before.
+
+**Independent logins per browser tab.** Every tab has its **own** login session. You can be the admin in one tab, Juan in a second tab and another customer in a third tab, all in the same browser at the same time. Logging in, logging out or switching account in one tab never changes another tab.
+- **How:** instead of one shared session cookie, the React app keeps the tab's session id in `sessionStorage`, which is separate for each tab and survives a reload of that tab (`client/src/lib/tabSession.js`). It sends the id on every API call as `X-Session-Id` together with `X-Tab-Session: 1`. On the server, `middleware/tabSession.js` hands that id to express-session and returns new, rotated or ended sessions in the `X-Session-Id` response header, so the browser never stores a shared session cookie. Each tab is simply its own document in the `sessions` collection. Signing, the 120-minute rolling lifetime, regenerate-on-login and destroy-on-logout are unchanged.
+- **One account per tab:** signing in as the admin in a tab ends a customer login in **that** tab only, and vice versa.
+- **New tab = signed out.** Log in there with any account. **Duplicate tab** (which copies `sessionStorage`) is detected through `BroadcastChannel`, and the copy gets its **own** session (`POST /api/session/fork`). It starts as the same account, and after that the two tabs are independent.
+- **Closing a tab** ends its login. The session stays in the store until it expires.
+- **The same customer in two tabs shares one cart:** a signed-in customer's cart is re-read from `cart_items` on every cart/checkout/session call.
+- **Scripts, Postman and curl** (requests without `X-Tab-Session`) keep using the classic cookie, so nothing changes for them.
+- **The admin/customer tab guard still applies:** a tab used as a customer can't open `/admin/...` (403 Access denied), and a tab used as the admin can't use customer-only pages. It is enforced on the server through `X-Tab-Role` and `client/src/lib/tabRole.js`.
+
+**Real-time sync between tabs, browsers and users.** Logins are per tab, but **data is shared and live**: when a customer places an order, it appears in every open admin tab (Orders list and counters, Dashboard, Analytics, notification bell) within about half a second, with no refresh. In the other direction, when the store prepares, ships or refunds an order, the customer's *My Purchases* and order page update by themselves.
+- **Server:** a global Mongoose plugin (`server/services/liveEvents.js`, imported first in `server.js`) turns every write into a small change event (`orders`, `products`, `refunds`, `live_chat_messages`, …). Writes inside a transaction are announced after it ends. `server/services/liveSocket.js` pushes the event names over a WebSocket at `/api/live` (the `ws` package).
+- **Who gets an event:**
+  - Admin tabs get everything.
+  - Customer tabs get public catalog changes (stock, prices, promos, reviews, FAQs) plus changes to **their own** orders, returns, refunds, cart, coupons, notifications and chat.
+  - Guest tabs get catalog changes.
+  - The tab that made the change is skipped (`X-Tab-Id`), because it already updated itself.
+- **Events carry no data.** A tab that receives one re-loads what it shows through the normal REST API with its own session, so permissions are always enforced by the API.
+- **Client:** `client/src/lib/live.js` keeps one socket per tab, re-authenticates it on login/logout, and reconnects with back-off. After a reconnect every page re-syncs once.
+  - Pages subscribe with `useLoad(fn, deps, { live: ['orders', …] })` or `useLive(topics, reload)`. These re-loads are quiet: no spinner, and if one fails the current data stays on screen.
+  - Hidden tabs wait and re-load when you switch back to them.
+  - The live chat and the bells still poll slowly as a fallback.
+- **Why WebSockets:** browsers allow only ~6 HTTP/1.1 connections per host, so several tabs each holding a Server-Sent-Events stream would block normal requests. The Vite proxy forwards the socket (`ws: true` in `client/vite.config.js`).
+- **More than one API instance:** events are in-memory in one API process. With several instances, feed `publish()` from MongoDB change streams or Redis pub/sub.
 
 Running them separately also works:
 ```bash
@@ -251,7 +273,7 @@ Set `NODE_ENV=production` and `COOKIE_SECURE=true` when you deploy behind HTTPS.
 
 ### Tests
 ```bash
-npm test           # 75 unit tests: cart rules, review eligibility, password rules, order + return lifecycle,
+npm test           # 80 unit tests: cart rules, review eligibility, password length + strength rules, order + return lifecycle,
                    # promo limits, refund state machine, refundable amounts, the out-of-stock / discontinued
                    # catalogue rules and the AI assistant (input limits, relevance threshold, embedding text/hash,
                    # error mapping, rate limiter, Gemini SDK against an offline mock) – no DB or API key required
@@ -274,19 +296,19 @@ Pending confirmation → Preparing → Ready to ship → Shipped → In transit 
 |---|---|---|
 | To Pay | Online-payment orders not yet verified | **Pay now** (store account, deadline countdown, reference no.), **Cancel**. The same Pay now step opens on the checkout page right after *Place order & pay*; *Pay later* leaves the order here |
 | To Ship | Paid or COD orders the seller is confirming, preparing or packing | Seller progress; **Cancel** while pending, otherwise **Request cancellation** (the seller approves or declines) |
-| To Receive | Shipped, in transit, out for delivery and **delivered** orders, or pick-up orders that are ready | Courier, tracking no., ETA; **Track order** (Shipped → In transit → Out for delivery → Delivered). **Order received** appears only once the order is *Out for delivery* or *Delivered* (pick-up: *Ready*); a delivered order shows when it will be confirmed automatically |
+| To Receive | Shipped, in transit, out for delivery and **delivered** orders, or pick-up orders that are ready | Courier, tracking no., ETA; **Track order** (Shipped → In transit → Out for delivery → Delivered); the timeline shows each update's stage, time, location and note, with no "manual update" labels). **Order received** appears only once the order is *Out for delivery* or *Delivered* (pick-up: *Ready*); a delivered order shows when it will be confirmed automatically |
 | To Review | Confirmed (completed) orders with unrated items | **Rate**: stars, text, up to 3 photos. One review per item; the order leaves the tab once every item is rated |
-| Returns | Return / refund requests | Submit within 7 days of the receipt confirmation (the order shows *Return or refund until …*; the button is disabled afterwards) (reason, description, 1–4 photos), follow the 10 statuses, reply to the seller, enter the return tracking no. |
+| Returns | Return / refund requests | Submit within 7 days of the receipt confirmation (the order shows *Return or refund until …*; the button is disabled afterwards) (reason, description, 1–4 photos), follow the request (*Request submitted* → *Refunded* / *Replacement sent*, or *Rejected*) |
 
 | Admin section | Seller actions |
 |---|---|
-| New | Verify or reject a submitted payment · **Confirm** (blocked when stock is short) · **Reject** with a reason |
+| New | Verify or reject a submitted payment · new orders wait here until the admin taps **Start preparing** (blocked when stock is short). There is no Accept/Reject step – **Cancel order** (reason required, any length) is available until shipment |
 | Preparing | Checklist: *Inventory verified* → *Packed* → **Ready to ship**; progress notes |
 | Ready to ship | **Arrange shipment** (courier, tracking no. – digits only, 4–12, e.g. `784512369014` – details, ETA, entered manually) → **Mark shipped** only at handover. Pick-up orders: **Mark picked up** |
 | Shipped | **Add tracking update**: only the next valid stages are offered (an order already *In transit* cannot be set to In transit again), with a location and note |
 | Delivered | Delivery date, who confirmed it, review and return status, full history |
 | Cancelled | Reason, date, who cancelled, stock restored, refund (process, then complete with a reference) |
-| Returns & refunds | Start review · Request info · Approve (item must come back, or refund only) · Reject (reason required) · Confirm item received (optional restock) · Process refund → Complete refund (reference required) · Close |
+| Returns & refunds | **One step:** **Approve & refund** (amount, method and the refund reference, optional *put the returned unit back into stock*) – or **Approve – replacement sent** – or **Reject** (reason required). Filters: Pending · Completed · Rejected · All |
 
 **Inventory:** stock updates automatically the moment an order is placed – it is reserved at checkout, inside the same transaction as the order, with a `stock ≥ qty` guard, so the store never oversells. Confirmation commits that reservation without deducting a second time. A cancellation or expiry releases exactly what was taken, and only once. A returned item that is received in resellable condition goes back into stock once. Bundles use `stock_multiplier` and `stock_product_id`.
 
@@ -300,6 +322,10 @@ Pending confirmation → Preparing → Ready to ship → Shipped → In transit 
 **Background jobs** (`server/services/orderJobs.js`, every 60 s and before the admin order list loads) expire unpaid orders, complete pick-up orders that are already picked up and paid (including ones marked before this rule existed), and auto-confirm delivered orders after `AUTO_COMPLETE_DAYS`.
 
 **Revenue** (dashboard and analytics) only counts orders that are **completed** (received by the customer, or picked up and paid at the store) **and paid** (`paid` or `partially_refunded`), net of completed refunds, dated by the receipt confirmation. Everything else that is not cancelled appears as **Pending revenue**.
+
+**KPI cards and their counters.** The explanations under the cards appear on hover (or keyboard focus), so every card is the same height. *Orders placed* / *Orders today* counts orders created in the period, not counting cancelled ones, and its hover text splits **that same set** into *completed & paid*, *in progress* and *refunded*, so the parts always add up to the number on the card (`placedBreakdown` in `dashboardController.js`). *Revenue* says how many orders were **received & paid in the period**. That count goes by the receipt date, so it can include an order placed before the period started.
+
+**Export CSV** (Sales analytics) downloads one Excel-friendly file for the selected range (`client/src/admin/reportCsv.js`: UTF-8 with BOM, money as plain numbers in PHP). It contains report info and the revenue rule, a **Summary** with the same numbers as the cards (including the completed / in-progress / refunded split of *Orders placed*), a **daily or monthly breakdown** with a TOTAL row that matches the summary, and sections for best sellers, sales by category (with share %), delivery vs pick-up and low-selling products. "Item sales" columns are unit price × quantity, before delivery fees, coupons and refunds.
 
 **Logs:** each order keeps `status_history` (status, time, who) and `activity` (payments, packing, tracking, cancellation requests, refunds and return decisions). Customers see staff entries as "HEXORA TECH". Return requests keep their own decision `history`.
 
@@ -340,7 +366,7 @@ The product **edit** form shows stock read-only, so a stale form can never overw
 
 ### Payments (`payments` collection)
 - GCash, Maya and bank transfer: the order waits under **To Pay** until the customer submits a reference. The seller then verifies it (*Payment received*) or rejects it, and a rejected customer gets `PAYMENT_RETRY_HOURS` to resubmit.
-- **There is no payment gateway.** Payments are checked manually against the store accounts. With `PAYMENT_SIMULATION=true`, the Pay now dialog has a *Simulate payment* button that creates a `SIM-…` reference marked **SIMULATED** for the customer and the admin. Typed references can't start with `SIM-`.
+- **There is no payment gateway.** Payments are checked manually against the store accounts: the customer sends the money, types the reference and presses **Submit payment**; the admin verifies it. Typed references can't start with `SIM-` (reserved for old test records).
 - **COD is not marked paid on delivery.** Delivered COD orders appear under *Needs attention → COD to collect* until the admin uses **Confirm COD collected** (you can also tick "COD collected" on the Delivered tracking update).
 
 ### Refunds (`refunds` collection)
@@ -369,7 +395,7 @@ The rules live in `server/services/catalogRules.js` (pure functions, unit-tested
 
 **Back-in-stock alerts.** `POST /api/products/:id/notify` stores one waiting alert per product and contact. Guests can subscribe; logged-in customers get the email pre-filled and also receive a bell notification. As soon as the item can be ordered again – immediately after an admin edit or stock adjustment, and within a minute for stock released by cancellations, expired payments or return restocks (background job) – each waiting shopper is messaged **once** (alerts are claimed atomically so two servers never double-send). If the product is discontinued instead, waiting shoppers are told so, with a link to the replacement. Admin → Products → *Stock & ledger* lists every alert with its delivery status, and the products table shows how many shoppers are waiting.
 
-**Deactivating a product.** Admin → Products → Edit → Availability → **Deactivate** (applies when you save), or the power button in the products list. The product is hidden from the storefront but kept in past orders, and you can **Reactivate** it anytime. The admin panel no longer offers *Discontinued*; products that were discontinued earlier are shown as *Inactive* (their old links still redirect), and **Reactivate** puts them back on sale.
+**Deactivating a product.** Admin → Products → Edit → Status → **Deactivate** (applies when you save). The products list has no power button any more (only Restock, Edit and Delete). The product is hidden from the storefront but kept in past orders, and you can **Reactivate** it anytime. The admin panel no longer offers *Discontinued*; products that were discontinued earlier are shown as *Inactive* (their old links still redirect), and **Reactivate** puts them back on sale.
 
 **301 redirects.** Express answers `GET /product/:slug` with a real HTTP 301 (production, single server). The Vite dev and preview servers do the same through the `productRedirects()` plugin in `client/vite.config.js`, and the React page also follows the redirect returned by the API for in-app navigation.
 
@@ -386,7 +412,7 @@ Every order carries a real **estimated delivery** (`order.eta`). It is worked ou
 
 \* Trece Martires, General Trias, Tanza, Naic, Indang, Amadeo, Dasmariñas.
 
-- **Preferred time slot:** the slot's end time replaces 8:00 PM. A slot that ends less than 2 hours from now moves to the next day; checkout labels it "(tomorrow)".
+- **Preferred delivery time** was removed from checkout. Old orders that have one keep it (shown in the admin order drawer) and their ETA still uses it.
 - **Store pick-up:** ready 30–60 minutes after the store sees the order (`pickupPrepMinutes`): before 9 AM → ready by 10:00 AM; until 6 PM → within 60 min (rounded up to the quarter hour); later → tomorrow 10:00 AM.
 - **When the clock starts:** COD and pick-up count from placing the order. GCash, Maya and bank transfer count from **payment submission**: an unpaid online order shows a live "pay now for same-day…" preview, and `submitPayment` re-times the ETA. If the date changes, it logs an `eta_updated` activity.
 - **Where it shows:**
@@ -419,6 +445,7 @@ Restocking is part of the Products page; there is no separate Restocking page (`
    - Every redemption and every claim that is still usable holds one slot. When all slots are held, the code disappears from the home page and further claims get "fully claimed". A claim that expires unused (see *Claimed validity*) frees its slot.
    - Checkout takes the slot atomically inside the order transaction, so two customers can never get the last one.
    - If an order that used a code is **cancelled**, the code is given back: the slot is freed and the customer's coupon becomes usable again if it has not expired. This is logged on the order.
+   - **Fully redeemed → inactive automatically.** When the last use is redeemed, the code is switched off (`is_active: false`, `auto_inactive: true`) and shows *Inactive · fully redeemed*. If a use is given back (cancelled order), or the admin raises *Max uses* and saves, it switches on again. A code the admin paused by hand stays paused.
    - If a code becomes unusable after it was applied (expired, paused or limit lowered), checkout stops with a message, removes the coupon and reloads the checkout page instead of charging a different total.
 4. The admin table's **Usage** column shows "*N claimed · N used*", a progress bar of used ÷ Max uses, and what is left: "*2 of 3 still claimable*", "*Limit of 1 reached · all used*", "*Limit of 5 reached · 2 claimed, not used yet*" or "*No usage limit*", plus *Fully claimed* / *Fully redeemed* badges.
 
@@ -436,7 +463,7 @@ Restocking is part of the Products page; there is no separate Restocking page (`
 
 ## AI Shopping Assistant (Gemini RAG + Atlas Vector Search)
 
-The **"Chat with us"** button (bottom-right on every store page) opens the HEXORA AI assistant. It recommends products **from the live catalogue only**, answers store questions from the system's own facts and FAQs, and answers general tech questions briefly. **Talk to a person** in the assistant hands over to the existing live chat. It works by *Retrieval-Augmented Generation (RAG)*:
+The **"Chat with us"** button (bottom-right, **on the home page only**) opens the HEXORA AI assistant. It is not shown on any other page (products, cart, checkout, account, FAQ, admin…). Leaving the home page closes the panel, but the conversation is kept for that tab and is there again when you come back to the home page. The human **Live chat** (Contact page, My Account) is separate and still available everywhere it was before. It recommends products **from the live catalogue only**, answers store questions from the system's own facts and FAQs, and answers general tech questions briefly. **Talk to a person** in the assistant hands over to the existing live chat. It works by *Retrieval-Augmented Generation (RAG)*:
 
 ```
 shopper question ──► gemini-embedding-001 (3072-dim query vector)
@@ -619,6 +646,8 @@ After that, new and edited products are embedded automatically. `npm run seed` r
 | POST | `/api/auth/login` | `{ login: email or 11-digit mobile, password, redirect?: 'cart' }`, merges the guest cart |
 | GET/POST | `/api/auth/logout` | Destroys the session |
 | GET | `/api/session` | `{ isLoggedIn, user, cartCount, recentSearches }` |
+| POST | `/api/session/fork` | Duplicated tab → `{ sid }`: its own copy of the session (per-tab logins) |
+| WS | `/api/live` | Real-time sync: send `{ type: 'auth', sid, tab }`, receive `{ type: 'change', topics: [...] }` |
 | GET | `/api/checkout?sel[]=19&sel[]=25` | 🔒 Selected items summary (stores `selected_cart`), saved addresses (`defaultRegion` …), applied `promo` and `claimedCoupons` |
 | POST | `/api/checkout` | 🔒 Places the order (transaction), decrements stock, uses the coupon, keeps unselected items in the cart. Address fields: `address`, `region`, `province`, `city`, `zip` (stored as `delivery_region` …) |
 | GET | `/api/orders`, `/api/orders/:orderNumber` | 🔒 Own orders only. Each includes `tab`, `actions`, `shipment`, `tracking_events`, `payment_deadline`, `payment_accounts`, `reviewed_product_ids`, `returns` |
@@ -650,7 +679,7 @@ After that, new and edited products are embedded automatically. `npm run seed` r
 | GET | `/api/account/coupons` | 🔒 Claimed coupons with their expiry |
 | POST | `/api/auth/forgot` | `{ login: email or 09XXXXXXXXX }`. Always answers with the same generic message. Sends a 6-digit code + a reset link (`/reset-password?token=…`) by email, plus SMS when a mobile number was entered. Codes expire in 15 min, are single-use, lock after 5 wrong tries, max 3 requests per 15 min; only SHA-256 hashes are stored. Demo mode adds `demo_code` |
 | POST | `/api/auth/reset/verify` | `{ login, code }` or `{ token }` |
-| POST | `/api/auth/reset` | New password (same rules as registration, must differ from the current one). Signs out every session and emails a "password changed" notice |
+| POST | `/api/auth/reset` | New password (same rule as registration: 8+ characters, must differ from the current one). Signs out every session and emails a "password changed" notice |
 | GET/POST/PUT/DELETE | `/api/addresses[/:id]`, POST `/api/addresses/:id/default` | 🔒 Address book |
 | GET | `/api/faqs` | Public FAQ list (managed in the admin panel) |
 | GET/POST | `/api/feedback/options`, `/api/feedback` | Store feedback (guests allowed) |
@@ -676,7 +705,7 @@ After that, new and edited products are embedded automatically. `npm run seed` r
 | Promo codes | GET/POST `/promotions` · PUT/DELETE `/promotions/:id` |
 | Reviews | GET `/reviews?rating=&replied=yes\|no&search=` · PUT `/reviews/:id` (reply) · DELETE `/reviews/:id` |
 | Notifications | GET `/notifications?filter=unread\|order\|return\|chat\|feedback` · POST `/notifications/:id/read` · POST `/notifications/read-all` · DELETE `/notifications/:id` |
-| Returns | GET `/returns?status=open\|<status>&search=` · POST `/returns/:id/:action`: `review`, `request_info {note}`, `approve {require_return, instructions, note}`, `reject {note}`, `receive {restock, note}`, `refund_start {amount, method}`, `refund_complete {reference}`, `complete {note}` |
+| Returns | GET `/returns?status=open\|done\|rejected\|<status>&search=` · POST `/returns/:id/:action`: **`resolve {reference, amount?, method?, restock?, note?}`** (refund/return: approve + refund paid + completed in one step; replacement: approved & sent) · `reject {note}`. Older step actions (`review`, `approve`, `receive`, `refund_start`, `refund_complete`, `complete`) still work for requests created before |
 | Live chat | GET `/live-chat` · GET/POST/DELETE `/live-chat/:key` |
 | Feedback | GET `/feedback?rating=&subject=&search=` · DELETE `/feedback/:id` |
 | FAQs | GET/POST `/faqs` · PUT/DELETE `/faqs/:id` |
@@ -715,7 +744,9 @@ Every product has an explicit `brand` field (for the 30 originals it is set in `
 | `MONGODB_URI is missing or still contains placeholders` | Edit `server/.env` (section 3.5). |
 | `MongooseServerSelectionError` / timeout | Your IP isn't whitelisted (3.3), or you're on a network that blocks port 27017. |
 | `bad auth : authentication failed` | Wrong DB user or password, or special characters not URL-encoded. |
-| Cart empties on every request | The browser isn't sending the session cookie: use the Vite proxy (`/api`) rather than calling `http://localhost:5000` directly from the browser. |
+| Cart empties on every request | The tab's session id isn't reaching the API: use the Vite proxy (`/api`) rather than calling `http://localhost:5000` directly from the browser, and make sure `sessionStorage` isn't blocked. |
+| A new tab asks me to log in | By design: every tab has its own login (see *Independent logins per browser tab*). Use *Duplicate tab* to start a tab as the same account. |
+| Pages don't update live | The `/api/live` WebSocket can't connect. Restart `npm run dev` after updating (the Vite proxy needs `ws: true`), run `npm install` in `server` (the `ws` package), and if you use a reverse proxy, let it forward WebSocket upgrades on `/api/live`. |
 | Windows: `An Application Control policy has blocked this file … rollup.win32-x64-msvc.node` (`ERR_DLOPEN_FAILED`) | Windows **Smart App Control** (or a school/work security policy) blocks unsigned native `.node` binaries. The client now uses **WebAssembly builds** of Rollup, esbuild and LightningCSS (`overrides` in `client/package.json`), and Tailwind falls back to `@tailwindcss/oxide-wasm32-wasi`, so no native binary is needed. If you installed before this fix, delete `client/node_modules` **and** `client/package-lock.json`, then run `npm install --prefix client` again. The line `ExperimentalWarning: WASI is an experimental feature` is harmless. |
 | Windows: `error:1C8000BA:Provider routines::entropy source strength too weak` (`ERR_OSSL_ENTROPY_SOURCE_STRENGTH_TOO_WEAK`) at `esbuild\wasm_exec.js`, then `failed to load config` | On some Windows setups a freshly started Node process can't seed OpenSSL's random generator, and esbuild's WebAssembly build needs random bytes immediately. `client/scripts/vite.cjs` (used by `npm run dev/build/preview`) preloads `client/scripts/random-fallback.cjs` into Vite and esbuild. If `crypto.getRandomValues()` throws this error, it fills **bundler hash seeds** with `Math.random()`. The Express server never loads it, so sessions and passwords keep using secure randomness. Always start the client with `npm run dev`, not `npx vite`. Using Node **24 LTS** instead of Node 26 is another way around it. |
 | Checkout fails with `Transaction numbers are only allowed on a replica set member or mongos` | Checkout saves the order, stock and coupon in one **transaction**, which needs a replica set. **Atlas clusters (including the free M0) are replica sets**, so this only happens if you point `MONGODB_URI` at a plain local `mongod`. Use Atlas, or start your local server as a single-node replica set (`mongod --replSet rs0`, then `rs.initiate()`). |

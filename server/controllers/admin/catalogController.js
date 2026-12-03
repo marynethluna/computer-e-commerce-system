@@ -6,7 +6,7 @@ import { reservedMap, recordAdjustment, adjustStock, StockError } from '../../se
 import { adminActor } from '../../services/orderService.js';
 import Promotion from '../../models/Promotion.js';
 import ClaimedCoupon from '../../models/ClaimedCoupon.js';
-import { heldSlots, isLimited } from '../../services/promoService.js';
+import { heldSlots, isLimited, syncFullyRedeemed } from '../../services/promoService.js';
 import { asyncHandler } from '../../helpers/asyncHandler.js';
 import { saveDataUrl, removeUpload } from '../../helpers/uploads.js';
 import { LOW_STOCK } from './dashboardController.js';
@@ -262,6 +262,7 @@ export const deleteProduct = asyncHandler(async (req, res) => {
 
 /* ───────────── Promotions ───────────── */
 export const listPromotions = asyncHandler(async (_req, res) => {
+  await syncFullyRedeemed(); // fully redeemed codes show as switched off (also fixes codes redeemed before this rule)
   const [rows, claims] = await Promise.all([
     Promotion.find().sort({ created_at: -1 }),
     ClaimedCoupon.aggregate([{ $group: { _id: '$promotion_id', claimed: { $sum: 1 }, used: { $sum: { $cond: [{ $ifNull: ['$used_at', false] }, 1, 0] } } } }]),
@@ -292,15 +293,20 @@ export const createPromotion = asyncHandler(async (req, res) => {
   const [data, err] = readPromo(req.body || {});
   if (err) return fail(res, err);
   if (await Promotion.exists({ code: data.code })) return fail(res, 'That code already exists.');
-  res.status(201).json({ success: true, message: `Promo ${data.code} created.`, promotion: await Promotion.create(data) });
+  const created = await Promotion.create(data);
+  res.status(201).json({ success: true, message: `Promo ${data.code} created.`, promotion: created });
 });
 export const updatePromotion = asyncHandler(async (req, res) => {
   const [data, err] = readPromo(req.body || {});
   if (err) return fail(res, err);
   if (await Promotion.exists({ code: data.code, _id: { $ne: req.params.id } })) return fail(res, 'That code already exists.');
-  const promotion = await Promotion.findByIdAndUpdate(req.params.id, data, { new: true });
+  // The admin's choice wins (clears an automatic switch-off) – then the Max uses rule is applied again
+  let promotion = await Promotion.findByIdAndUpdate(req.params.id, { ...data, auto_inactive: false }, { new: true });
   if (!promotion) return fail(res, 'Promotion not found', 404);
-  res.json({ success: true, message: `Promo ${promotion.code} updated.`, promotion });
+  await syncFullyRedeemed({ _id: promotion._id });
+  promotion = await Promotion.findById(promotion._id);
+  const off = promotion.auto_inactive ? ' It stays inactive because all its Max uses are redeemed – raise Max uses to reopen it.' : '';
+  res.json({ success: true, message: `Promo ${promotion.code} updated.${off}`, promotion });
 });
 export const deletePromotion = asyncHandler(async (req, res) => {
   const p = await Promotion.findByIdAndDelete(req.params.id);

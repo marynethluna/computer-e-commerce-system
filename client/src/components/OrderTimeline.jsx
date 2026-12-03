@@ -57,17 +57,43 @@ export default function OrderTimeline({ order, compact = false }) {
   );
 }
 
-/** Courier tracking: Shipped → In transit → Out for delivery → Delivered + event log (manual updates by the store). */
-export function TrackingTimeline({ order }) {
+/**
+ * Courier tracking: Shipped → In transit → Out for delivery → Delivered + event log.
+ * `compact` – used under the main OrderTimeline (order detail pages): shows only what the main stepper does not
+ * (courier, tracking no., shipped / estimated date and the courier events) – no second stepper or status.
+ */
+export function TrackingTimeline({ order, compact = false }) {
   const sh = order.shipment || {};
   const current = TRACK_STEPS.indexOf(['completed'].includes(order.status) ? 'delivered' : order.status);
   const events = [...(order.tracking_events || [])].reverse();
+  if (compact) {
+    const eta = order.delivered_at ? null : sh.estimated_delivery ? fmtDate(sh.estimated_delivery, false) : orderEta(order)?.text;
+    return (
+      <div className="space-y-4">
+        <dl className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-subtle p-4 text-sm sm:grid-cols-3">
+          <div><dt className="text-xs text-muted">Courier</dt><dd className="font-medium">{sh.courier || '—'}</dd></div>
+          <div><dt className="text-xs text-muted">Tracking no.</dt><dd className="font-mono font-medium">{sh.tracking_number || '—'}</dd></div>
+          {eta ? <div><dt className="text-xs text-muted">Estimated delivery</dt><dd className="font-medium">{eta}</dd></div> : sh.shipped_at ? <div><dt className="text-xs text-muted">Shipped</dt><dd className="font-medium">{fmtDate(sh.shipped_at, false)}</dd></div> : null}
+        </dl>
+        {events.length > 0 && (
+          <ul className="space-y-0 border-l-2 border-line pl-5">
+            {events.map((e, i) => (
+              <li key={i} className="relative pb-4 last:pb-0">
+                <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-surface ${i === 0 ? 'bg-accent' : 'bg-line'}`} />
+                <p className={`text-sm font-medium ${i === 0 ? 'text-fg' : 'text-muted'}`}>{STATUS_META[e.stage]?.label || e.stage}{e.note ? ` – ${e.note}` : ''}</p>
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                  <span>{fmtDate(e.at)}</span>
+                  {e.location && <span className="inline-flex items-center gap-1"><PinIcon className="h-3 w-3" /> {e.location}</span>}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
-      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="rounded border border-line bg-raised px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-muted">Manual updates</span>
-        Tracking details are entered by HEXORA TECH from the courier’s waybill – this store has no live courier integration. Check the courier’s own site with the tracking number for real-time status.
-      </p>
       <dl className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-subtle p-4 text-sm sm:grid-cols-4">
         <div><dt className="text-xs text-muted">Courier</dt><dd className="font-medium">{sh.courier || '—'}</dd></div>
         <div><dt className="text-xs text-muted">Tracking no.</dt><dd className="font-mono font-medium">{sh.tracking_number || '—'}</dd></div>
@@ -97,7 +123,6 @@ export function TrackingTimeline({ order }) {
               <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                 <span>{fmtDate(e.at)}</span>
                 {e.location && <span className="inline-flex items-center gap-1"><PinIcon className="h-3 w-3" /> {e.location}</span>}
-                <span className="text-[10px] uppercase tracking-wider text-faint">{e.source === 'courier_api' ? 'Courier feed' : 'Manual update'}</span>
               </p>
             </li>
           ))}

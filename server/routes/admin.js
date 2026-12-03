@@ -65,7 +65,7 @@ r.delete('/notifications/:id', svc.deleteNotification);
 
 
 r.get('/returns', svc.listReturns);
-r.post('/returns/:id/:action', svc.returnAction); // review | request_info | approve | reject | receive | refund_start | refund_complete | complete
+r.post('/returns/:id/:action', svc.returnAction); // resolve | reject (one-step flow) · legacy: review | request_info | approve | receive | refund_start | refund_complete | complete
 
 r.get('/live-chat', svc.chatConversations);
 r.get('/live-chat/:key', svc.chatThread);

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { useChat } from '../../context/ChatContext';
+import ChatConversation from '../../components/ChatConversation';
+import { SupportAPI } from '../../lib/api';
 import FeedbackForm from '../../components/support/FeedbackForm';
 import { TabHeader } from './AccountLayout';
 import { BoxIcon, ChatIcon, StarIcon, ArrowRight, ChevronRight } from '../../components/Icons';
@@ -51,14 +52,39 @@ export default function SupportTab() {
 }
 
 /* ───────── Live chat ───────── */
+/** No conversation yet → “Start live chat” button. Once a conversation exists (or is started) the thread shows in its place. */
 function ChatCard() {
-  const chat = useChat();
+  const [state, setState] = useState('loading'); // loading | empty | chat
+  useEffect(() => {
+    let alive = true;
+    SupportAPI.chat('')
+      .then((d) => alive && setState(d.messages?.length ? 'chat' : 'empty'))
+      .catch(() => alive && setState('empty'));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (state === 'loading') return <div className="card h-[520px] animate-pulse" aria-busy="true" aria-label="Loading chat" />;
+  if (state === 'chat') {
+    return (
+      <div className="card flex h-[560px] max-h-[75vh] flex-col overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary"><ChatIcon className="h-[18px] w-[18px]" /></span>
+          <div>
+            <h2 className="text-sm font-semibold">Chat with a PC specialist</h2>
+            <p className="text-xs text-muted">Daily 9:00 AM – 8:00 PM · saved to your account</p>
+          </div>
+        </div>
+        <ChatConversation autoFocus />
+      </div>
+    );
+  }
   return (
     <div className="card flex flex-col items-center px-6 py-12 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft text-primary"><ChatIcon className="h-7 w-7" /></span>
       <h2 className="mt-4 text-lg font-semibold">Chat with a PC specialist</h2>
       <p className="mt-1 max-w-md text-sm text-muted">Ask about compatibility, stock, your order or warranty. We're online daily from 9:00 AM to 8:00 PM, and your conversation is saved to your account.</p>
-      <button type="button" onClick={chat.open} className="btn btn-primary mt-6 h-11 px-6">Start live chat <ArrowRight className="h-4 w-4" /></button>
+      <button type="button" onClick={() => setState('chat')} className="btn btn-primary mt-6 h-11 px-6">Start live chat <ArrowRight className="h-4 w-4" /></button>
     </div>
   );
 }

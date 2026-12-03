@@ -15,6 +15,7 @@ import {
   StarIcon, ChatIcon, TrashIcon, EditIcon, PlusIcon, OrdersIcon, WrenchIcon, ReturnIcon, MailIcon, BellIcon, CheckIcon, ArrowRight, ChevronDown,
 } from '../../components/Icons';
 import { useChatFiles, AttachButton, PendingFiles, MessageFiles } from '../../components/ChatAttachments';
+import { subscribeLive } from '../../lib/live';
 
 const useDebounced = (v, ms = 300) => {
   const [d, setD] = useState(v);
@@ -34,7 +35,7 @@ export function Reviews() {
   const [replied, setReplied] = useState('');
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
-  const { data, error, reload } = useLoad(() => AdminAPI.reviews({ rating, replied, search: q }), [rating, replied, q], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.reviews({ rating, replied, search: q }), [rating, replied, q], { admin: true, live: 'reviews' });
   const [replying, setReplying] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -150,7 +151,7 @@ export function Notifications() {
   const { refreshUnread } = useAdmin();
   const navigate = useNavigate();
   const [filter, setFilter] = useState('');
-  const { data, setData, error } = useLoad(() => AdminAPI.notifications({ filter, limit: 100 }), [filter], { admin: true });
+  const { data, setData, error } = useLoad(() => AdminAPI.notifications({ filter, limit: 100 }), [filter], { admin: true, live: 'notifications' });
 
   const open = async (n) => {
     if (!n.is_read) {
@@ -210,38 +211,28 @@ export function Notifications() {
   );
 }
 
-/* ═════════════════════════ Returns & refunds (lifecycle) ═════════════════════════ */
-const R_TABS = [['open', 'Open'], ['submitted', 'New'], ['under_review', 'Under review'], ['awaiting_shipment', 'Awaiting item'], ['in_transit', 'In transit'], ['returned', 'Received'], ['refund_processing', 'Refund processing'], ['refunded', 'Refunded'], ['completed', 'Completed'], ['rejected', 'Rejected'], ['', 'All']];
+/* ═════════════════════════ Returns & refunds (one-step decision) ═════════════════════════ */
+const R_TABS = [['open', 'Pending'], ['done', 'Completed'], ['rejected', 'Rejected'], ['', 'All']];
 const R_OPEN = OPEN_RETURN;
+const R_DONE = ['refunded', 'completed'];
 const R_TYPE = { refund: 'Refund only', return: 'Return & refund', replacement: 'Replacement' };
 const wantsMoney = (r) => ['refund', 'return'].includes(r.request_type);
 
-/** What the store can do next for a request (mirrors server/services/returnLifecycle.js). */
-function returnNext(r) {
-  switch (r.status) {
-    case 'submitted': return ['Review', 'accent'];
-    case 'under_review': return r.info_request?.message && !r.info_request?.responded_at ? ['Waiting for customer', 'muted'] : ['Decide', 'accent'];
-    case 'awaiting_shipment': return ['Waiting for item', 'muted'];
-    case 'in_transit': return ['Confirm received', 'accent'];
-    case 'approved': return r.require_return ? ['Waiting for item', 'muted'] : wantsMoney(r) ? ['Process refund', 'accent'] : ['Complete', 'accent'];
-    case 'returned': return wantsMoney(r) ? ['Process refund', 'accent'] : ['Complete', 'accent'];
-    case 'refund_processing': return ['Complete refund', 'accent'];
-    case 'refunded': return ['Close request', 'accent'];
-    default: return ['View', 'muted'];
-  }
-}
+/** Open requests need one decision: approve (refund paid / replacement sent) or reject. */
+const returnNext = (r) => (R_OPEN.includes(r.status) ? ['Decide', 'accent'] : ['View', 'muted']);
 
 export function Returns() {
   const [params, setParams] = useSearchParams();
   const status = params.has('status') ? params.get('status') : params.get('search') ? '' : 'open';
   const [search, setSearch] = useState(params.get('search') || '');
   const q = useDebounced(search);
-  const { data, error, reload } = useLoad(() => AdminAPI.returns({ status, search: q }), [status, q], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.returns({ status, search: q }), [status, q], { admin: true, live: ['return_requests', 'refunds'] });
   const [viewingId, setViewingId] = useState(null);
   const viewing = data?.requests.find((r) => r.id === viewingId) || null;
   const count = (k) => {
     if (!data) return undefined;
     if (k === 'open') return R_OPEN.reduce((n, s) => n + (data.counts[s] || 0), 0);
+    if (k === 'done') return R_DONE.reduce((n, s) => n + (data.counts[s] || 0), 0);
     if (k === '') return Object.values(data.counts).reduce((a, b) => a + b, 0);
     return data.counts[k];
   };
@@ -259,7 +250,7 @@ export function Returns() {
 
   return (
     <>
-      <PageTitle title="Returns & refunds" text="Review evidence, approve or reject, receive items and release refunds. Every decision is logged and shown to the customer." />
+      <PageTitle title="Returns & refunds" text="Check the evidence, then approve (refund or replacement) or reject – one step. Every decision is logged and shown to the customer." />
       <div className="card mb-4 p-2">
         <Tabs value={status} onChange={(v) => setParams({ status: v }, { replace: true })} items={R_TABS.map(([k, l]) => [k, l, count(k)])} />
       </div>
@@ -290,8 +281,8 @@ export function Returns() {
 
 function ReturnDetail({ r, onClose, onChanged }) {
   const { showToast } = useToast();
-  const [form, setForm] = useState(null); // which action form is open
-  const [f, setF] = useState({ note: '', instructions: '', require_return: r.request_type !== 'refund', restock: r.product_condition !== 'Damaged', amount: String(r.line_total || ''), method: r.payment_method === 'cod' ? 'cash' : REFUND_METHODS[r.payment_method] ? r.payment_method : 'gcash', reference: '' });
+  const [form, setForm] = useState(null); // 'resolve' | 'reject'
+  const [f, setF] = useState({ note: '', restock: r.request_type !== 'refund' && r.product_condition !== 'Damaged', amount: String(r.line_total || ''), method: r.payment_method === 'cod' ? 'cash' : REFUND_METHODS[r.payment_method] ? r.payment_method : 'gcash', reference: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -315,29 +306,18 @@ function ReturnDetail({ r, onClose, onChanged }) {
   };
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const photos = [...(r.photos || []), ...(r.damage_photo_path && !(r.photos || []).includes(r.damage_photo_path) ? [r.damage_photo_path] : [])];
-  const waitingInfo = r.info_request?.message && !r.info_request?.responded_at;
+  const open = R_OPEN.includes(r.status);
+  const money_ = wantsMoney(r) && r.status !== 'refunded';
+  const refundStarted = Boolean(r.refund && r.refund.status !== 'completed');
   const btn = (key, label, cls = 'btn-accent') => <button type="button" onClick={() => { setErr(''); setForm(key); }} disabled={busy} className={`btn h-9 px-4 text-sm ${cls} ${form === key ? 'ring-2 ring-accent' : ''}`}>{label}</button>;
-
-  const actions = [];
-  if (r.status === 'submitted') actions.push(<button key="rv" type="button" onClick={() => run('review')} disabled={busy} className="btn btn-secondary h-9 px-4 text-sm">Start review</button>);
-  if (['submitted', 'under_review'].includes(r.status)) actions.push(btn('approve', 'Approve'), btn('reject', 'Reject', 'btn-danger-outline'), btn('request_info', 'Request info', 'btn-secondary'));
-  if (['awaiting_shipment', 'in_transit'].includes(r.status)) actions.push(btn('receive', 'Confirm item received'));
-  if (wantsMoney(r) && (r.status === 'returned' || (r.status === 'approved' && !r.require_return))) actions.push(btn('refund_start', 'Process refund'));
-  if (r.status === 'refund_processing') actions.push(btn('refund_complete', 'Complete refund'));
-  if (r.status === 'refunded' || (!wantsMoney(r) && (r.status === 'returned' || (r.status === 'approved' && !r.require_return)))) actions.push(btn('complete', r.request_type === 'replacement' ? 'Replacement sent – complete' : 'Close request'));
+  const approveLabel = money_ ? 'Approve & refund' : r.request_type === 'replacement' ? 'Approve – replacement sent' : 'Approve & close';
 
   const submitForm = () => {
     const note = f.note.trim();
-    if (form === 'approve') return run('approve', { note, require_return: f.require_return, instructions: f.instructions.trim() });
     if (form === 'reject') return note.length < 5 ? setErr('A reason is required (at least 5 characters).') : run('reject', { note });
-    if (form === 'request_info') return note.length < 5 ? setErr('Tell the customer what you need (at least 5 characters).') : run('request_info', { note });
-    if (form === 'receive') return run('receive', { note, restock: f.restock });
-    if (form === 'refund_start') return run('refund_start', { amount: f.amount, method: f.method });
-    if (form === 'refund_complete') return /^[A-Za-z0-9-]{4,60}$/.test(f.reference.trim()) ? run('refund_complete', { reference: f.reference.trim() }) : setErr('Enter the refund transaction reference.');
-    if (form === 'complete') return run('complete', { note });
-    return null;
+    if (money_ && !/^[A-Za-z0-9-]{4,60}$/.test(f.reference.trim())) return setErr('Enter the refund transaction reference (4–60 letters or digits).');
+    return run('resolve', { note, restock: f.restock, ...(money_ ? { reference: f.reference.trim(), amount: f.amount, method: f.method } : {}) });
   };
-  const FORM_CTA = { approve: 'Approve request', reject: 'Reject request', request_info: 'Send request', receive: 'Confirm received', refund_start: 'Start refund', refund_complete: 'Mark refunded', complete: 'Complete request' };
 
   return (
     <Modal open onClose={onClose} size="max-w-3xl" title={`${r.request_number} · ${R_TYPE[r.request_type] || r.request_type}`}
@@ -368,41 +348,28 @@ function ReturnDetail({ r, onClose, onChanged }) {
         {r.received_at && <p className="text-success">Item received {dt(r.received_at)}{r.restocked_qty ? ` · ${r.restocked_qty} unit(s) restocked` : ' · not restocked'}</p>}
         {r.refund && <RefundRecords refunds={[r.refund]} admin />}
 
-        {actions.length > 0 ? (
+        {open ? (
           <div className="rounded-xl border border-accent-soft-line bg-accent-soft p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-accent-ink">Actions</p>
-            {waitingInfo && <p className="mb-3 text-sm text-muted">You can still decide now, or wait for the customer’s reply.</p>}
-            <div className="flex flex-wrap gap-2">{actions}</div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-accent-ink">Decision</p>
+            <div className="flex flex-wrap gap-2">{btn('resolve', approveLabel)}{btn('reject', 'Reject', 'btn-danger-outline')}</div>
             {form && (
               <div className="mt-4 space-y-3 rounded-lg border border-line bg-surface p-4">
-                {form === 'approve' && (
-                  <>
-                    <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--hx-accent)]" checked={f.require_return} onChange={set('require_return')} /><span><span className="font-medium">Customer must send the item back</span><span className="block text-xs text-muted">Untick for refund-only cases (e.g. missing item, low-value defect).</span></span></label>
-                    {f.require_return && <textarea className="field min-h-[70px]" maxLength={1000} placeholder="Return instructions (leave empty for the standard store drop-off / shipping instructions)" value={f.instructions} onChange={set('instructions')} aria-label="Return instructions" />}
-                    <textarea className="field min-h-[60px]" maxLength={1000} placeholder="Message to the customer (optional)" value={f.note} onChange={set('note')} aria-label="Message" />
-                  </>
-                )}
-                {['reject', 'request_info', 'complete'].includes(form) && (
-                  <textarea className="field min-h-[80px]" maxLength={1000} autoFocus placeholder={form === 'reject' ? 'Reason shown to the customer (required)' : form === 'request_info' ? 'e.g. Please send a photo of the serial number sticker and a short video of the issue.' : 'Note (optional), e.g. replacement shipped via J&T 1234567'} value={f.note} onChange={set('note')} aria-label="Note" />
-                )}
-                {form === 'receive' && (
-                  <>
-                    <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--hx-accent)]" checked={f.restock} onChange={set('restock')} /><span><span className="font-medium">Put {r.quantity || 1} unit(s) back into stock</span><span className="block text-xs text-muted">Untick if the item is damaged or defective and cannot be resold.</span></span></label>
-                    <textarea className="field min-h-[60px]" maxLength={1000} placeholder="Inspection note (optional)" value={f.note} onChange={set('note')} aria-label="Inspection note" />
-                  </>
-                )}
-                {form === 'refund_start' && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block"><span className="mb-1 block font-medium">Amount (max {money(r.line_total)})</span><input type="number" min="1" step="0.01" max={r.line_total} className="field" value={f.amount} onChange={set('amount')} /></label>
+                {form === 'resolve' && money_ && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label className="block"><span className="mb-1 block font-medium">Amount (max {money(r.line_total)})</span><input type="number" min="1" step="0.01" max={r.line_total} className="field" value={f.amount} onChange={set('amount')} disabled={refundStarted} /></label>
                     <label className="block"><span className="mb-1 block font-medium">Refund to</span>
-                      <select className="field" value={f.method} onChange={set('method')}>{Object.entries(REFUND_METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                      <select className="field" value={f.method} onChange={set('method')} disabled={refundStarted}>{Object.entries(REFUND_METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     </label>
+                    <label className="block"><span className="mb-1 block font-medium">Refund reference</span><input className="field font-mono uppercase" maxLength={60} autoFocus placeholder="e.g. 1009223456789" value={f.reference} onChange={(e) => setF((x) => ({ ...x, reference: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="Refund reference" /></label>
                   </div>
                 )}
-                {form === 'refund_complete' && <input className="field font-mono uppercase" maxLength={60} autoFocus placeholder="Refund transaction reference" value={f.reference} onChange={(e) => setF((x) => ({ ...x, reference: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="Refund reference" />}
+                {form === 'resolve' && r.request_type !== 'refund' && !r.restocked_qty && (
+                  <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--hx-accent)]" checked={f.restock} onChange={set('restock')} /><span><span className="font-medium">Item was returned – put {r.quantity || 1} unit(s) back into stock</span><span className="block text-xs text-muted">Untick if the item is damaged / not resellable, or was not sent back.</span></span></label>
+                )}
+                <textarea className="field min-h-[70px]" maxLength={1000} placeholder={form === 'reject' ? 'Reason shown to the customer (required)' : 'Message to the customer (optional)'} value={f.note} onChange={set('note')} aria-label={form === 'reject' ? 'Reason' : 'Message'} />
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => setForm(null)} className="btn btn-secondary h-9 px-3 text-sm">Cancel</button>
-                  <button type="button" onClick={submitForm} disabled={busy} className={`btn h-9 px-4 text-sm ${form === 'reject' ? 'bg-danger text-white hover:opacity-90' : 'btn-accent'}`}>{busy ? 'Saving…' : FORM_CTA[form]}</button>
+                  <button type="button" onClick={submitForm} disabled={busy} className={`btn h-9 px-4 text-sm ${form === 'reject' ? 'bg-danger text-white hover:opacity-90' : 'btn-accent'}`}>{busy ? 'Saving…' : form === 'reject' ? 'Reject request' : approveLabel}</button>
                 </div>
               </div>
             )}
@@ -441,8 +408,12 @@ export function LiveChat() {
   const loadConvos = useCallback(() => AdminAPI.chats().then(setConvos).catch(() => setConvos((c) => c || [])), []);
   useEffect(() => {
     loadConvos();
-    const t = setInterval(loadConvos, 8000);
-    return () => clearInterval(t);
+    const t = setInterval(loadConvos, 20000); // fallback – the live channel announces new messages
+    const off = subscribeLive((topics) => (!topics || topics.has('live_chat_messages')) && loadConvos());
+    return () => {
+      clearInterval(t);
+      off();
+    };
   }, [loadConvos]);
 
   // Thread: full load on switch, then poll for new messages every 4 s
@@ -463,10 +434,12 @@ export function LiveChat() {
       }
     };
     pull(true);
-    const t = setInterval(() => pull(false), 4000);
+    const t = setInterval(() => pull(false), 15000); // fallback – the live channel announces new messages
+    const off = subscribeLive((topics) => (!topics || topics.has('live_chat_messages')) && pull(false));
     return () => {
       alive = false;
       clearInterval(t);
+      off();
     };
   }, [active]);
   useEffect(() => {
@@ -569,7 +542,7 @@ export function Feedback() {
   const [subject, setSubject] = useState('');
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
-  const { data, error, reload } = useLoad(() => AdminAPI.feedback({ rating, subject, search: q }), [rating, subject, q], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.feedback({ rating, subject, search: q }), [rating, subject, q], { admin: true, live: 'feedback' });
   const remove = async (f) => {
     if (!(await confirm({ title: 'Delete this feedback?', confirmText: 'Delete', danger: true }))) return;
     try {
@@ -641,7 +614,7 @@ const FAQ_CATS = ['Orders & Payment', 'Delivery & Pick-Up', 'Warranty & Returns'
 export function Faqs() {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const { data, error, reload } = useLoad(() => AdminAPI.faqs(), [], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.faqs(), [], { admin: true, live: 'faqs' });
   const [editing, setEditing] = useState(null);
   const [f, setF] = useState({ question: '', answer: '', category: FAQ_CATS[0], sort_order: 0 });
   const [err, setErr] = useState('');

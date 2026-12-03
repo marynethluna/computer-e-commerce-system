@@ -24,7 +24,7 @@ const MOVE = {
 
 export function StockModal({ product, onClose, onChanged, onRestock }) {
   const { showToast } = useToast();
-  const { data, error, reload } = useLoad(() => AdminAPI.stockHistory(product.id), [product.id], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.stockHistory(product.id), [product.id], { admin: true, live: ['stock_movements', 'products', 'restocks'] });
   const [form, setForm] = useState({ qty: '', note: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -123,7 +123,7 @@ const newKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math
 
 export function RestockModal({ product, onClose, onDone }) {
   const { showToast } = useToast();
-  const { data } = useLoad(() => AdminAPI.restockMonitor({ level: 'all', product_id: product.id }), [product.id], { admin: true });
+  const { data } = useLoad(() => AdminAPI.restockMonitor({ level: 'all', product_id: product.id }), [product.id], { admin: true, live: ['restocks', 'products', 'orders'] });
   const info = data?.rows?.[0]; // sold in 30 days + suggested quantity
   const [qty, setQty] = useState(null); // null = not touched yet → show the suggestion
   const [note, setNote] = useState('');
@@ -188,7 +188,7 @@ const DELIVERY = { logged: ['Logged', 'neutral', 'No email/SMS provider connecte
 
 function RestockAlerts({ productId, refreshKey }) {
   const { showToast } = useToast();
-  const { data, reload } = useLoad(() => AdminAPI.stockAlerts({ product_id: productId }), [productId, refreshKey], { admin: true });
+  const { data, reload } = useLoad(() => AdminAPI.stockAlerts({ product_id: productId }), [productId, refreshKey], { admin: true, live: 'stock_alerts' });
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);

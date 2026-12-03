@@ -22,7 +22,7 @@ export default function Customers() {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
-  const { data, error, reload } = useLoad(() => AdminAPI.customers({ search: debounced, status }), [debounced, status], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.customers({ search: debounced, status }), [debounced, status], { admin: true, live: ['users', 'orders'] });
 
   return (
     <>
@@ -60,7 +60,7 @@ export default function Customers() {
 function CustomerProfile({ id, onClose, onChanged }) {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const { data, setData } = useLoad(() => AdminAPI.customer(id), [id], { admin: true });
+  const { data, setData } = useLoad(() => AdminAPI.customer(id), [id], { admin: true, live: ['users', 'orders', 'customer_addresses', 'return_requests'] });
   const c = data?.customer;
   const active = c && c.is_active !== false;
 

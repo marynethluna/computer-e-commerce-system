@@ -7,6 +7,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { peso, money, imgSrc, FALLBACK_IMG, brandOf, stockInfo, toneText } from '../lib/format';
 import { Spinner, ErrorState, EmptyState, PageIntro } from '../components/PageHeader';
 import { CartIcon, TrashIcon, MinusIcon, PlusIcon, TagIcon } from '../components/Icons';
+import { useLive } from '../lib/live';
 
 /**
  * Port of Project A resources/views/cart/index.blade.php + its inline script:
@@ -45,6 +46,10 @@ export default function Cart() {
   useEffect(() => {
     load();
   }, [load]);
+  // same customer changed the cart in another tab, or stock / prices / coupons changed
+  useLive(['cart_items', 'products', 'promotions', 'claimed_coupons'], () => {
+    if (!busyId) load();
+  });
 
   /* recalc() – identical to Project A's Blade script */
   const totals = useMemo(() => {

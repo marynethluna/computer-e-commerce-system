@@ -155,3 +155,16 @@ test('pick-up: the store completes the order itself once it is picked up AND pai
   assert.equal(checkTransition(pick({ payment_status: 'cod_pending' }), 'completed', 'admin').ok, false, 'cash not collected yet');
   assert.equal(checkTransition(o('delivered', { payment_status: 'paid' }), 'completed', 'admin').ok, false, 'delivery orders still need the customer or the auto-confirm');
 });
+
+test('returns – one-step admin decision: resolve (approve + refund / replacement) or reject from any open status', () => {
+  for (const status of ['submitted', 'under_review', 'approved', 'awaiting_shipment', 'in_transit', 'returned', 'refund_processing', 'refunded']) {
+    assert.equal(checkReturnAction({ status, request_type: 'return' }, 'resolve', 'admin').to, 'completed', status);
+  }
+  for (const status of ['submitted', 'under_review', 'awaiting_shipment', 'returned']) {
+    assert.equal(checkReturnAction({ status, request_type: 'refund' }, 'reject', 'admin').to, 'rejected', status);
+  }
+  assert.equal(checkReturnAction({ status: 'completed', request_type: 'return' }, 'resolve', 'admin').ok, false);
+  assert.equal(checkReturnAction({ status: 'rejected', request_type: 'return' }, 'resolve', 'admin').ok, false);
+  assert.equal(checkReturnAction({ status: 'refunded', request_type: 'return' }, 'reject', 'admin').ok, false); // money already sent
+  assert.equal(checkReturnAction({ status: 'submitted', request_type: 'return' }, 'resolve', 'customer').ok, false);
+});

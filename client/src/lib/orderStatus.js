@@ -18,7 +18,7 @@ export const TONE_CLASS = T;
 
 export const STATUS_META = {
   pending: { label: 'Pending confirmation', tone: T.warning, color: 'var(--hx-warning)', desc: 'Waiting for the seller to confirm your order.' },
-  preparing: { label: 'Preparing', tone: T.accent, color: 'var(--hx-accent)', desc: 'The seller accepted your order and is packing it.' },
+  preparing: { label: 'Preparing', tone: T.accent, color: 'var(--hx-accent)', desc: 'The seller is preparing and packing your order.' },
   ready_to_ship: { label: 'Ready to ship', tone: T.accent, color: '#f59e0b', desc: 'Packed and waiting for the courier.' },
   shipped: { label: 'Shipped', tone: T.primary, color: 'var(--hx-primary)', desc: 'Handed over to the courier.' },
   in_transit: { label: 'In transit', tone: T.primary, color: '#38bdf8', desc: 'On the way to your area.' },

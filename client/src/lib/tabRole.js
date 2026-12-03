@@ -13,6 +13,7 @@
  * Every API call sends it as X-Tab-Role, so the server also refuses admin API calls made from a customer tab.
  */
 const KEY = 'hx_tab_role';
+const EVENT = 'hx:tab-role';
 
 export function getTabRole() {
   try {
@@ -23,10 +24,20 @@ export function getTabRole() {
 }
 
 export function setTabRole(role) {
+  const before = getTabRole();
   try {
     if (role) sessionStorage.setItem(KEY, role);
     else sessionStorage.removeItem(KEY);
   } catch {
     /* storage blocked – the server-side session checks still apply */
   }
+  // Tell the store (SessionContext) right away – e.g. after an admin login in this tab the store must
+  // re-check the session, otherwise /account/... would still open here until a full page reload.
+  if (before !== getTabRole()) window.dispatchEvent(new Event(EVENT));
+}
+
+/** Subscribe to tab-role changes made in THIS tab. Returns the unsubscribe function. */
+export function onTabRoleChange(fn) {
+  window.addEventListener(EVENT, fn);
+  return () => window.removeEventListener(EVENT, fn);
 }

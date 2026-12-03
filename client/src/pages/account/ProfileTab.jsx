@@ -5,8 +5,8 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useSession } from '../../context/SessionContext';
 import { Spinner } from '../../components/PageHeader';
-import { Field, PasswordInput, PasswordChecklist } from '../../components/form/Fields';
-import { emailProblem, mobileProblem, nameProblem, passwordOk, digitsOnly, readImage } from '../../lib/validators';
+import { Field, PasswordInput, PasswordStrength } from '../../components/form/Fields';
+import { emailProblem, mobileProblem, nameProblem, passwordProblem, digitsOnly, readImage } from '../../lib/validators';
 import { TabHeader, ErrorBox, Avatar } from './AccountLayout';
 
 /** Dashboard → Profile: edit details, profile picture, change password. */
@@ -43,7 +43,7 @@ export default function ProfileTab() {
 
   const pwErrors = {
     current_password: pw.current_password ? '' : 'Enter your current password.',
-    new_password: passwordOk(pw.new_password) ? '' : 'New password does not meet all the requirements.',
+    new_password: passwordProblem(pw.new_password),
     confirm_password: pw.confirm_password && pw.confirm_password === pw.new_password ? '' : 'Passwords do not match.',
   };
   const pwShow = (k) => (pwTouched ? pwErrors[k] : '');
@@ -167,13 +167,13 @@ export default function ProfileTab() {
             <PasswordInput id="pw-current" autoComplete="current-password" placeholder="Enter your current password" value={pw.current_password} onChange={(e) => setPw((p) => ({ ...p, current_password: e.target.value }))} invalid={Boolean(pwShow('current_password'))} />
           </Field>
           <Field label="New password" htmlFor="pw-new" error={pwShow('new_password')} required>
-            <PasswordInput id="pw-new" placeholder="Create a strong password" value={pw.new_password} onChange={(e) => setPw((p) => ({ ...p, new_password: e.target.value }))} invalid={Boolean(pwShow('new_password'))} />
+            <PasswordInput id="pw-new" placeholder="At least 8 characters" value={pw.new_password} onChange={(e) => setPw((p) => ({ ...p, new_password: e.target.value }))} invalid={Boolean(pwShow('new_password'))} />
           </Field>
           <Field label="Confirm new password" htmlFor="pw-confirm" error={pwShow('confirm_password')} required>
             <PasswordInput id="pw-confirm" placeholder="Re-enter the new password" value={pw.confirm_password} onChange={(e) => setPw((p) => ({ ...p, confirm_password: e.target.value }))} invalid={Boolean(pwShow('confirm_password'))} />
           </Field>
           <div className="rounded-xl border border-line bg-subtle p-3.5 sm:col-span-2">
-            <PasswordChecklist value={pw.new_password} />
+            <PasswordStrength value={pw.new_password} />
           </div>
         </div>
         <div className="mt-5 flex justify-end">

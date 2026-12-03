@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EyeIcon, EyeOffIcon, CheckIcon, StarIcon, CloseIcon } from '../Icons';
-import { PASSWORD_RULES, readImage } from '../../lib/validators';
+import { PASSWORD_MIN, passwordStrength, readImage } from '../../lib/validators';
 import { REGION_NAMES, provincesOf, regionOf, citiesOf } from '../../config/locations';
 
 /** Label + control + inline error/help. `quiet` hides the message text (the red border alone marks the error). */
@@ -47,22 +47,61 @@ export function PasswordInput({ id, value, onChange, placeholder, autoComplete =
   );
 }
 
-/** Live checklist of the password policy. */
-export function PasswordChecklist({ value }) {
+const STRENGTH_TONE = [
+  { bar: 'bg-danger', text: 'text-danger' }, // too short
+  { bar: 'bg-danger', text: 'text-danger' }, // weak
+  { bar: 'bg-warning', text: 'text-warning' }, // medium
+  { bar: 'bg-success', text: 'text-success' }, // strong
+];
+const STRENGTH_HINT = ['', 'Easy to guess – add more characters or mix in other kinds.', 'Good – a little longer or more varied makes it strong.', 'Great password.'];
+const TIPS = [
+  ['upper', 'Uppercase letter'],
+  ['lower', 'Lowercase letter'],
+  ['number', 'Number'],
+  ['symbol', 'Symbol or space'],
+  ['long', '12+ characters'],
+];
+
+/**
+ * Live password strength meter (Weak / Medium / Strong). The ONLY requirement is the minimum length
+ * (8 characters); the character tips are suggestions that raise the strength, not rules.
+ * Same scoring as the server (passwordStrength in lib/validators.js ↔ server/services/passwordRules.js).
+ */
+export function PasswordStrength({ value, id }) {
+  const s = passwordStrength(value);
+  const tone = STRENGTH_TONE[s.level];
+  const typed = s.length > 0;
   return (
-    <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2" aria-label="Password requirements">
-      {PASSWORD_RULES.map((r) => {
-        const ok = r.test(String(value || ''));
-        return (
-          <li key={r.id} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-success' : 'text-muted'}`}>
-            <span className={`flex h-4 w-4 items-center justify-center rounded-full ${ok ? 'bg-success text-on-primary' : 'border border-line'}`}>{ok && <CheckIcon className="h-2.5 w-2.5" />}</span>
-            {r.label}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="mt-2 space-y-2" id={id}>
+      <div className="flex items-center gap-3">
+        <div className="flex flex-1 gap-1" role="meter" aria-label="Password strength" aria-valuemin={0} aria-valuemax={3} aria-valuenow={s.level} aria-valuetext={typed ? s.label : 'Not entered'}>
+          {[1, 2, 3].map((n) => (
+            <span key={n} className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${typed && s.level >= n ? tone.bar : typed && s.level === 0 && n === 1 ? 'bg-danger/40' : 'bg-line'}`} />
+          ))}
+        </div>
+        <span className={`w-20 shrink-0 text-right text-xs font-semibold ${typed ? tone.text : 'text-faint'}`} aria-live="polite">{typed ? s.label : 'Strength'}</span>
+      </div>
+      <p className={`flex items-center gap-1.5 text-xs ${s.checks.length ? 'text-success' : typed ? 'text-danger' : 'text-muted'}`}>
+        <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${s.checks.length ? 'bg-success text-on-primary' : 'border border-line'}`}>{s.checks.length && <CheckIcon className="h-2.5 w-2.5" />}</span>
+        At least {PASSWORD_MIN} characters <span className="text-faint">(required{typed && !s.checks.length ? ` · ${PASSWORD_MIN - s.length} more` : ''})</span>
+      </p>
+      <div>
+        <p className="text-[11px] text-muted">{typed && s.level > 0 ? STRENGTH_HINT[s.level] : 'Make it stronger with (optional):'}</p>
+        <ul className="mt-1 flex flex-wrap gap-1.5" aria-label="Optional ways to make the password stronger">
+          {TIPS.map(([k, label]) => (
+            <li key={k} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors ${s.checks[k] ? 'border-success/40 bg-success-soft text-success' : 'border-line text-muted'}`}>
+              {s.checks[k] && <CheckIcon className="h-2.5 w-2.5" />}
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
+
+/** @deprecated old name – the policy is now "8+ characters" with a strength meter. */
+export const PasswordChecklist = PasswordStrength;
 
 /**
  * Region + Province + City dropdowns (each list follows the one before it). Renders three <Field>s so the parent grid

@@ -15,7 +15,7 @@ export const settings = {
    * Demo payment simulator (no real payment gateway is integrated). When on, customers can create a
    * clearly-labelled SIMULATED payment that still needs admin confirmation. Turn off in production.
    */
-  get paymentSimulation() { return String(process.env.PAYMENT_SIMULATION ?? 'true').toLowerCase() !== 'false'; },
+  get paymentSimulation() { return String(process.env.PAYMENT_SIMULATION ?? 'false').toLowerCase() === 'true'; },
   /** Delivered orders the customer never confirms ("Order received") are confirmed automatically after this many days. */
   get autoCompleteDays() { return num(process.env.AUTO_COMPLETE_DAYS, 3); },
   /** Return / refund requests are accepted for this many days after the order is CONFIRMED as received (manually or automatically). */

@@ -159,7 +159,7 @@ export async function submitPayment(orderNumber, userId, actor, reference, { sim
 
 export async function customerCancel(orderNumber, userId, actor, reason) {
   const why = clean(reason, 255);
-  if (why.length < 3) throw new OrderError('Please choose a reason for cancelling.');
+  if (!why) throw new OrderError('Please choose a reason for cancelling.'); // any length – “Other reason” has no minimum
   const { order, out: mode } = await mutate({ order_number: orderNumber, user_id: userId }, async (o, session) => {
     const m = L.customerCancelMode(o);
     if (m === 'cancel') await cancelCore(o, session, actor, 'customer', why);
@@ -228,27 +228,27 @@ export async function confirmOrder(id, actor) {
   let order;
   try {
     ({ order } = await mutate({ _id: id }, async (o, session) => {
-      if (o.status !== 'pending') throw new OrderError(o.status === 'cancelled' ? 'This order was cancelled.' : 'This order has already been confirmed.', 409);
-      setStatus(o, 'preparing', actor, 'Accepted by the seller');
+      if (o.status !== 'pending') throw new OrderError(o.status === 'cancelled' ? 'This order was cancelled.' : 'Preparation has already started for this order.', 409);
+      setStatus(o, 'preparing', actor, 'Seller started preparing');
       await inv.commit(o, session, actor);
       o.confirmed_at = now();
-      log(o, 'confirmed', 'Order accepted; stock committed and preparation started.', actor);
+      log(o, 'confirmed', 'Preparation started; stock committed.', actor);
     }));
   } catch (e) {
     if (e instanceof inv.StockError) {
       const o = await Order.findById(id, { order_number: 1, customer_name: 1 }).lean();
       await notifyAdmin('stock', `Insufficient stock for ${o?.order_number || 'an order'}`, e.message, { customer_name: o?.customer_name, link: o ? `/admin/orders?search=${o.order_number}` : '' });
-      throw new OrderError(`Cannot confirm – ${e.message} Restock or cancel the order.`, 409);
+      throw new OrderError(`Cannot start preparing – ${e.message} Restock or cancel the order.`, 409);
     }
     throw e;
   }
-  await notifyCustomer(order.user_id, 'order', `Order ${order.order_number} confirmed`, 'The seller accepted your order and is now preparing it.', customerLink(order));
-  return { order, message: `Order ${order.order_number} confirmed and moved to Preparing.` };
+  await notifyCustomer(order.user_id, 'order', `Order ${order.order_number} is being prepared`, 'The seller is now preparing your order.', customerLink(order));
+  return { order, message: `Started preparing ${order.order_number}.` };
 }
 
 export async function sellerCancel(id, actor, reason) {
   const why = clean(reason, 255);
-  if (why.length < 5) throw new OrderError('Please give the customer a reason (at least 5 characters).');
+  if (!why) throw new OrderError('Please give the customer a reason.');
   const { order } = await mutate({ _id: id }, async (o, session) => {
     if (!L.PRE_SHIPMENT.includes(o.status)) throw new OrderError(o.status === 'cancelled' ? 'This order is already cancelled.' : 'Shipped orders cannot be cancelled. The customer can request a return after delivery.', 409);
     await cancelCore(o, session, actor, 'seller', why);

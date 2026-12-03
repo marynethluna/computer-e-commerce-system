@@ -4,8 +4,8 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useAdmin } from '../AdminContext';
 import { AdminAvatar } from '../AdminApp';
-import { readImage, emailProblem, nameProblem, passwordOk } from '../../lib/validators';
-import { Field, PasswordInput, PasswordChecklist } from '../../components/form/Fields';
+import { readImage, emailProblem, nameProblem, passwordProblem } from '../../lib/validators';
+import { Field, PasswordInput, PasswordStrength } from '../../components/form/Fields';
 import { PageTitle, Card, dt } from '../ui';
 
 /** Admin profile: avatar, name, email and password. */
@@ -48,7 +48,7 @@ export default function Profile() {
     e.preventDefault();
     const er = {};
     if (!pw.current_password) er.current_password = 'Enter your current password.';
-    if (!passwordOk(pw.new_password)) er.new_password = 'Password does not meet all the requirements.';
+    if (passwordProblem(pw.new_password)) er.new_password = passwordProblem(pw.new_password);
     if (pw.new_password !== pw.confirm_password) er.confirm_password = 'Passwords do not match.';
     setPwErrors(er);
     if (Object.keys(er).length) return;
@@ -135,13 +135,13 @@ export default function Profile() {
               </Field>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="New password" htmlFor="ap-new" error={pwErrors.new_password} required>
-                  <PasswordInput id="ap-new" placeholder="Create a strong password" value={pw.new_password} invalid={!!pwErrors.new_password} onChange={(e) => setPw((x) => ({ ...x, new_password: e.target.value }))} />
+                  <PasswordInput id="ap-new" placeholder="At least 8 characters" value={pw.new_password} invalid={!!pwErrors.new_password} onChange={(e) => setPw((x) => ({ ...x, new_password: e.target.value }))} />
                 </Field>
                 <Field label="Confirm new password" htmlFor="ap-conf" error={pwErrors.confirm_password} required>
                   <PasswordInput id="ap-conf" placeholder="Re-enter new password" value={pw.confirm_password} invalid={!!pwErrors.confirm_password} onChange={(e) => setPw((x) => ({ ...x, confirm_password: e.target.value }))} />
                 </Field>
               </div>
-              {pw.new_password && <PasswordChecklist value={pw.new_password} />}
+              <PasswordStrength value={pw.new_password} />
               <div className="flex justify-end"><button disabled={busy === 'password'} className="btn btn-primary h-10 px-5 text-sm">{busy === 'password' ? 'Updating…' : 'Update password'}</button></div>
             </form>
           </Card>

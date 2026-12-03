@@ -4,6 +4,7 @@ import { ReviewsAPI } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { Stars } from './Rating';
 import { StarIcon, CheckBadgeIcon, AlertIcon } from './Icons';
+import { useLive } from '../lib/live';
 
 const LABELS = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very good', 5: 'Excellent' };
 const date = (d) => new Date(d).toLocaleDateString('en-US', { dateStyle: 'medium' });
@@ -56,6 +57,9 @@ export default function ProductReviews({ productId, onChange }) {
     setData(undefined);
     ReviewsAPI.list(productId).then(setData).catch(() => setData(null));
   }, [productId]);
+  useLive('reviews', () => {
+    ReviewsAPI.list(productId).then(setData).catch(() => {});
+  });
 
   // Deep link from "Write a review" on the orders page → /product/:id#reviews
   useEffect(() => {

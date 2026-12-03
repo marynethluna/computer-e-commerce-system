@@ -21,7 +21,7 @@ const describe = (p) => {
 export default function Promotions() {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const { data, error, reload } = useLoad(() => AdminAPI.promotions(), [], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.promotions(), [], { admin: true, live: ['promotions', 'claimed_coupons', 'orders'] });
   const [editing, setEditing] = useState(null);
 
   const remove = async (p) => {
@@ -55,7 +55,7 @@ export default function Promotions() {
                 <td className={`${td} whitespace-nowrap text-right`}>
                   <UsageCell p={p} />
                 </td>
-                <td className={td}>{expired ? <Badge tone="danger">Expired</Badge> : !p.is_active ? <Badge status="inactive">Paused</Badge> : p.max_uses && p.used_count >= p.max_uses ? <Badge tone="warning">Fully redeemed</Badge> : p.max_uses && p.held >= p.max_uses ? <Badge tone="warning">Fully claimed</Badge> : <Badge status="yes">Active</Badge>}</td>
+                <td className={td}>{expired ? <Badge tone="danger">Expired</Badge> : !p.is_active && p.auto_inactive ? <span title="Switched off automatically – every use was redeemed"><Badge status="inactive">Inactive · fully redeemed</Badge></span> : !p.is_active ? <Badge status="inactive">Paused</Badge> : p.max_uses && p.used_count >= p.max_uses ? <Badge tone="warning">Fully redeemed</Badge> : p.max_uses && p.held >= p.max_uses ? <Badge tone="warning">Fully claimed</Badge> : <Badge status="yes">Active</Badge>}</td>
                 <td className={`${td} text-right`}>
                   <div className="flex justify-end gap-1">
                     <button type="button" onClick={() => setEditing(p)} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-fg" aria-label={`Edit ${p.code}`}><EditIcon className="h-4 w-4" /></button>
@@ -102,7 +102,8 @@ function UsageCell({ p }) {
 
 function PromoForm({ promo, onClose, onSaved }) {
   const { showToast } = useToast();
-  const [f, setF] = useState(promo ? { ...EMPTY, ...promo, discount_value: promo.discount_value || '', min_order: promo.min_order || '', claimed_validity_days: promo.claimed_validity_days ?? '', max_uses: promo.max_uses ?? '', expires_at: toDateInput(promo.expires_at) } : EMPTY);
+  // An automatically switched-off code (fully redeemed) opens with Active on: saving with more Max uses reopens it
+  const [f, setF] = useState(promo ? { ...EMPTY, ...promo, is_active: promo.is_active || Boolean(promo.auto_inactive), discount_value: promo.discount_value || '', min_order: promo.min_order || '', claimed_validity_days: promo.claimed_validity_days ?? '', max_uses: promo.max_uses ?? '', expires_at: toDateInput(promo.expires_at) } : EMPTY);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -167,7 +168,7 @@ function PromoForm({ promo, onClose, onSaved }) {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Toggle label="Free delivery" hint="Waives the ₱50 delivery fee" checked={f.is_free_delivery} onChange={(v) => setF((x) => ({ ...x, is_free_delivery: v }))} />
-          <Toggle label="Active" hint="Visible and claimable" checked={f.is_active} onChange={(v) => setF((x) => ({ ...x, is_active: v }))} />
+          <Toggle label="Active" hint={promo?.auto_inactive ? 'Switched off automatically – all uses redeemed. Raise Max uses to reopen it.' : 'Visible and claimable · turns off by itself once Max uses are all redeemed'} checked={f.is_active} onChange={(v) => setF((x) => ({ ...x, is_active: v }))} />
         </div>
       </div>
     </Modal>

@@ -11,6 +11,8 @@ const promotionSchema = new mongoose.Schema(
     max_uses: { type: Number, default: null },
     used_count: { type: Number, default: 0 },
     is_active: { type: Boolean, default: true },
+    // true while the system has switched the code off because every Max use was redeemed (switched back on if a slot frees up)
+    auto_inactive: { type: Boolean, default: false },
     is_free_delivery: { type: Boolean, default: false },
     expires_at: { type: Date, default: null },
     claimed_validity_days: { type: Number, default: null },

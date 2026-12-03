@@ -11,6 +11,7 @@ import DeliveryInfo from '../components/DeliveryInfo';
 import { ErrorState, SectionHeader } from '../components/PageHeader';
 import { ShieldIcon, TruckIcon, StoreIcon, CreditCardIcon, TagIcon } from '../components/Icons';
 import { BRAND_LOGOS, BrandLogo } from '../components/BrandLogos';
+import { useLive } from '../lib/live';
 
 /** 4-up product rail with skeletons while loading. */
 function ProductRail({ products, error, onRetry, count = 4 }) {
@@ -51,6 +52,12 @@ export default function Home() {
     ProductsAPI.byId(1).then(setPromo).catch(() => {}); // spotlight product for the promo banner
   };
   useEffect(load, []);
+  useLive(['products', 'promotions', 'reviews'], () => {
+    api.get('/home').then(setData).catch(() => {});
+    ProductsAPI.list({ sort: 'newest' }).then(setAll).catch(() => {});
+    ProductsAPI.categories().then((rows) => setCounts(Object.fromEntries(rows.map((r) => [r.name, r.count])))).catch(() => {});
+    ProductsAPI.byId(1).then(setPromo).catch(() => {});
+  });
 
   const featured = data ? data.featured.slice(0, 4) : null; // one row – keep the home page focused
   const bestSellers = useMemo(() => (all ? all.filter((p) => p.is_best_seller).slice(0, 4) : null), [all]);

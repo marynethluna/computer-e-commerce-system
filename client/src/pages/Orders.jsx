@@ -8,7 +8,8 @@ import { Spinner, Breadcrumb, EmptyState } from '../components/PageHeader';
 import { STATUS_META, PAY_LABEL, TAB_LABEL, stepLabel, fmtDate, timeLeft } from '../lib/orderStatus';
 import { PaymentRecords, RefundRecords } from '../components/MoneyRecords';
 import { orderEta } from '../lib/orderEta';
-import { OrdersIcon, StoreIcon, TruckIcon, CreditCardIcon, ClockIcon, TagIcon, CheckBadgeIcon, PinIcon, AlertIcon } from '../components/Icons';
+import { OrdersIcon, StoreIcon, TruckIcon, CreditCardIcon, TagIcon, CheckBadgeIcon, PinIcon, AlertIcon } from '../components/Icons';
+import { useLive } from '../lib/live';
 
 /** Old /orders URL → My Purchases. */
 export default function Orders() {
@@ -24,6 +25,10 @@ function useOrder(orderNumber) {
       else setData(null);
     });
   }, [orderNumber, navigate]);
+  // the store updates the order (packed, shipped, refund…) → show it without a page refresh
+  useLive(['orders', 'payments', 'refunds', 'return_requests', 'reviews'], () => {
+    OrdersAPI.show(orderNumber).then(setData).catch(() => {});
+  });
   return [data, setData];
 }
 
@@ -91,6 +96,12 @@ export function OrderDetail() {
         <div className="border-t border-line p-5 sm:p-6">
           <OrderTimeline order={o} />
         </div>
+        {showTracking && (
+          <div id="tracking" className="border-t border-line p-5 sm:p-6" aria-labelledby="track-h">
+            <h2 id="track-h" className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Shipping & tracking</h2>
+            <TrackingTimeline order={o} compact />
+          </div>
+        )}
         <div className="border-t border-line px-5 py-4 sm:px-6">
           <OrderActions order={o} onChange={setOrder} details={false} />
         </div>
@@ -98,13 +109,6 @@ export function OrderDetail() {
 
       {o.cancel_request?.status === 'rejected' && (
         <p className="mb-6 flex items-start gap-2 rounded-xl border border-line bg-raised p-4 text-sm"><AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> Your cancellation request was declined: {o.cancel_request.response}</p>
-      )}
-
-      {showTracking && (
-        <section id="tracking" className="card mb-6 p-5 sm:p-6" aria-labelledby="track-h">
-          <h2 id="track-h" className="mb-4 text-lg font-semibold">Shipping & tracking</h2>
-          <TrackingTimeline order={o} />
-        </section>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -170,7 +174,6 @@ export function OrderDetail() {
             ) : (
               <p className="flex gap-2 text-muted"><PinIcon className="mt-0.5 h-4 w-4 shrink-0" /> {[o.delivery_address, o.delivery_city, o.delivery_province, o.delivery_zip].filter(Boolean).join(', ')}</p>
             )}
-            {o.preferred_delivery_time && o.delivery_method !== 'pickup' && <p className="flex gap-2 text-xs text-muted"><ClockIcon className="h-4 w-4 shrink-0" /> Preferred time: {o.preferred_delivery_time}</p>}
             {eta && (
               <p className={`flex gap-2 rounded-lg px-2.5 py-2 text-xs ${eta.same_day ? 'bg-primary-soft text-primary-ink' : 'bg-subtle text-fg'}`}>
                 {o.delivery_method === 'pickup' ? <StoreIcon className="h-4 w-4 shrink-0" /> : <TruckIcon className="h-4 w-4 shrink-0" />}

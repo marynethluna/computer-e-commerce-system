@@ -23,7 +23,7 @@ const COUNTERS = [
 export default function Overview() {
   const { user } = useSession();
   const chat = useChat();
-  const { data, error, reload } = useLoad(() => AccountAPI.overview());
+  const { data, error, reload } = useLoad(() => AccountAPI.overview(), [], { live: ['orders', 'payments', 'refunds', 'return_requests', 'claimed_coupons', 'promotions', 'users', 'notifications'] });
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Spinner label="Loading overview…" />;
   const o = data.currentOrder;

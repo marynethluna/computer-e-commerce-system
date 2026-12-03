@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
-import { passwordOk } from '../lib/validators';
+import { passwordProblem, PASSWORD_MIN } from '../lib/validators';
 import AuthCard, { Alert, inputCls } from './AuthCard';
-import { PasswordInput, PasswordChecklist } from '../components/form/Fields';
+import { PasswordInput, PasswordStrength } from '../components/form/Fields';
 
 /**
  * Forgot password – 3 steps:
@@ -72,7 +72,7 @@ export default function ForgotPassword() {
   };
   const reset = (e) => {
     e.preventDefault();
-    if (!passwordOk(pw.password)) return setAlert({ type: 'error', message: 'Your new password does not meet all the requirements.' });
+    if (passwordProblem(pw.password)) return setAlert({ type: 'error', message: passwordProblem(pw.password) });
     if (pw.password !== pw.confirm_password) return setAlert({ type: 'error', message: 'Passwords do not match.' });
     return run(async () => {
       const d = await api.post('/auth/reset', token ? { token, ...pw } : { login: login.trim(), code, ...pw });
@@ -82,7 +82,7 @@ export default function ForgotPassword() {
 
   const steps = ['Find account', 'Enter code', 'New password'];
   return (
-    <AuthCard pill="Account recovery" title={step === 3 ? 'Choose a new password' : 'Forgot your password?'} subtitle={step === 1 ? 'Enter the email address or mobile number of your account. We’ll send you a 6-digit code to reset your password.' : step === 2 ? `Enter the 6-digit code we sent${sent?.sent_to ? ` to ${sent.sent_to}` : ''}. It expires in 15 minutes.` : 'Use at least 8 characters with upper- and lowercase letters, a number and a symbol.'}>
+    <AuthCard pill="Account recovery" title={step === 3 ? 'Choose a new password' : 'Forgot your password?'} subtitle={step === 1 ? 'Enter the email address or mobile number of your account. We’ll send you a 6-digit code to reset your password.' : step === 2 ? `Enter the 6-digit code we sent${sent?.sent_to ? ` to ${sent.sent_to}` : ''}. It expires in 15 minutes.` : `Use at least ${PASSWORD_MIN} characters. Mixing letters, numbers and symbols makes it stronger.`}>
       <ol className="mb-6 flex items-center gap-2 text-xs font-medium" aria-label="Progress">
         {steps.map((s, i) => (
           <li key={s} className={`flex flex-1 items-center gap-2 ${i + 1 <= step ? 'text-primary-ink' : 'text-faint'}`}>
@@ -128,7 +128,7 @@ export default function ForgotPassword() {
           <div>
             <label htmlFor="fp-pw" className="mb-1.5 block text-sm font-medium">New password</label>
             <PasswordInput id="fp-pw" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} placeholder="New password" autoFocus />
-            <PasswordChecklist value={pw.password} />
+            <PasswordStrength value={pw.password} />
           </div>
           <div>
             <label htmlFor="fp-pw2" className="mb-1.5 block text-sm font-medium">Confirm new password</label>

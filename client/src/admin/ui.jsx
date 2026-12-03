@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Stars as RatingStars } from '../components/Rating';
 import { SearchIcon } from '../components/Icons';
 import { peso } from '../lib/format';
@@ -33,17 +34,30 @@ const TONES = {
   danger: 'bg-danger-soft text-danger',
   neutral: 'bg-raised text-muted',
 };
-export function StatCard({ label, value, icon: Icon, tone = 'primary', hint, onClick, active }) {
+/** KPI card. `hintOnHover` keeps the card clean: the hint is not printed under the value, it pops up on hover / keyboard focus. */
+/** "4 completed & paid · 1 in progress" – what happened to the orders placed in a period (server: placedBreakdown). */
+export const placedHint = (p, lead) => [lead, p?.completed ? `${p.completed} completed & paid` : '', p?.open ? `${p.open} in progress` : '', p?.refunded ? `${p.refunded} refunded` : ''].filter(Boolean).join(' · ');
+
+export function StatCard({ label, value, icon: Icon, tone = 'primary', hint, onClick, active, hintOnHover = false }) {
+  const tipId = useId();
   const Tag = onClick ? 'button' : 'div';
-  return (
-    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={`card flex w-full min-w-0 items-start gap-3 overflow-hidden p-4 text-left ${onClick ? 'transition-colors hover:border-primary-soft-line' : ''} ${active ? 'border-primary ring-1 ring-primary' : ''}`}>
+  const floating = hintOnHover && hint;
+  const card = (
+    <Tag type={onClick ? 'button' : undefined} onClick={onClick} tabIndex={floating && !onClick ? 0 : undefined} aria-describedby={floating ? tipId : undefined} className={`card flex h-full w-full min-w-0 items-start gap-3 overflow-hidden p-4 text-left ${onClick ? 'transition-colors hover:border-primary-soft-line' : ''} ${floating ? 'cursor-help transition-colors hover:border-primary-soft-line focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''} ${active ? 'border-primary ring-1 ring-primary' : ''}`}>
       {Icon && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}><Icon className="h-[18px] w-[18px]" /></span>}
       <div className="min-w-0">
         <p className="truncate text-xs font-medium text-muted">{label}</p>
         <p className="mt-0.5 whitespace-nowrap font-display text-xl font-semibold leading-tight tabular-nums 2xl:text-2xl">{value}</p>
-        {hint && <p className="text-[11px] leading-snug text-faint" title={typeof hint === 'string' ? hint : undefined}>{hint}</p>}
+        {hint && !floating && <p className="text-[11px] leading-snug text-faint" title={typeof hint === 'string' ? hint : undefined}>{hint}</p>}
       </div>
     </Tag>
+  );
+  if (!floating) return card;
+  return (
+    <div className="group relative h-full min-w-0">
+      {card}
+      <div id={tipId} role="tooltip" className="pointer-events-none invisible absolute left-0 right-0 top-full z-30 mt-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-snug text-fg opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">{hint}</div>
+    </div>
   );
 }
 

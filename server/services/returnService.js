@@ -17,6 +17,7 @@ import { OrderError } from './errors.js';
 const clean = (v, max = 1000) => String(v ?? '').trim().slice(0, max);
 const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PAY = refunds.REFUND_METHODS;
+const wantsMoney = (r) => ['refund', 'return'].includes(r?.request_type);
 
 export async function savePhotos(list, max = 4) {
   const arr = [].concat(list || []).filter(Boolean);
@@ -41,7 +42,7 @@ export async function returnAction(id, actor, action, b = {}, { userId } = {}) {
   const tracking = String(b.tracking_number ?? '').trim();
   if (action === 'ship' && (courier.length < 2 || !/^\d{4,12}$/.test(tracking))) throw new OrderError('Enter the courier and the tracking number (numbers only, up to 12 digits).');
   const reference = String(b.reference ?? '').trim().toUpperCase();
-  if (action === 'refund_complete' && !/^[A-Z0-9-]{4,60}$/.test(reference)) throw new OrderError('Enter the refund transaction reference (4–60 letters or digits).');
+  if ((action === 'refund_complete' || (action === 'resolve' && b.reference !== undefined)) && !/^[A-Z0-9-]{4,60}$/.test(reference)) throw new OrderError('Enter the refund transaction reference (4–60 letters or digits).');
   const photos = action === 'respond' ? await savePhotos(b.photos, 4) : [];
 
   let request;
@@ -116,6 +117,39 @@ export async function returnAction(id, actor, action, b = {}, { userId } = {}) {
         if (!rec) throw new OrderError('This request has no refund record to complete.', 409);
         const done = await refunds.act(rec, order, session, actor, 'complete', { reference }, { fromReturn: true });
         msg = `Refund ${rec.refund_number}: ${done.note}`;
+        break;
+      }
+      case 'resolve': {
+        // One-step decision: (optional restock of the returned item) + refund paid now, or replacement sent
+        if (note) r.admin_note = note;
+        const restock = b.restock === true || b.restock === 'true';
+        if (restock && !r.restocked_qty) {
+          await restockReturn(r, r.quantity || 1, session, actor);
+          r.restocked_qty = r.quantity || 1;
+          r.received_at = r.received_at || at;
+        }
+        if (!r.approved_at) r.approved_at = at;
+        if (wantsMoney(r) && r.status !== 'refunded') {
+          if (!/^[A-Z0-9-]{4,60}$/.test(reference)) throw new OrderError('Enter the refund transaction reference (4–60 letters or digits).');
+          if (!order) throw new OrderError('The order for this request no longer exists.', 409);
+          let rec = r.refund_id ? await Refund.findById(r.refund_id).session(session) : null;
+          if (!rec) {
+            const amount = b.amount === undefined || b.amount === '' ? lineTotal : Number(b.amount);
+            if (!Number.isFinite(amount) || amount <= 0) throw new OrderError('Enter a refund amount greater than zero.');
+            if (lineTotal && amount > lineTotal + 0.001) throw new OrderError(`The refund cannot exceed ${peso(lineTotal)} for this item.`);
+            const method = PAY[b.method] ? b.method : order.payment_method === 'cod' ? 'cash' : order.payment_method;
+            rec = await refunds.openForReturn(r, order, session, actor, { amount, method, payout_account: b.payout_account });
+            r.refund_id = rec._id;
+          }
+          if (['requested', 'under_review', 'approved', 'failed'].includes(rec.status)) {
+            if (rec.status !== 'approved' && rec.status !== 'failed') await refunds.act(rec, order, session, actor, 'approve', {}, { fromReturn: true });
+            await refunds.act(rec, order, session, actor, 'process', {}, { fromReturn: true });
+          }
+          await refunds.act(rec, order, session, actor, 'complete', { reference }, { fromReturn: true });
+          msg = `Approved and refunded ${peso(rec.amount)} to ${PAY[rec.method] || rec.method} (ref. ${reference})${restock ? ` · ${r.quantity || 1} unit(s) restocked` : ''}.`;
+        } else {
+          msg = `${r.request_type === 'replacement' ? 'Approved – replacement sent' : 'Approved'}${restock ? ` · ${r.quantity || 1} unit(s) restocked` : ''}.${note ? ` ${note}` : ''}`;
+        }
         break;
       }
       case 'complete':

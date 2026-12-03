@@ -9,6 +9,10 @@
  * claim or a redemption, the code shows as "fully claimed". Claims that expire unused free their slot.
  * The final guard is redeem(): an atomic conditional increment inside the checkout transaction, so two
  * customers can never take the last slot at the same time.
+ *
+ * Fully redeemed (used_count >= max_uses) → the code is switched OFF automatically (is_active=false,
+ * auto_inactive=true). If a redemption is given back (cancelled order) or the admin raises Max uses,
+ * an auto-switched-off code becomes active again. A code the admin paused by hand stays paused.
  */
 import Promotion from '../models/Promotion.js';
 import ClaimedCoupon from '../models/ClaimedCoupon.js';
@@ -42,6 +46,15 @@ export async function heldSlots(promotionIds) {
   return new Map(rows.map((r) => [String(r._id), r.n]));
 }
 
+const FULL = { max_uses: { $gt: 0 }, $expr: { $gte: ['$used_count', '$max_uses'] } };
+const NOT_FULL = { $or: [{ max_uses: null }, { max_uses: { $lte: 0 } }, { $expr: { $lt: ['$used_count', '$max_uses'] } }] };
+/** Keep is_active in step with Max uses (see header). `filter` narrows it to one promo; runs inside `session` when given. */
+export async function syncFullyRedeemed(filter = {}, session = null) {
+  const opt = session ? { session } : {};
+  await Promotion.updateMany({ ...filter, is_active: true, ...FULL }, { $set: { is_active: false, auto_inactive: true } }, opt);
+  await Promotion.updateMany({ ...filter, auto_inactive: true, ...NOT_FULL }, { $set: { is_active: true, auto_inactive: false } }, opt);
+}
+
 /** Atomically take one redemption inside the checkout transaction; throws PromoError when the limit is reached. */
 export async function redeem(promoId, userId, session) {
   const res = await Promotion.updateOne(
@@ -52,6 +65,7 @@ export async function redeem(promoId, userId, session) {
   if (!res.matchedCount) throw new PromoError('This promo code has reached its usage limit, so it was removed from your order. Please review your total and place the order again.');
   const claim = await ClaimedCoupon.updateOne({ user_id: userId, promotion_id: promoId, used_at: null }, { $set: { used_at: new Date() } }, { session });
   if (!claim.modifiedCount) throw new PromoError('This coupon was already used on another order.');
+  await syncFullyRedeemed({ _id: promoId }, session); // last slot taken → switch the code off
 }
 
 /**
@@ -65,5 +79,6 @@ export async function restore(order, session) {
   if (!promo) return null;
   await Promotion.updateOne({ _id: promo._id, used_count: { $gt: 0 } }, { $inc: { used_count: -1 } }, { session });
   await ClaimedCoupon.updateOne({ user_id: order.user_id, promotion_id: promo._id, used_at: { $ne: null } }, { $set: { used_at: null } }, { session });
+  await syncFullyRedeemed({ _id: promo._id }, session); // a slot is free again → switch an auto-paused code back on
   return order.promo_code;
 }

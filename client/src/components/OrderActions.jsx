@@ -30,20 +30,6 @@ export function PayModal({ order, onClose, onDone, onSubmitted, laterLabel = 'La
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const acct = order.payment_accounts;
-  const simulate = async () => {
-    setBusy(true);
-    setErr('');
-    try {
-      const d = await OrdersAPI.simulatePay(order.order_number);
-      onDone(d.order);
-      showToast(d.message, true, 'Simulated payment submitted');
-      (onSubmitted || onClose)();
-    } catch (e2) {
-      setErr(e2.message);
-    } finally {
-      setBusy(false);
-    }
-  };
   const submit = async (e) => {
     e.preventDefault();
     if (!/^[A-Za-z0-9-]{6,30}$/.test(ref.trim())) return setErr('Enter the reference number from your payment receipt (6–30 letters or digits).');
@@ -82,13 +68,6 @@ export function PayModal({ order, onClose, onDone, onSubmitted, laterLabel = 'La
           <input id="pay-ref" className={`field font-mono ${err ? 'border-danger' : ''}`} value={ref} maxLength={30} onChange={(e) => setRef(e.target.value.replace(/[^A-Za-z0-9-]/g, ''))} placeholder="1009223456789" autoFocus />
         </Field>
         <Err>{err}</Err>
-        {order.payment_simulation && (
-          <div className="rounded-xl border border-dashed border-warning/70 bg-warning/5 p-4 text-sm">
-            <p className="flex items-center gap-2 font-semibold text-warning"><span className="rounded border border-warning px-1.5 font-mono text-[10px] uppercase tracking-wider">Simulated</span> Demo payment</p>
-            <p className="mt-1 text-xs text-muted">No real payment gateway is connected to this store. The simulator creates a clearly labelled test payment (SIM-…) that a store admin must still confirm before the order counts as paid. No money is moved.</p>
-            <button type="button" onClick={simulate} disabled={busy} className="btn btn-secondary mt-3 h-9 text-xs">Simulate {PAY_LABEL[order.payment_method]} payment</button>
-          </div>
-        )}
       </form>
     </Modal>
   );
@@ -105,7 +84,7 @@ function CancelModal({ order, onClose, onDone }) {
   const paid = ['paid', 'verifying'].includes(order.payment_status) && order.payment_method !== 'cod';
   const submit = async () => {
     const why = reason === 'other' ? other.trim() : reason;
-    if (!why || why.length < 3) return setErr('Please choose a reason.');
+    if (!why) return setErr(reason === 'other' ? 'Please type your reason.' : 'Please choose a reason.');
     setBusy(true);
     setErr('');
     try {
@@ -318,7 +297,7 @@ export default function OrderActions({ order, onChange, onReturnCreated, details
       {a.pay && <button type="button" onClick={() => setModal('pay')} className={`${btn} btn-accent`}><CreditCardIcon className="h-4 w-4" /> Pay now</button>}
       {a.receive && <button type="button" onClick={receive} disabled={busy} className={`${btn} btn-accent`}><BoxIcon className="h-4 w-4" /> {busy ? 'Updating…' : 'Order received'}</button>}
       {a.review && <button type="button" onClick={() => setModal('review')} className={`${btn} btn-accent`}><StarIcon className="h-4 w-4" /> Rate</button>}
-      {a.track && <button type="button" onClick={() => setModal('track')} className={`${btn} btn-secondary`}><TruckIcon className="h-4 w-4" /> Track order</button>}
+      {a.track && details && <button type="button" onClick={() => setModal('track')} className={`${btn} btn-secondary`}><TruckIcon className="h-4 w-4" /> Track order</button>}
       {a.return && <button type="button" onClick={() => setModal('return')} className={`${btn} btn-secondary`}><ReturnIcon className="h-4 w-4" /> Return / refund</button>}
       {hasOpenReturn && <Link to="/account/orders?tab=returns" className={`${btn} btn-secondary`}><CheckBadgeIcon className="h-4 w-4" /> View return</Link>}
       {a.cancel && <button type="button" onClick={() => setModal('cancel')} className={`${btn} btn-danger-outline`}><CloseIcon className="h-4 w-4" /> {a.cancel === 'request' ? 'Request cancellation' : 'Cancel order'}</button>}

@@ -30,13 +30,34 @@ const earnedPipeline = (range) => [
 /** Not yet revenue: open orders (not cancelled) that are not received+paid yet. */
 const PENDING_MATCH = { status: { $ne: 'cancelled' }, $nor: [EARNED_MATCH], payment_status: { $nin: ['refunded', 'voided'] } };
 
+/**
+ * Breakdown of the orders PLACED in a period (same set as the "Orders placed" counter, so the parts always add up):
+ *   completed – completed & paid (counted in revenue) · refunded – completed but fully refunded · open – everything else
+ */
+const placedBreakdown = (range) => [
+  { $match: { created_at: range, status: { $ne: 'cancelled' } } },
+  {
+    $group: {
+      _id: null,
+      total: { $sum: 1 },
+      completed: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'completed'] }, { $in: ['$payment_status', EARNED_MATCH.payment_status.$in] }] }, 1, 0] } },
+      refunded: { $sum: { $cond: [{ $in: ['$payment_status', ['refunded', 'voided']] }, 1, 0] } },
+    },
+  },
+];
+const splitPlaced = (row) => {
+  const total = row?.total || 0, completed = row?.completed || 0, refunded = row?.refunded || 0;
+  return { completed, refunded, open: Math.max(0, total - completed - refunded) };
+};
+
 export const dashboard = asyncHandler(async (_req, res) => {
   const today = ymd(new Date());
   const todayRange = { $gte: startOf(today), $lte: endOf(today) };
-  const [todayAgg, placedToday, pendingAgg, customers, pendingReturns, statusAgg, methodAgg, feedback, recentOrders, lowStock, feedbackAvg] = await Promise.all([
+  const [todayAgg, placedToday, pendingAgg, placedTodayAgg, customers, pendingReturns, statusAgg, methodAgg, feedback, recentOrders, lowStock, feedbackAvg] = await Promise.all([
     Order.aggregate([...earnedPipeline(todayRange), { $group: { _id: null, revenue: { $sum: '$net' }, orders: { $sum: 1 } } }]),
     Order.countDocuments({ created_at: todayRange, status: { $ne: 'cancelled' } }),
     Order.aggregate([{ $match: PENDING_MATCH }, { $group: { _id: null, amount: { $sum: '$total' }, orders: { $sum: 1 } } }]),
+    Order.aggregate(placedBreakdown(todayRange)),
     User.countDocuments(),
     ReturnRequest.countDocuments({ status: { $in: OPEN_RETURN_STATUSES } }),
     Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
@@ -51,7 +72,7 @@ export const dashboard = asyncHandler(async (_req, res) => {
   const method = { delivery: { count: 0, revenue: 0 }, pickup: { count: 0, revenue: 0 } };
   methodAgg.forEach((m) => { if (m._id in method) method[m._id] = { count: m.count, revenue: m.revenue }; });
   res.json({
-    kpis: { todayRevenue: todayAgg[0]?.revenue || 0, receivedToday: todayAgg[0]?.orders || 0, ordersToday: placedToday, pendingRevenue: pendingAgg[0]?.amount || 0, pendingOrders: pendingAgg[0]?.orders || 0, customers, pendingReturns },
+    kpis: { todayRevenue: todayAgg[0]?.revenue || 0, receivedToday: todayAgg[0]?.orders || 0, ordersToday: placedToday, placedToday: splitPlaced(placedTodayAgg[0]), pendingRevenue: pendingAgg[0]?.amount || 0, pendingOrders: pendingAgg[0]?.orders || 0, customers, pendingReturns },
     revenueRule: 'Revenue counts only orders the customer has received (confirmed) and paid, minus refunds.',
     byStatus,
     deliveryVsPickup: method,
@@ -73,9 +94,9 @@ export const reports = asyncHandler(async (req, res) => {
   const range = { $gte: startOf(from), $lte: endOf(to) };
   const earned = earnedPipeline(range); // received + paid, dated by the receipt confirmation
 
-  const [trend, placedAgg, growth, customersBefore, itemsAgg, methodAgg, products, summaryAgg, pendingAgg] = await Promise.all([
+  const [trend, placedAgg, growth, customersBefore, itemsAgg, methodAgg, products, summaryAgg, pendingAgg, placedSplitAgg] = await Promise.all([
     Order.aggregate([...earned, { $group: { _id: { $dateToString: { format: fmt, date: '$earned_at', timezone: TZ } }, revenue: { $sum: '$net' }, received: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
-    Order.aggregate([{ $match: { created_at: range, status: { $ne: 'cancelled' } } }, { $group: { _id: { $dateToString: { format: fmt, date: '$created_at', timezone: TZ } }, orders: { $sum: 1 } } }]),
+    Order.aggregate([...placedBreakdown(range).slice(0, 1), { $group: { ...placedBreakdown(range)[1].$group, _id: { $dateToString: { format: fmt, date: '$created_at', timezone: TZ } }, orders: { $sum: 1 } } }]),
     User.aggregate([{ $match: { created_at: range } }, { $group: { _id: { $dateToString: { format: fmt, date: '$created_at', timezone: TZ } }, count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
     User.countDocuments({ created_at: { $lt: startOf(from) } }),
     Order.aggregate([...earned, { $unwind: '$items' }, { $group: { _id: '$items.product_id', name: { $first: '$items.product_name' }, qty: { $sum: '$items.quantity' }, revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } } } }]),
@@ -83,8 +104,9 @@ export const reports = asyncHandler(async (req, res) => {
     Product.find().select('name category is_active stock').lean(),
     Order.aggregate([...earned, { $group: { _id: null, revenue: { $sum: '$net' }, orders: { $sum: 1 } } }]),
     Order.aggregate([{ $match: { ...PENDING_MATCH, created_at: range } }, { $group: { _id: null, amount: { $sum: '$total' }, orders: { $sum: 1 } } }]),
+    Order.aggregate(placedBreakdown(range)),
   ]);
-  const pMapPlaced = Object.fromEntries(placedAgg.map((t) => [t._id, t.orders]));
+  const pMapPlaced = Object.fromEntries(placedAgg.map((t) => [t._id, t]));
 
   // Continuous buckets so charts have no gaps
   const buckets = [];
@@ -97,7 +119,12 @@ export const reports = asyncHandler(async (req, res) => {
   let running = customersBefore;
   const series = buckets.map((k) => {
     running += gMap[k] || 0;
-    return { label: k, revenue: tMap[k]?.revenue || 0, received: tMap[k]?.received || 0, orders: pMapPlaced[k] || 0, newCustomers: gMap[k] || 0, totalCustomers: running };
+    const placed = splitPlaced(pMapPlaced[k]);
+    return {
+      label: k, revenue: tMap[k]?.revenue || 0, received: tMap[k]?.received || 0, orders: pMapPlaced[k]?.orders || 0,
+      placedCompleted: placed.completed, placedOpen: placed.open, placedRefunded: placed.refunded, // adds up to `orders`
+      newCustomers: gMap[k] || 0, totalCustomers: running,
+    };
   });
 
   const pMap = Object.fromEntries(products.map((p) => [p._id, p]));
@@ -124,7 +151,9 @@ export const reports = asyncHandler(async (req, res) => {
   res.json({
     from, to, unit,
     revenueRule: 'Revenue = orders the customer received (confirmed) and paid, minus refunds, dated on the receipt day.',
-    summary: { revenue, orders, receivedOrders: received, pendingRevenue: pendingAgg[0]?.amount || 0, pendingOrders: pendingAgg[0]?.orders || 0, avgOrderValue: received ? revenue / received : 0, newCustomers: growth.reduce((s, g) => s + g.count, 0), itemsSold: itemsAgg.reduce((s, i) => s + i.qty, 0) },
+    // receivedOrders = orders received & paid IN the period (by receipt date – may include orders placed earlier);
+    // placed = what happened to the orders placed in the period (adds up to `orders`)
+    summary: { revenue, orders, receivedOrders: received, placed: splitPlaced(placedSplitAgg[0]), pendingRevenue: pendingAgg[0]?.amount || 0, pendingOrders: pendingAgg[0]?.orders || 0, avgOrderValue: received ? revenue / received : 0, newCustomers: growth.reduce((s, g) => s + g.count, 0), itemsSold: itemsAgg.reduce((s, i) => s + i.qty, 0) },
     series,
     bestSellers,
     salesByCategory: Object.values(cat).sort((a, b) => b.revenue - a.revenue),

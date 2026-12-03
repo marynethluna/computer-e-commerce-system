@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { NotificationsAPI } from '../lib/api';
 import { BellIcon, OrdersIcon, CreditCardIcon, TruckIcon, ReturnIcon, CheckIcon } from './Icons';
+import { useLive } from '../lib/live';
 
 const ICON = { order: OrdersIcon, payment: CreditCardIcon, shipping: TruckIcon, refund: CreditCardIcon, return: ReturnIcon };
 const ago = (d) => {
@@ -34,6 +35,7 @@ export default function NotificationBell() {
     setOpen(false);
     load();
   }, [pathname, load]);
+  useLive('notifications', load, { delay: 100 }); // instant: order shipped, refund done, reply from the store…
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {

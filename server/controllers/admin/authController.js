@@ -15,12 +15,16 @@ export const login = asyncHandler(async (req, res) => {
   if (!email || !password) return fail(res, 'Please enter your email and password.');
   const admin = await Admin.findOne({ email }).select('+password');
   if (!admin || !(await bcrypt.compare(password, admin.password))) return fail(res, 'Invalid admin credentials.', 401);
+  if (req.tabSession) {
+    // per-tab sessions: one account per tab – signing in as the admin here ends a customer login in THIS tab only
+    for (const k of ['user_id', 'first_name', 'last_name', 'email', 'profile_picture', 'cart', 'selected_cart', 'applied_promo', 'chat_key', 'chat_name', 'customer_login_redirect']) delete req.session[k];
+  }
   req.session.admin_id = String(admin._id);
   await regenerateKeep(req);
   res.json({ success: true, admin: admin.toJSON(), redirect: '/admin/dashboard' });
 });
 
-/** Only the admin keys are removed – a customer session in the same browser stays signed in. */
+/** Only the admin keys are removed (per-tab sessions: only this tab is signed out). */
 export const logout = asyncHandler(async (req, res) => {
   delete req.session.admin_id;
   await new Promise((r) => req.session.save(() => r()));

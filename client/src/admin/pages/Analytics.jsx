@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { AdminAPI } from '../../lib/api';
 import { useLoad } from '../../lib/useLoad';
 import Chart, { ChartToggle } from '../charts';
-import { PageTitle, StatCard, Card, Loading, Badge, money } from '../ui';
+import { PageTitle, StatCard, Card, Loading, Badge, money, placedHint } from '../ui';
 import { CashIcon, OrdersIcon, UsersIcon, BoxIcon, TagIcon } from '../../components/Icons';
+import { useAdmin } from '../AdminContext';
+import { downloadSalesReport } from '../reportCsv';
 
 const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(d);
 const daysAgo = (n) => ymd(new Date(Date.now() - n * 864e5));
@@ -37,23 +39,13 @@ function ChartCard({ title, subtitle, data, xKey, series, combo, format, initial
   );
 }
 
-function exportCsv(rows, name) {
-  if (!rows?.length) return;
-  const cols = Object.keys(rows[0]);
-  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `${name}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-
 /** Sales Analytics: date filters + per-chart Line / V-Bar / H-Bar / Pie / Combo toggles. */
 export default function Analytics() {
+  const { admin } = useAdmin();
   const [preset, setPreset] = useState('30d');
   const [range, setRange] = useState(PRESETS[1][2]());
   const [draft, setDraft] = useState(range);
-  const { data, error, loading } = useLoad(() => AdminAPI.reports({ from: range[0], to: range[1] }), [range[0], range[1]], { admin: true });
+  const { data, error, loading } = useLoad(() => AdminAPI.reports({ from: range[0], to: range[1] }), [range[0], range[1]], { admin: true, live: ['orders', 'payments', 'refunds', 'users', 'products'] });
 
   const choose = (k) => {
     setPreset(k);
@@ -78,7 +70,7 @@ export default function Analytics() {
       <PageTitle
         title="Sales analytics"
         text={data ? `${new Date(`${data.from}T00:00:00`).toLocaleDateString('en-PH', { dateStyle: 'medium' })} – ${new Date(`${data.to}T00:00:00`).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · grouped by ${data.unit}` : 'Revenue, orders, customers and product performance.'}
-        actions={data && <button type="button" onClick={() => exportCsv(data.series, `hexora-sales-${data.from}-to-${data.to}`)} className="btn btn-secondary h-10 px-4 text-sm">Export CSV</button>}
+        actions={data && <button type="button" onClick={() => downloadSalesReport(data, { generatedBy: [admin?.first_name, admin?.last_name].filter(Boolean).join(' ') || admin?.email || '' })} disabled={loading} title="Download the full report for this date range: summary, daily totals, best sellers, categories, delivery vs pick-up and low-selling products" className="btn btn-secondary h-10 px-4 text-sm">Export CSV</button>}
       />
 
       <div className="card mb-6 flex flex-col gap-3 p-3 xl:flex-row xl:items-center">
@@ -103,8 +95,8 @@ export default function Analytics() {
       ) : (
         <div className={loading ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            <StatCard label="Revenue" value={money(data.summary.revenue)} icon={CashIcon} tone="success" hint={`From completed, paid orders · ${money(data.summary.pendingRevenue || 0)} more from orders in progress`} />
-            <StatCard label="Orders placed" value={num(data.summary.orders)} icon={OrdersIcon} hint={`Not counting cancelled · ${num(data.summary.receivedOrders || 0)} completed & paid (counted in revenue)`} />
+            <StatCard label="Revenue" value={money(data.summary.revenue)} icon={CashIcon} tone="success" hint={`From ${num(data.summary.receivedOrders || 0)} order${data.summary.receivedOrders === 1 ? '' : 's'} received & paid in this period, minus refunds · ${money(data.summary.pendingRevenue || 0)} more from orders still in progress`} hintOnHover />
+            <StatCard label="Orders placed" value={num(data.summary.orders)} icon={OrdersIcon} hint={placedHint(data.summary.placed, 'Placed in this period, not counting cancelled')} hintOnHover />
             <StatCard label="Avg. order value" value={money(data.summary.avgOrderValue)} icon={TagIcon} tone="neutral" />
             <StatCard label="Items sold" value={num(data.summary.itemsSold)} icon={BoxIcon} tone="neutral" />
             <StatCard label="New customers" value={num(data.summary.newCustomers)} icon={UsersIcon} tone="warning" />

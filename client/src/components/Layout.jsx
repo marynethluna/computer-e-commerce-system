@@ -10,7 +10,7 @@ import { getTabRole, setTabRole } from '../lib/tabRole';
 export default function Layout() {
   const location = useLocation();
   const [flash, setFlash] = useState(null);
-  const { loading, isLoggedIn, adminTab } = useSession();
+  const { loading, isLoggedIn } = useSession();
 
   // This tab is used as the customer while one is signed in → /admin/... is blocked in this tab (see lib/tabRole.js)
   useEffect(() => {
@@ -51,8 +51,8 @@ export default function Layout() {
         )}
         <Outlet />
       </main>
-      <Footer reserveChatSpace={!adminTab} />
-      {/* "Chat with us" (bottom-right) is the AI assistant launcher – components/ChatWidget.jsx, mounted in App.jsx */}
+      {/* "Chat with us" (bottom-right, home page only) is the AI assistant launcher – components/ChatWidget.jsx, mounted in App.jsx */}
+      <Footer reserveChatSpace={location.pathname === '/'} />
     </div>
   );
 }

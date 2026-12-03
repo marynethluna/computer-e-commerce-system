@@ -54,7 +54,6 @@ export function PaymentRecords({ payments = [], admin = false, empty = null }) {
               {p.refunded_amount > 0 && <><dt>Refunded</dt><dd className="font-medium text-fg">{peso(p.refunded_amount)} of {peso(p.amount)}</dd></>}
               {p.failure_reason && <><dt>Reason</dt><dd className="text-danger">{p.failure_reason}</dd></>}
             </dl>
-            {p.simulated && <p className="mt-1.5 text-[11px] text-warning">Demo simulator – no money was moved.</p>}
             <History rows={p.history} admin={admin} />
           </li>
         );

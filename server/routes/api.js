@@ -8,7 +8,7 @@ import * as orders from '../controllers/orderController.js';
 import * as coupons from '../controllers/couponController.js';
 import * as reviews from '../controllers/reviewController.js';
 import { getHome } from '../controllers/homeController.js';
-import { getSession, clearRecentSearches } from '../controllers/sessionController.js';
+import { getSession, clearRecentSearches, forkSession } from '../controllers/sessionController.js';
 import * as account from '../controllers/accountController.js';
 import * as support from '../controllers/supportController.js';
 import * as notifications from '../controllers/notificationController.js';
@@ -16,11 +16,17 @@ import * as assistant from '../controllers/assistantController.js';
 import { customerAuth, notInAdminTab } from '../middleware/customerAuth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import { ai } from '../config/ai.js';
+import { mongoRepo } from '../services/mongoRepo.js';
+import { refreshCartFromDb } from '../services/cartService.js';
+
+/** Signed-in customers: re-read the saved cart first, so all tabs of the same customer show the same cart. */
+const freshCart = (req, _res, next) => refreshCartFromDb(req.session, mongoRepo).then(() => next(), next);
 
 const r = Router();
 
 r.get('/health', (_req, res) => res.json({ ok: true }));
-r.get('/session', getSession);
+r.get('/session', freshCart, getSession);
+r.post('/session/fork', forkSession); // duplicated browser tab → its own copy of the login (client/src/lib/tabSession.js)
 r.delete('/recent-searches', clearRecentSearches);
 r.get('/home', getHome);
 
@@ -37,14 +43,14 @@ r.get('/products/:id/reviews', reviews.listReviews);
 r.post('/products/:id/reviews', customerAuth, reviews.createReview);
 
 /* ── Cart (Project A routes/web.php, 1:1) – public, session-based ── */
-r.get('/cart', notInAdminTab, cart.index); //                  GET  /cart
-r.get('/cart/count', notInAdminTab, cart.count);
-r.get('/cart/clear', notInAdminTab, cart.clear); //            GET  /cart/clear
-r.post('/cart/add', notInAdminTab, cart.add); //               POST /cart/add
-r.post('/cart-ajax', notInAdminTab, cart.ajax); //             POST /cart-ajax
-r.get('/cart-actions.php', notInAdminTab, cart.add); //        legacy aliases kept from Project A
-r.post('/cart-actions.php', notInAdminTab, cart.add);
-r.post('/cart-actions-ajax.php', notInAdminTab, cart.ajax);
+r.get('/cart', notInAdminTab, freshCart, cart.index); //                  GET  /cart
+r.get('/cart/count', notInAdminTab, freshCart, cart.count);
+r.get('/cart/clear', notInAdminTab, freshCart, cart.clear); //            GET  /cart/clear
+r.post('/cart/add', notInAdminTab, freshCart, cart.add); //               POST /cart/add
+r.post('/cart-ajax', notInAdminTab, freshCart, cart.ajax); //             POST /cart-ajax
+r.get('/cart-actions.php', notInAdminTab, freshCart, cart.add); //        legacy aliases kept from Project A
+r.post('/cart-actions.php', notInAdminTab, freshCart, cart.add);
+r.post('/cart-actions-ajax.php', notInAdminTab, freshCart, cart.ajax);
 
 /* ── Auth (session, Project A AuthController) ── */
 r.post('/auth/login', notInAdminTab, auth.login);
@@ -56,8 +62,8 @@ r.get('/auth/logout', auth.logout);
 r.post('/auth/logout', auth.logout);
 
 /* ── customer.auth protected ── */
-r.get('/checkout', customerAuth, checkout.index);
-r.post('/checkout', customerAuth, checkout.store);
+r.get('/checkout', customerAuth, freshCart, checkout.index);
+r.post('/checkout', customerAuth, freshCart, checkout.store);
 /* My Purchases – customers only reach their own orders (user_id from the session) */
 r.get('/orders', customerAuth, orders.myOrders);
 r.get('/orders/:orderNumber', customerAuth, orders.showOrder);

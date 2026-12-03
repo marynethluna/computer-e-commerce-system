@@ -5,6 +5,11 @@
  *   approved → awaiting_shipment (item must come back) → in_transit (customer shipped it) → returned (seller received it)
  *   returned | approved (no return needed) → refund_processing → refunded → completed
  *   Replacement requests: returned | approved → completed (replacement sent)
+ *
+ * Simplified admin flow (what the admin panel uses): every open request is decided in ONE step –
+ *   resolve → completed  (refund/return: refund paid with its reference, optional restock · replacement: sent)
+ *   reject  → rejected   (reason shown to the customer)
+ * The intermediate statuses above stay valid for requests created before the simplification.
  */
 export const RETURN_STATUSES = ['submitted', 'under_review', 'approved', 'rejected', 'awaiting_shipment', 'in_transit', 'returned', 'refund_processing', 'refunded', 'completed'];
 export const RETURN_LABELS = {
@@ -30,7 +35,8 @@ export const RETURN_ACTIONS = {
   request_info: { from: ['submitted', 'under_review'], to: 'under_review', by: 'admin' },
   respond: { from: ['under_review'], to: 'under_review', by: 'customer' },
   approve: { from: ['submitted', 'under_review'], to: 'approved', by: 'admin' }, // → awaiting_shipment when the item must be returned
-  reject: { from: ['submitted', 'under_review'], to: 'rejected', by: 'admin' },
+  reject: { from: ['submitted', 'under_review', 'approved', 'awaiting_shipment', 'in_transit', 'returned'], to: 'rejected', by: 'admin' },
+  resolve: { from: ['submitted', 'under_review', 'approved', 'awaiting_shipment', 'in_transit', 'returned', 'refund_processing', 'refunded'], to: 'completed', by: 'admin' },
   ship: { from: ['awaiting_shipment'], to: 'in_transit', by: 'customer' },
   receive: { from: ['awaiting_shipment', 'in_transit'], to: 'returned', by: 'admin' },
   refund_start: { from: ['approved', 'returned'], to: 'refund_processing', by: 'admin' },

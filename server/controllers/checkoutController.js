@@ -135,8 +135,7 @@ export const store = asyncHandler(async (req, res) => {
   if (deliveryMethod === 'delivery' && (!String(address).trim() || !String(city).trim() || !String(province).trim()))
     return fail(res, 'Please enter your delivery address, city and province.');
   if (deliveryMethod === 'delivery' && zip && !/^\d{4}$/.test(String(zip).trim())) return fail(res, 'ZIP code must be 4 digits.');
-  const PREFERRED = ['', 'Anytime', '9:00 AM – 12:00 NN', '12:00 NN – 3:00 PM', '3:00 PM – 6:00 PM', '6:00 PM – 8:00 PM'];
-  if (!PREFERRED.includes(String(b.preferred_time || ''))) return fail(res, 'Please choose a valid preferred delivery time.');
+  // "Preferred delivery time" was removed from checkout – any value sent by an old client is ignored
   if (String(b.delivery_notes || '').length > 300 || String(b.gift_note || '').length > 200) return fail(res, 'Notes are too long.');
   const saveAsDefault = deliveryMethod === 'delivery' && Boolean(b.set_default);
 
@@ -197,9 +196,8 @@ export const store = asyncHandler(async (req, res) => {
         delivery_zip: zip,
         delivery_notes: deliveryNotes,
         gift_note: b.gift_note || '',
-        preferred_delivery_time: b.preferred_time || '',
         // same-day promise: COD counts from now; online payments are re-timed when the payment is submitted
-        eta: { ...deliveryEta({ method: deliveryMethod, province, city, slot: deliveryMethod === 'pickup' ? '' : b.preferred_time }), awaiting_payment: paymentMethod !== 'cod' },
+        eta: { ...deliveryEta({ method: deliveryMethod, province, city, slot: '' }), awaiting_payment: paymentMethod !== 'cod' },
         is_free_delivery: isFreeZone,
         customer_name: `${user.first_name} ${user.last_name}`,
         customer_email: user.email,

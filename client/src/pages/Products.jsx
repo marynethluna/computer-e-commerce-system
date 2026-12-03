@@ -7,6 +7,7 @@ import { SearchIcon, CloseIcon } from '../components/Icons';
 import { api } from '../lib/api';
 import { ErrorState, EmptyState, PageIntro } from '../components/PageHeader';
 import { useSession } from '../context/SessionContext';
+import { useLive } from '../lib/live';
 
 const SORTS = [
   ['featured', 'Featured'],
@@ -45,6 +46,11 @@ export default function Products() {
       })
       .catch((e) => setError(e.message));
   }, [search, category, brand, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // stock / prices / new products change → refresh the grid quietly
+  useLive(['products', 'promotions', 'reviews'], () => {
+    ProductsAPI.list({ search, category, brand, filter, sort }).then(setProducts).catch(() => {});
+  });
 
   // Brand options follow the selected category (GET /api/brands?category=)
   useEffect(() => {

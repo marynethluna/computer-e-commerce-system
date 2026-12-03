@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AdminAPI } from '../lib/api';
 import { getTabRole, setTabRole } from '../lib/tabRole';
+import { useLive } from '../lib/live';
+import { onSidChange } from '../lib/tabSession';
 
 const AdminContext = createContext(null);
 
@@ -29,6 +31,11 @@ export function AdminProvider({ children }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Live: new orders / returns / chats / reviews create admin notifications → bell updates at once (30 s poll = fallback)
+  useLive(state.admin ? ['notifications', 'live_chat_messages'] : null, refreshUnread, { delay: 100 });
+  // Per-tab logins: re-check who this tab is when its session changes (login / logout / expiry)
+  useEffect(() => onSidChange(() => refresh()), [refresh]);
 
   // Poll the notification bell every 30 s while logged in
   useEffect(() => {

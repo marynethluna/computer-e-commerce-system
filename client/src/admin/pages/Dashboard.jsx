@@ -4,7 +4,7 @@ import { useLoad } from '../../lib/useLoad';
 import { useAdmin } from '../AdminContext';
 import { imgSrc } from '../../lib/format';
 import Chart from '../charts';
-import { PageTitle, StatCard, Card, Badge, Loading, Stars, money, ago } from '../ui';
+import { PageTitle, StatCard, Card, Badge, Loading, Stars, money, ago, placedHint } from '../ui';
 import { CashIcon, OrdersIcon, UsersIcon, ClockIcon, ReturnIcon, TruckIcon, StoreIcon, ArrowRight } from '../../components/Icons';
 import { STATUS_META } from '../../lib/orderStatus';
 
@@ -14,7 +14,7 @@ const colorOf = (s) => STATUS_META[s]?.color || 'var(--hx-line)';
 
 export default function Dashboard() {
   const { admin } = useAdmin();
-  const { data, error, reload } = useLoad(() => AdminAPI.dashboard(), [], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.dashboard(), [], { admin: true, live: ['orders', 'payments', 'refunds', 'return_requests', 'users', 'products', 'feedback', 'reviews'] });
   if (error && !data) return <div className="card p-10 text-center text-sm text-danger">{error} <button onClick={reload} className="ml-2 underline">Retry</button></div>;
   if (!data) return <Loading label="Loading dashboard…" />;
   const k = data.kpis;
@@ -32,11 +32,11 @@ export default function Dashboard() {
         actions={<Link to="/admin/analytics" className="btn btn-secondary h-10 px-4 text-sm">Sales analytics <ArrowRight className="h-4 w-4" /></Link>}
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard label="Today's revenue" value={money(k.todayRevenue)} icon={CashIcon} tone="success" hint={`From orders completed & paid today · ${money(k.pendingRevenue || 0)} more from orders in progress`} />
-        <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} hint={`Placed today, not counting cancelled · ${k.receivedToday || 0} completed & paid today`} />
-        <StatCard label="Customers" value={k.customers} icon={UsersIcon} tone="neutral" hint="Accounts" />
-        <Link to="/admin/orders?section=delivered" className="contents"><StatCard label="Pending revenue" value={money(k.pendingRevenue || 0)} icon={ClockIcon} tone="warning" hint={`${k.pendingOrders || 0} order${k.pendingOrders === 1 ? '' : 's'} in progress – counted once completed & paid`} /></Link>
-        <Link to="/admin/returns?status=open" className="contents"><StatCard label="Pending returns" value={k.pendingReturns} icon={ReturnIcon} tone={k.pendingReturns ? 'danger' : 'neutral'} hint="Open requests" /></Link>
+        <StatCard label="Today's revenue" value={money(k.todayRevenue)} icon={CashIcon} tone="success" hint={`From ${k.receivedToday || 0} order${k.receivedToday === 1 ? '' : 's'} received & paid today, minus refunds`} hintOnHover />
+        <StatCard label="Orders today" value={k.ordersToday} icon={OrdersIcon} hint={placedHint(k.placedToday, 'Placed today, not counting cancelled')} hintOnHover />
+        <StatCard label="Customers" value={k.customers} icon={UsersIcon} tone="neutral" hint="Registered customer accounts" hintOnHover />
+        <Link to="/admin/orders?section=delivered" className="contents"><StatCard label="Pending revenue" value={money(k.pendingRevenue || 0)} icon={ClockIcon} tone="warning" hint={`${k.pendingOrders || 0} order${k.pendingOrders === 1 ? '' : 's'} in progress – counted in revenue once completed & paid`} hintOnHover /></Link>
+        <Link to="/admin/returns?status=open" className="contents"><StatCard label="Pending returns" value={k.pendingReturns} icon={ReturnIcon} tone={k.pendingReturns ? 'danger' : 'neutral'} hint="Open return / refund requests" hintOnHover /></Link>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">

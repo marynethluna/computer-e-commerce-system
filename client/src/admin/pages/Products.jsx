@@ -25,7 +25,7 @@ const isLive = (p) => p.is_active && !p.is_discontinued;
 
 const EMPTY = { name: '', brand: '', category: '', description: '', specsText: '', price: '', stock: '', image: '', is_best_seller: false, is_new: true, is_featured: false, is_active: true, restock_date: '' };
 
-/** Products: stats, filters, table (Restock / Edit / Deactivate / Delete), stock popup and add/edit form. */
+/** Products: stats, filters, table (Restock / Edit / Delete), stock popup and add/edit form (status: Active / Inactive). */
 export default function Products() {
   const { showToast } = useToast();
   const confirm = useConfirm();
@@ -43,25 +43,15 @@ export default function Products() {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
-  const { data, error, reload } = useLoad(() => AdminAPI.products({ search: debounced, category, stock, status }), [debounced, category, stock, status], { admin: true });
+  const { data, error, reload } = useLoad(() => AdminAPI.products({ search: debounced, category, stock, status }), [debounced, category, stock, status], { admin: true, live: ['products', 'restocks', 'stock_alerts', 'reviews'] });
   const setParam = (k, v) => {
     const n = new URLSearchParams(params);
     v ? n.set(k, v) : n.delete(k);
     setParams(n, { replace: true });
   };
 
-  const toggle = async (p) => {
-    if (p.is_active && !p.is_discontinued && !(await confirm({ title: `Deactivate ${p.name}?`, message: 'It will be hidden from the storefront but kept in past orders. You can reactivate it anytime.', confirmText: 'Deactivate' }))) return;
-    try {
-      const d = await AdminAPI.toggleProduct(p.id);
-      showToast(d.message, true);
-      reload();
-    } catch (e) {
-      showToast(e.message, false);
-    }
-  };
   const remove = async (p) => {
-    if (!(await confirm({ title: `Delete ${p.name}?`, message: 'This permanently removes the product and its photo. Past orders keep their item details. Consider deactivating instead.', confirmText: 'Delete permanently', danger: true }))) return;
+    if (!(await confirm({ title: `Delete ${p.name}?`, message: 'This permanently removes the product and its photo. Past orders keep their item details. To only hide it, edit it and set its status to Inactive.', confirmText: 'Delete permanently', danger: true }))) return;
     try {
       const d = await AdminAPI.deleteProduct(p.id);
       showToast(d.message, true);
@@ -132,7 +122,6 @@ export default function Products() {
                 <div className="flex items-center justify-end gap-1">
                   {!p.is_discontinued && <button type="button" onClick={() => setRestockOf(p)} className={`btn mr-1 h-8 whitespace-nowrap px-3 text-xs ${p.stock <= low ? 'btn-primary' : 'btn-secondary'}`} aria-label={`Restock ${p.name}`}><PlusIcon className="h-3.5 w-3.5" /> Restock</button>}
                   <button type="button" onClick={() => setEditing(p)} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-fg" title="Edit" aria-label={`Edit ${p.name}`}><EditIcon className="h-4 w-4" /></button>
-                  <button type="button" onClick={() => toggle(p)} className={`rounded-lg p-2 hover:bg-raised ${isLive(p) ? 'text-warning' : 'text-success'}`} title={isLive(p) ? 'Deactivate' : 'Reactivate'} aria-label={`${isLive(p) ? 'Deactivate' : 'Reactivate'} ${p.name}`}><PowerIcon className="h-4 w-4" /></button>
                   <button type="button" onClick={() => remove(p)} className="rounded-lg p-2 text-danger hover:bg-danger-soft" title="Delete" aria-label={`Delete ${p.name}`}><TrashIcon className="h-4 w-4" /></button>
                 </div>
               </td>

@@ -27,6 +27,7 @@ export const login = asyncHandler(async (req, res) => {
   if (user.is_active === false) return fail(res, 'This account has been deactivated. Please contact HEXORA TECH support.', 403);
 
   const userId = String(user._id);
+  if (req.tabSession) delete req.session.admin_id; // per-tab sessions: one account per tab
   req.session.user_id = userId;
   req.session.first_name = user.first_name;
   req.session.last_name = user.last_name;

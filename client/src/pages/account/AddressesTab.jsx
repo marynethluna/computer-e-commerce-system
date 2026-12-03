@@ -17,7 +17,7 @@ const LABELS = ['Home', 'Office', 'Dorm', 'Other'];
 export default function AddressesTab() {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const { data: list, error, reload } = useLoad(() => AccountAPI.addresses());
+  const { data: list, error, reload } = useLoad(() => AccountAPI.addresses(), [], { live: 'customer_addresses' });
   const [editing, setEditing] = useState(null); // null | 'new' | id
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);

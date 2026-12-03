@@ -16,6 +16,7 @@ import { msUntilCutoff } from '../lib/deliveryEta';
 import { RatingInline } from '../components/Rating';
 import NotFound from './NotFound';
 import { categoryBySlug } from '../config/site';
+import { useLive } from '../lib/live';
 
 const ASSURANCES = [
   [ShieldIcon, 'Official warranty', 'Covered by the manufacturer'],
@@ -53,6 +54,12 @@ export default function ProductDetail() {
       })
       .catch(() => setProduct(null));
   }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  // stock, price, sale or rating changed (e.g. someone bought the last units) → update quietly
+  useLive(['products', 'promotions', 'reviews'], () => {
+    ProductsAPI.byId(slug)
+      .then((p) => !p?.redirect && setProduct(p))
+      .catch(() => {});
+  });
 
   if (product === undefined) return <Spinner label="Loading product…" />;
   if (product === null) return <NotFound />;

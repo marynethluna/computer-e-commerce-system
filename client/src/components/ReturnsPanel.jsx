@@ -7,12 +7,12 @@ import { Field } from './form/Fields';
 import { SupportAPI } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { peso, imgSrc } from '../lib/format';
-import { RETURN_META, RETURN_STEPS, COURIERS, REFUND_META, fmtDate } from '../lib/orderStatus';
+import { RETURN_META, COURIERS, REFUND_META, fmtDate } from '../lib/orderStatus';
 import { RefundRecords } from './MoneyRecords';
 import { CheckIcon, ReturnIcon, TruckIcon, ChatIcon, CloseIcon } from './Icons';
 
 
-/** Progress for one request – skips steps that do not apply (no return shipment / replacement). */
+/** Progress for one request: Request submitted → Refunded / Replacement sent (the store decides in one step). */
 function ReturnProgress({ r }) {
   if (r.status === 'rejected') {
     return (
@@ -21,26 +21,22 @@ function ReturnProgress({ r }) {
       </div>
     );
   }
-  const skip = new Set();
-  if (!r.require_return) ['awaiting_shipment', 'in_transit', 'returned'].forEach((s) => skip.add(s));
-  if (r.request_type === 'replacement') ['refund_processing', 'refunded'].forEach((s) => skip.add(s));
-  const steps = RETURN_STEPS.filter((s) => !skip.has(s));
-  const reached = new Set((r.history || []).map((h) => h.status));
-  const cur = steps.indexOf(r.status);
+  const done = ['refunded', 'completed'].includes(r.status);
+  const steps = [
+    ['Request submitted', true],
+    [done ? (r.request_type === 'replacement' ? 'Replacement sent' : 'Refunded') : 'Waiting for the store’s decision', done],
+  ];
   return (
-    <ol className="flex gap-0 overflow-x-auto pb-1" aria-label="Return progress">
-      {steps.map((s, i) => {
-        const done = i <= cur || reached.has(s);
-        return (
-          <li key={s} className="relative flex min-w-[84px] flex-1 flex-col items-center text-center" aria-current={i === cur ? 'step' : undefined}>
-            {i < steps.length - 1 && <span aria-hidden="true" className={`absolute left-1/2 top-3 h-0.5 w-full ${i < cur ? 'bg-accent' : 'bg-line'}`} />}
-            <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-semibold ${done ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-faint'} ${i === cur ? 'ring-4 ring-accent-soft' : ''}`}>
-              {done ? <CheckIcon className="h-3 w-3" /> : i + 1}
-            </span>
-            <span className={`mt-1.5 px-1 text-[10px] font-medium leading-tight sm:text-[11px] ${done ? 'text-fg' : 'text-faint'}`}>{RETURN_META[s].label}</span>
-          </li>
-        );
-      })}
+    <ol className="flex gap-0 pb-1" aria-label="Return progress">
+      {steps.map(([label, ok], i) => (
+        <li key={i} className="relative flex min-w-[84px] flex-1 flex-col items-center text-center" aria-current={(done ? i === 1 : i === 0) ? 'step' : undefined}>
+          {i === 0 && <span aria-hidden="true" className={`absolute left-1/2 top-3 h-0.5 w-full ${done ? 'bg-accent' : 'bg-line'}`} />}
+          <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-semibold ${ok ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-faint'}`}>
+            {ok ? <CheckIcon className="h-3 w-3" /> : i + 1}
+          </span>
+          <span className={`mt-1.5 px-1 text-[10px] font-medium leading-tight sm:text-[11px] ${ok ? 'text-fg' : 'text-faint'}`}>{label}</span>
+        </li>
+      ))}
     </ol>
   );
 }

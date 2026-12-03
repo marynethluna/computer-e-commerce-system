@@ -13,7 +13,7 @@ import { TruckIcon, StoreIcon, CashIcon, AlertIcon, PinIcon, CheckIcon, ClockIco
 import { site } from '../config/site';
 import { POLICIES } from '../config/policies';
 import { useNow, countdown } from '../components/DeliveryPromise';
-import { deliveryEta, deliveryZone, etaText, serviceName, msUntilCutoff, slotReachableToday } from '../lib/deliveryEta';
+import { deliveryEta, deliveryZone, etaText, serviceName, msUntilCutoff } from '../lib/deliveryEta';
 
 const PAYMENTS = [
   { id: 'cod', label: 'Cash on Delivery', logo: null, hint: 'Pay in cash when your order arrives or at pick-up.' },
@@ -21,8 +21,6 @@ const PAYMENTS = [
   { id: 'maya', label: 'Maya', logo: '/images/products/maya.png', hint: 'Pay from your Maya wallet.' },
   { id: 'bank_transfer', label: 'Bank Transfer', logo: '/images/products/BDO.png', hint: 'BDO / BPI online or over-the-counter.' },
 ];
-// Must match server/controllers/checkoutController.js → PREFERRED
-const TIMES = ['Anytime', '9:00 AM – 12:00 NN', '12:00 NN – 3:00 PM', '3:00 PM – 6:00 PM', '6:00 PM – 8:00 PM'];
 const NOTE_MAX = 300;
 const GIFT_MAX = 200;
 
@@ -63,7 +61,7 @@ export default function Checkout() {
   const [form, setForm] = useState({
     delivery_method: 'delivery', payment_method: 'cod', payment_reference: '',
     address: '', region: '', city: '', province: '', zip: '', set_default: false,
-    preferred_time: 'Anytime', delivery_notes: '', gift_note: '',
+    delivery_notes: '', gift_note: '',
   });
   const [editing, setEditing] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -110,8 +108,7 @@ export default function Checkout() {
   // Live delivery promise – same rules (lib/deliveryEta.js) the server stores on the order when it is placed
   const zone = deliveryZone(form.province, form.city);
   const left = msUntilCutoff(now);
-  const sameDayToday = !isPickup && zone === 'same_day' && left > 0;
-  const eta = isPickup || (form.province && form.city) ? deliveryEta({ now, method: form.delivery_method, province: form.province, city: form.city, slot: isPickup ? '' : form.preferred_time }) : null;
+  const eta = isPickup || (form.province && form.city) ? deliveryEta({ now, method: form.delivery_method, province: form.province, city: form.city, slot: '' }) : null;
 
   const errors = useMemo(() => {
     const e = {};
@@ -142,7 +139,7 @@ export default function Checkout() {
     }
     setPlacing(true);
     try {
-      const d = await api.post('/checkout', { ...form, preferred_time: isPickup ? '' : form.preferred_time, payment_reference: form.payment_method === 'cod' ? '' : form.payment_reference });
+      const d = await api.post('/checkout', { ...form, payment_reference: form.payment_method === 'cod' ? '' : form.payment_reference });
       await refresh();
       const when = d.eta_text ? ` ${d.service}${isPickup ? '' : ' delivery'}: ${d.eta_text}${form.payment_method === 'cod' ? '' : ' (once paid)'}.` : '';
       if (form.payment_method !== 'cod') {
@@ -319,14 +316,7 @@ export default function Checkout() {
           {/* 3 · Additional information */}
           <Card step={3} title="Additional information" subtitle="Optional details to help us deliver smoothly.">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {!isPickup && (
-                <Field label="Preferred delivery time" htmlFor="co-time" help={sameDayToday ? 'Slots marked “tomorrow” can no longer be reached today.' : zone === 'same_day' && !isPickup ? 'Same-day slots apply to orders placed before 2:00 PM – this order arrives tomorrow.' : 'The rider aims for this window on your delivery day.'}>
-                  <select id="co-time" className="field cursor-pointer" value={form.preferred_time} onChange={set('preferred_time')}>
-                    {TIMES.map((t) => <option key={t} value={t}>{t}{sameDayToday && !slotReachableToday(t, now) ? ' (tomorrow)' : ''}</option>)}
-                  </select>
-                </Field>
-              )}
-              <Field label={isPickup ? 'Pick-up notes' : 'Delivery notes'} htmlFor="co-notes" help={`${form.delivery_notes.length}/${NOTE_MAX}`} className={isPickup ? 'sm:col-span-2' : ''}>
+              <Field label={isPickup ? 'Pick-up notes' : 'Delivery notes'} htmlFor="co-notes" help={`${form.delivery_notes.length}/${NOTE_MAX}`} className="sm:col-span-2">
                 <textarea id="co-notes" rows={3} maxLength={NOTE_MAX} className="field min-h-[88px] py-2.5" placeholder={isPickup ? 'e.g. My brother Mark will pick up the order.' : 'e.g. Landmark: blue gate near the basketball court. Please call before arriving.'} value={form.delivery_notes} onChange={set('delivery_notes')} />
               </Field>
               <Field label="Gift note" htmlFor="co-gift" help={`Printed on a card inside the box · ${form.gift_note.length}/${GIFT_MAX}`} className="sm:col-span-2">
